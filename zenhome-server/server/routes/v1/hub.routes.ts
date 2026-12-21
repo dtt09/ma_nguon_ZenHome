@@ -1,4 +1,9 @@
-import { signFirmwareBinary } from '../../core/firmwareSigner';
+import { isHomeId, macVariants, issueEnrollmentTicket, verifyHubEnrollment } from '../../core/hubEnrollment';
+import { hubTelemetryKey, matchesHubBinding } from '../../core/hubIdentity';
+import { sendHubCommand } from '../../core/hubCommand';
+import { validatePin } from '../../middlewares/validation';
+import { revokeHubBinding } from '../../core/hubBinding';
+import { signFirmwareBinary, getFirmwarePrivateKeyPem } from '../../core/firmwareSigner';
 import { generateHubClientCert, verifyHubClientCertificate, getOrCreateRootCa } from '../../core/clientCertManager';
 import { Router, Request, Response } from 'express';
 import fs from 'fs';
@@ -13,9 +18,24 @@ import { addLog, state } from '../../zenhomeState';
 import { findUser } from '../../utils/firestoreHelper';
 import { client } from '../../core/mqtt';
 import { requireAuth, requireAdminAuth, checkUserPermission, checkOwnerOrAdminPermission, safeCompare, authenticateToken } from '../../middlewares/auth';
-import { validateMacAddress } from '../../middlewares/validation';
+import { actionLimiter } from '../../middlewares/rateLimiter';
+import { hasMemberDeviceAccess, allowsHomeTopic, normalizeMacAddress } from '../../core/deviceAuthorization';
 import { getCurrentServerConfig } from '../../core/networkSync';
 import { db, FieldValue } from '../../core/firebase';
+
+function physicalMac(value: unknown): string | null {
+  return normalizeMacAddress(value);
+}
+
+function allowedFirmwareUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return false;
+    if (url.origin === 'https://github.com') return /^\/dtt09\/ma_nguon_ZenHome\/releases\/(latest\/download|download\/[\w.-]+)\/[\w.-]+\.bin$/.test(url.pathname);
+    return url.origin === process.env.PUBLIC_SERVER_URL?.replace(/\/$/, '') && url.pathname === '/public/firmware/esp32/firmware.bin';
+  } catch { return false; }
+}
 
 export const hubRouter = Router();
 
@@ -52,23 +72,19 @@ hubRouter.get('/ota/info', async (req: Request, res: Response) => {
       }
     }
 
-    const directUrl = firestoreMeta?.directUrl || 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/firmware.bin';
+    const directUrl = firestoreMeta?.directUrl;
+    const matches = Boolean(firestoreMeta && allowedFirmwareUrl(directUrl) && /^[0-9a-f]{64}$/i.test(firestoreMeta.sha256) &&
+      typeof firestoreMeta.signatureHex === 'string' && /^(?:[a-f\d]{2}){1,144}$/i.test(firestoreMeta.signatureHex) &&
+      (!exists || (sha256 === firestoreMeta.sha256.toUpperCase() && size === Number(firestoreMeta.fileSizeBytes))));
+    res.json({ success: true, data: {
+      exists: matches, version: matches ? firestoreMeta.version : null, buildNumber: matches ? firestoreMeta.buildNumber : null,
+      fileName: 'firmware.bin', fileSizeBytes: matches ? firestoreMeta.fileSizeBytes : 0,
+      sha256: matches ? firestoreMeta.sha256 : null, signatureHex: matches ? firestoreMeta.signatureHex : null,
+      directUrl: matches ? directUrl : null, releaseNotesVi: matches ? firestoreMeta.releaseNotesVi || '' : '',
+      lastDeployedAt: matches ? firestoreMeta.lastDeployedAt || updatedAt : null,
+      supportedHardware: 'ESP32 (min_spiffs.csv dual OTA)',
+    } });
 
-    res.json({
-      success: true,
-      data: {
-        exists: exists || Boolean(firestoreMeta?.directUrl),
-        version: firestoreMeta?.version || '2.5.5',
-        buildNumber: firestoreMeta?.buildNumber || 199,
-        fileName: 'firmware.bin',
-        fileSizeBytes: size || firestoreMeta?.fileSizeBytes || 1380048,
-        sha256: sha256 || firestoreMeta?.sha256 || '3B4F069E0A74D34C6E38BF3037EB329F5DCAF32A0F90391F8722D0AE3D0E4F4D',
-        directUrl,
-        releaseNotesVi: firestoreMeta?.releaseNotesVi || '• Tối ưu luồng truyền nhận trạng thái MQTT thời gian thực\n• Cập nhật URL tải firmware GitHub Releases toàn cầu\n• Nâng cấp Dual-Boot A/B Safe Rollback chống brick vi điều khiển\n• Đảm bảo xác thực User & MAC bảo mật hai chiều',
-        lastDeployedAt: firestoreMeta?.lastDeployedAt || updatedAt || new Date().toISOString(),
-        supportedHardware: 'ESP32 (min_spiffs.csv dual OTA)',
-      },
-    });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -79,151 +95,38 @@ hubRouter.get('/ota/info', async (req: Request, res: Response) => {
  * @desc    Xác thực đồng nhất User & MAC giữa phần cứng ESP32 và cơ sở dữ liệu Firestore
  *          (Công khai cho vi điều khiển ESP32 gọi khi boot / kết nối Wi-Fi)
  */
-hubRouter.get('/verify-binding', authenticateToken, async (req: Request, res: Response) => {
+hubRouter.get('/verify-binding', (_req, res) => {
+  res.set('Allow', 'POST').status(405).json({ success: false, valid: false });
+});
+
+hubRouter.post('/enrollment', actionLimiter, requireAuth, async (req, res) => {
+  const homeId = req.body?.userId;
+  if (typeof homeId !== 'string' || !isHomeId(homeId)) return res.sendStatus(400);
+  const ownerUid = req.user?.uid;
+  if (!ownerUid) return res.sendStatus(403);
+  const bindingToken = crypto.randomBytes(32).toString('base64url');
+  const digest = crypto.createHash('sha256').update(bindingToken).digest('hex');
+  const status = await issueEnrollmentTicket(db, homeId, ownerUid, digest);
+  if (status !== 200) return res.sendStatus(status);
+  res.set('Cache-Control', 'no-store').json({ success: true, bindingToken });
+});
+
+hubRouter.post('/verify-binding', actionLimiter, async (req, res) => {
+  const homeId = req.body?.userId;
+  const mac = physicalMac(req.body?.macAddress);
+  const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('Authorization') || '')?.[1];
+  if (!token || typeof homeId !== 'string' || !isHomeId(homeId) || !mac) {
+    return res.status(403).json({ success: false, valid: false });
+  }
+  const digest = crypto.createHash('sha256').update(token).digest('hex');
   try {
-    const userId = (req.query.userId as string || '').trim();
-    const macAddress = (req.query.macAddress as string || req.query.mac as string || '').trim();
-
-    if (!userId || !macAddress) {
-      return res.status(400).json({
-        success: false,
-        valid: false,
-        reason: 'MISSING_PARAMS',
-        error: 'Thiếu tham số userId hoặc macAddress',
-      });
-    }
-
-    const cleanMac = macAddress.replace(/[:\-]/g, '').toUpperCase();
-    const isSetup = req.query.setup === '1';
-    const reqAdminPass = (req.query.adminPass as string || req.query.pass as string || '').trim();
-    const user = await findUser(userId);
-
-    if (!user) {
-      return res.json({
-        success: true,
-        valid: false,
-        reason: 'USER_NOT_FOUND',
-        message: `Tài khoản '${userId}' không tồn tại trong cơ sở dữ liệu.`,
-        reqUser: userId,
-        reqMac: cleanMac,
-      });
-    }
-
-    // ZH-CRIT-09: Bắt buộc xác thực quyền sở hữu tài khoản (Chống chiếm quyền Hub nặc danh)
-    const callerUid = req.user?.uid;
-    const isAdmin = req.user?.role === 'admin';
-    const isOwner = callerUid === user.id || callerUid === user.data?.uid;
-    if (!isAdmin && !isOwner) {
-      return res.status(403).json({
-        success: false,
-        valid: false,
-        reason: 'FORBIDDEN',
-        message: 'Bạn không có quyền xác thực hoặc liên kết Hub cho tài khoản của người dùng khác.',
-      });
-    }
-
-    const dbMacRaw = (user.data?.macAddress || '').trim();
-    const dbMac = dbMacRaw.replace(/[:\-]/g, '').toUpperCase();
-    const isDbUnlinked = (!dbMac || dbMac.length === 0 || dbMac === 'UNKNOWN' || dbMac === 'UNKNOWN_MAC');
-
-    // Trường hợp 1: Database đang ở trạng thái CHƯA LIÊN KẾT (hoặc vừa hủy liên kết)
-    if (isDbUnlinked) {
-      const expectedPass = (user.data?.adminPass || '').trim();
-
-      // ZH-CRIT-09: Nghiêm cấm dùng mật khẩu mặc định 'admin' hoặc rỗng để liên kết Hub
-      if (!expectedPass || expectedPass === 'admin') {
-        return res.status(403).json({
-          success: false,
-          valid: false,
-          reason: 'DEFAULT_PASSWORD_FORBIDDEN',
-          message: 'Mật khẩu quản trị mặc định (admin) bị cấm sử dụng để liên kết Hub. Vui lòng đổi mật khẩu an toàn trong ứng dụng.',
-        });
-      }
-
-      // Bắt buộc xác thực mật khẩu quản trị bảo mật (Timing attack safe)
-      if (!reqAdminPass || !safeCompare(expectedPass, reqAdminPass)) {
-        return res.json({
-          success: true,
-          valid: false,
-          reason: 'ADMIN_PASS_INVALID',
-          message: `Mật khẩu quản trị Hub không chính xác với tài khoản '${user.id}'.`,
-          userId: user.id,
-          reqMac: cleanMac,
-        });
-      }
-
-      // ĐANG TRONG GIAI ĐOẠN SETUP PENDING:
-      // Chỉ xác thực tài khoản & mật khẩu admin là hợp lệ, TUYỆT ĐỐI KHÔNG tự động ghi MAC
-      // lên Firestore trước khi App và ESP32 hoàn tất Handshake 2 chiều (tránh liên kết ảo khi thất bại)!
-      if (isSetup) {
-        console.log(`[BACKEND] ⏳ [SETUP-VERIFY] ESP32 [${cleanMac}] đang trong tiến trình setup cho '${user.id}'. Xác thực hợp lệ (Chờ App hoàn tất Handshake).`);
-        return res.json({
-          success: true,
-          valid: true,
-          userId: user.id,
-          macAddress: cleanMac,
-          isPendingSetup: true,
-          message: `Xác thực hợp lệ cho tài khoản '${user.id}'. Đang chờ App hoàn tất Handshake.`,
-        });
-      }
-
-      // Tự động cập nhật MAC phần cứng lên Firestore cho User khi thiết bị đã provisioned trước đó
-      if (db) {
-        await db.collection('users').doc(user.id).set({
-          macAddress: cleanMac,
-          updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        console.log(`[BACKEND] 🔗 [AUTO-BIND] Đã tự động gắn kết Hub [${cleanMac}] vào tài khoản '${user.id}' thành công!`);
-      }
-
-      return res.json({
-        success: true,
-        valid: true,
-        userId: user.id,
-        macAddress: cleanMac,
-        isNewBinding: true,
-        message: `Liên kết thành công! Phần cứng ESP32 [${cleanMac}] đã được gán làm Hub chính thức của tài khoản '${user.id}'.`,
-      });
-    }
-
-    // Trường hợp 2: Database đã có MAC của một Hub khác
-    if (dbMac !== cleanMac) {
-      return res.json({
-        success: true,
-        valid: false,
-        reason: 'MAC_MISMATCH',
-        message: `Địa chỉ MAC trên Database [${dbMac}] không trùng khớp với phần cứng ESP32 [${cleanMac}]!`,
-        userId: user.id,
-        dbMac,
-        reqMac: cleanMac,
-      });
-    }
-
-    // Trường hợp 3: Trùng khớp 100%
-    const expectedPass = (user.data?.adminPass || 'admin').trim();
-    if (expectedPass && reqAdminPass && !safeCompare(expectedPass, reqAdminPass)) {
-      return res.json({
-        success: true,
-        valid: false,
-        reason: 'ADMIN_PASS_INVALID',
-        message: `Mật khẩu quản trị Hub không chính xác với tài khoản '${user.id}'.`,
-        userId: user.id,
-        reqMac: cleanMac,
-      });
-    }
-    return res.json({
-      success: true,
-      valid: true,
-      userId: user.id,
-      macAddress: dbMac,
-      message: `Xác thực thành công! Phần cứng ESP32 [${cleanMac}] thuộc sở hữu hợp lệ của tài khoản '${user.id}'.`,
-    });
-  } catch (error: any) {
-    res.status(500).json({ success: false, valid: false, error: error.message });
+    const valid = await verifyHubEnrollment(db, homeId, mac, digest);
+    return res.status(valid ? 200 : 403).json({ success: valid, valid });
+  } catch {
+    return res.status(503).json({ success: false, valid: false });
   }
 });
 
-// Bắt buộc xác thực người dùng cho toàn bộ các thao tác quản lý Hub ESP32 (Zero-Trust Security - SEC-FIND-02)
 hubRouter.use(requireAuth);
 
 /**
@@ -233,56 +136,16 @@ hubRouter.use(requireAuth);
  */
 hubRouter.post('/notify-reset', async (req: Request, res: Response) => {
   try {
-    const { macAddress } = req.body;
-    if (!macAddress) {
-      return res.status(400).json({ success: false, error: 'Thiếu thông tin macAddress' });
-    }
-
-    const cleanMac = macAddress.replace(/[:\-]/g, '').toUpperCase();
-    if (!db) {
-      return res.status(503).json({ success: false, error: 'Cơ sở dữ liệu Firestore chưa kết nối.' });
-    }
-
-    // Tìm tất cả các tài khoản đang gắn với MAC này
-    const usersSnap = await db.collection('users').where('macAddress', '==', cleanMac).get();
+    const cleanMac = physicalMac(req.body?.macAddress);
+    if (!cleanMac) return res.sendStatus(400);
+    const homes = await db.collection('users').where('macAddress', 'in', macVariants(cleanMac)).get();
     let unlinkedCount = 0;
-
-    for (const doc of usersSnap.docs) {
-      // BẢO VỆ CHỐNG IDOR / BOLA (SEC-FIND-02):
-      // Chỉ chủ sở hữu tài khoản đó hoặc Quản trị viên mới được hủy liên kết Hub
-      const isAuthorized = req.user?.role === 'admin' || req.user?.uid === doc.id || req.user?.uid === doc.data()?.uid;
-      if (!isAuthorized) {
-        console.warn(`[SECURITY VIOLATION] ⚠️ User [${req.user?.uid}] cố tình gửi yêu cầu hủy liên kết Hub của tài khoản khác [${doc.id}]!`);
-        continue;
-      }
-
-      await doc.ref.update({
-        macAddress: '',
-        devices: [],
-        updatedAt: new Date().toISOString(),
-      });
-      unlinkedCount++;
-      addLog('[RESET-NOTIFY]', `⚡ Đã hủy liên kết Hub [${cleanMac}] khỏi tài khoản [${doc.id}] theo yêu cầu được xác thực của người dùng [${req.user?.uid}]!`, 'warn');
-    }
-
-    // Cũng kiểm tra tìm dạng MAC có dấu hai chấm nếu có
-    const macWithColons = cleanMac.match(/.{1,2}/g)?.join(':') || cleanMac;
-    if (macWithColons !== cleanMac) {
-      const snap2 = await db.collection('users').where('macAddress', '==', macWithColons).get();
-      for (const doc of snap2.docs) {
-        const isAuthorized = req.user?.role === 'admin' || req.user?.uid === doc.id || req.user?.uid === doc.data()?.uid;
-        if (!isAuthorized) {
-          console.warn(`[SECURITY VIOLATION] ⚠️ User [${req.user?.uid}] cố tình gửi yêu cầu hủy liên kết Hub của tài khoản khác [${doc.id}]!`);
-          continue;
-        }
-
-        await doc.ref.update({
-          macAddress: '',
-          devices: [],
-          updatedAt: new Date().toISOString(),
-        });
+    for (const doc of homes.docs) {
+      const data = doc.data();
+      if (!checkOwnerOrAdminPermission(req, { id: doc.id, data })) continue;
+      if (await revokeHubBinding(db, doc.id, data, true)) {
         unlinkedCount++;
-        addLog('[RESET-NOTIFY]', `⚡ Đã hủy liên kết Hub [${macWithColons}] khỏi tài khoản [${doc.id}]!`, 'warn');
+        addLog('[RESET-NOTIFY]', `Đã hủy liên kết Hub [${cleanMac}] khỏi nhà [${doc.id}].`, 'warn');
       }
     }
 
@@ -304,7 +167,7 @@ hubRouter.post('/notify-reset', async (req: Request, res: Response) => {
  */
 hubRouter.get('/status', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(userIdQuery);
 
     if (!user) {
@@ -316,7 +179,9 @@ hubRouter.get('/status', async (req: Request, res: Response) => {
     }
 
     const mac = user.data.macAddress;
-    const configuredDevices: any[] = Array.isArray(user.data.devices) ? user.data.devices : [];
+    const configuredDevices: any[] = (Array.isArray(user.data.devices) ? user.data.devices : []).filter((d: any) => d && hasMemberDeviceAccess(req, user, d.id));
+    const activeSchedulesCount = Object.values(state.activeSchedules).filter(s => allowsHomeTopic(req, user, s.baseTopic)).length;
+    const activeTimersCount = Object.keys(state.activeTimers).filter(t => allowsHomeTopic(req, user, t.replace(/_(on|off)$/, ''))).length;
 
     if (!mac || mac.trim() === '') {
       return res.json({
@@ -327,16 +192,17 @@ hubRouter.get('/status', async (req: Request, res: Response) => {
           connectionStatus: 'UNLINKED',
           message: 'Tài khoản chưa được liên kết với phần cứng ESP32 nào trong cơ sở dữ liệu.',
           totalConfiguredDevices: configuredDevices.length,
-          activeSchedulesCount: Object.keys(state.activeSchedules || {}).length,
-          activeTimersCount: Object.keys(state.activeTimers || {}).length,
+          activeSchedulesCount,
+          activeTimersCount,
         },
         timestamp: new Date().toISOString(),
       });
     }
 
-    const onlineInfo = (mac && state.espOnlineStatus[mac]) || state.espOnlineStatus[user.id];
+    const telemetryKey = hubTelemetryKey(user.id, user.data);
+    const onlineInfo = telemetryKey ? state.espOnlineStatus[telemetryKey] : null;
     const isOnline = Boolean(onlineInfo && onlineInfo.isOnline);
-    const tempObj = state.latestIndoorTemp[user.id] || (mac ? state.latestIndoorTemp[mac] : null);
+    const tempObj = telemetryKey ? state.latestIndoorTemp[telemetryKey] : null;
 
     res.json({
       success: true,
@@ -354,8 +220,8 @@ hubRouter.get('/status', async (req: Request, res: Response) => {
           room: d.room,
           ...(req.user?.role === 'admin' ? { pin: d.pin } : {}),
         })),
-        activeSchedulesCount: Object.keys(state.activeSchedules || {}).length,
-        activeTimersCount: Object.keys(state.activeTimers || {}).length,
+        activeSchedulesCount,
+        activeTimersCount,
         mqttBroker: 'ZenHome Secure IoT Gateway (TLS)',
         message: isOnline
           ? 'Hub ESP32 đang trực tuyến và giao tiếp ổn định qua kênh MQTT.'
@@ -372,43 +238,8 @@ hubRouter.get('/status', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/link
  * @desc    Liên kết địa chỉ MAC của phần cứng ESP32 vào tài khoản người dùng trong Firestore
  */
-hubRouter.post('/link', async (req: Request, res: Response) => {
-  try {
-    const { userId, macAddress } = req.body;
-
-    const macValidation = validateMacAddress(macAddress);
-    if (!macValidation.valid) {
-      return res.status(400).json({ success: false, error: macValidation.error });
-    }
-    const cleanMac = macValidation.normalized!;
-
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
-    const user = await findUser(targetUserId);
-    if (!user) {
-      return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
-    }
-
-    if (!checkOwnerOrAdminPermission(req, user)) {
-      return res.status(403).json({ success: false, error: 'Forbidden: Chỉ Chủ nhà hoặc Quản trị viên mới có quyền liên kết thiết bị cho tài khoản này.' });
-    }
-
-    await user.ref.update({
-      macAddress: cleanMac,
-      updatedAt: new Date().toISOString(),
-    });
-
-    addLog('[BACKEND]', `Đã liên kết MAC [${cleanMac}] với tài khoản [${user.id}] trong Firestore`, 'info');
-
-    res.json({
-      success: true,
-      message: `Đã liên kết thành công Hub ESP32 (${cleanMac}) với tài khoản '${user.id}'!`,
-      userId: user.id,
-      macAddress: cleanMac,
-      timestamp: new Date().toISOString(),
-    });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+hubRouter.post('/link', (_req, res) => {
+  res.status(409).json({ success: false, error: 'HUB_ENROLLMENT_REQUIRED' });
 });
 
 /**
@@ -418,7 +249,7 @@ hubRouter.post('/link', async (req: Request, res: Response) => {
 hubRouter.post('/unlink', async (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(targetUserId);
     if (!user) {
@@ -430,10 +261,13 @@ hubRouter.post('/unlink', async (req: Request, res: Response) => {
     }
 
     const oldMac = user.data.macAddress;
-    await user.ref.update({
-      macAddress: '',
-      updatedAt: new Date().toISOString(),
-    });
+    const expectedMac = req.body?.macAddress;
+    if (expectedMac !== undefined && (!physicalMac(expectedMac) || physicalMac(expectedMac) !== physicalMac(oldMac))) {
+      return res.status(409).json({ success: false, error: 'HUB_BINDING_CHANGED' });
+    }
+    if (!await revokeHubBinding(db, user.id, user.data)) {
+      return res.status(409).json({ success: false, error: 'HUB_BINDING_CHANGED' });
+    }
 
     addLog('[BACKEND]', `Đã hủy liên kết MAC [${oldMac}] khỏi tài khoản [${user.id}] trong Firestore`, 'warn');
 
@@ -454,7 +288,7 @@ hubRouter.post('/unlink', async (req: Request, res: Response) => {
 hubRouter.post('/reset', async (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(targetUserId);
     if (!user) {
@@ -473,29 +307,11 @@ hubRouter.post('/reset', async (req: Request, res: Response) => {
       });
     }
 
-    const prefix = `${user.id}/${mac}`;
-    const resetTopic = `${prefix}/system/reset`;
-
-    if (client && client.connected) {
-      const resetPayload = JSON.stringify({
-        action: 'factory_reset',
-        admin_pass: user.data?.adminPass || 'admin',
-        server_authorized: true,
-        timestamp: Date.now(),
-      });
-      // ZH-CRIT-10: Cấm retain: true cho factory_reset chống bootloop vĩnh viễn
-      client.publish(resetTopic, resetPayload, { qos: 1, retain: false });
-      client.publish(resetTopic, "", { qos: 1, retain: true });
-      addLog('[RESET]', `Gửi tín hiệu Factory Reset bảo mật (retain: false) xuống ESP32 qua topic: ${resetTopic} bởi ${req.user?.uid || 'Admin'}`, 'warn');
-    } else {
-      return res.status(503).json({ success: false, error: 'Máy chủ hiện chưa kết nối được tới MQTT Broker để phát lệnh reset.' });
+    if (req.body?.macAddress !== undefined && physicalMac(req.body.macAddress) !== physicalMac(mac)) {
+      return res.status(409).json({ success: false, error: 'HUB_BINDING_CHANGED' });
     }
-
-    res.json({
-      success: true,
-      message: `Đã phát lệnh Factory Reset từ xa tới thiết bị ESP32 (${prefix}) thành công!`,
-      timestamp: new Date().toISOString(),
-    });
+    const sent = await sendHubCommand(user.id, 'reset', { action: 'factory_reset' }, user.data);
+    res.status(sent ? 202 : 503).json({ success: sent });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -513,7 +329,7 @@ hubRouter.post('/config', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: "Trường 'devices' phải là mảng cấu hình thiết bị [{ id, pin }]" });
     }
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
@@ -531,23 +347,17 @@ hubRouter.post('/config', async (req: Request, res: Response) => {
       });
     }
 
-    const prefix = `${user.id}/${mac}`;
-    const configTopic = `${prefix}/system/config`;
-    const payload = JSON.stringify(devices);
-
-    if (client && client.connected) {
-      client.publish(configTopic, payload);
-      addLog('[ESP]', `Đẩy bản đồ cấu hình chân mới xuống LittleFS của ESP32 (${devices.length} thiết bị)`, 'info');
-    } else {
-      return res.status(503).json({ success: false, error: 'MQTT Broker đang ngoại tuyến.' });
-    }
-
-    res.json({
-      success: true,
-      message: `Đã nạp bản đồ chân phần cứng mới xuống ESP32 thành công! ESP32 sẽ tự cập nhật flash LittleFS và khởi động lại.`,
-      devicesCount: devices.length,
-      timestamp: new Date().toISOString(),
-    });
+    const pins = new Set<number>();
+    const ids = new Set<string>();
+    if (devices.length > 16 || !devices.every(d => {
+      if (!d || typeof d.id !== 'string' || !/^[A-Za-z0-9_-]{1,96}$/.test(d.id) || !Number.isInteger(d.pin) ||
+        !validatePin(d.pin).valid || ids.has(d.id) || pins.has(d.pin) ||
+        (d.room !== undefined && (typeof d.room !== 'string' || !/^[A-Za-z0-9_-]{1,96}$/.test(d.room)))) return false;
+      pins.add(d.pin); ids.add(d.id);
+      return true;
+    })) return res.sendStatus(400);
+    const sent = await sendHubCommand(user.id, 'config', { devices: devices.map(d => ({ id: d.id, pin: d.pin, room: d.room })) }, user.data);
+    return res.status(sent ? 202 : 503).json({ success: sent });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -575,7 +385,7 @@ hubRouter.post('/ota/trigger', async (req: Request, res: Response) => {
     const fileBuf = fs.readFileSync(firmwareFile);
     const sha256 = crypto.createHash('sha256').update(fileBuf).digest('hex').toUpperCase();
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
 
     if (!user) {
@@ -586,72 +396,24 @@ hubRouter.post('/ota/trigger', async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, error: 'Forbidden: Chỉ Chủ nhà hoặc Quản trị viên mới có quyền kích hoạt OTA cho tài khoản này.' });
     }
 
-    const targetMac = macAddress || user.data.macAddress;
-    if (!targetMac || targetMac.trim() === '') {
+    const storedMac = (user.data.macAddress || '').trim();
+    const targetMac = macAddress || storedMac;
+    if (!storedMac || !targetMac || targetMac.trim() === '') {
       return res.status(400).json({ success: false, error: 'Hub chưa liên kết địa chỉ MAC để gửi lệnh OTA!' });
     }
 
     const cleanMac = targetMac.replace(/[:\-]/g, '').toUpperCase();
-    const formattedMac = cleanMac.match(/.{1,2}/g)?.join(':') || targetMac;
-    let firestoreFwMeta: any = null;
-    if (db) {
-      try {
-        const snap = await db.collection('system_config').doc('esp32_firmware').get();
-        if (snap.exists) firestoreFwMeta = snap.data();
-      } catch (e: any) {
-        console.warn('[OTA] Không thể đọc Firestore esp32_firmware:', e.message);
-      }
+    const cleanStoredMac = storedMac.replace(/[:\-]/g, '').toUpperCase();
+    if (cleanMac !== cleanStoredMac) {
+      return res.status(403).json({ success: false, error: 'MAC của Hub không khớp thiết bị đã đăng ký.' });
     }
-    const directUrl = req.body.url || firestoreFwMeta?.directUrl || 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/firmware.bin';
-
-    // ZH-HIGH-08: Kiểm tra tham số url trong route kích hoạt OTA bằng regex domain whitelist
-    const ALLOWED_OTA_URL_REGEX = /^(https:\/\/github\.com\/dtt09\/ma_nguon_ZenHome\/releases\/(download|latest\/download)\/.*\.bin|http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?\/.*\.bin)$/i;
-
-    if (req.body.url && !ALLOWED_OTA_URL_REGEX.test(req.body.url)) {
-      return res.status(400).json({
-        success: false,
-        error: 'URL firmware OTA không nằm trong danh mục cho phép. Chỉ chấp nhận GitHub chính thức (github.com/dtt09/ma_nguon_ZenHome) hoặc máy chủ nội bộ LAN hợp lệ.',
-      });
-    }
-
-    const adminPass = req.body.adminPass || user.data?.adminPass || 'admin';
-    const otaPayload = {
-      action: 'ota_update',
-      url: directUrl,
-      version: version || firestoreFwMeta?.version || '2.5.5',
-      sha256: sha256 || firestoreFwMeta?.sha256 || '3B4F069E0A74D34C6E38BF3037EB329F5DCAF32A0F90391F8722D0AE3D0E4F4D',
-      size: stat.size,
-      admin_pass: adminPass,
-      server_authorized: true,
-      timestamp: new Date().toISOString(),
-    };
-
-    if (client && client.connected) {
-      const payloadStr = JSON.stringify(otaPayload);
-      // Phát đa topic để ESP32 bắt được 100% bất kể prefix dùng MAC có dấu hai chấm hay không
-      const topics = [
-        `${user.id}/${cleanMac}/system/ota_update`,
-        `${user.id}/${formattedMac}/system/ota_update`,
-        `${user.id.toLowerCase()}/${cleanMac}/system/ota_update`,
-        `${user.id.toLowerCase()}/${formattedMac}/system/ota_update`,
-      ];
-      if (userId && userId !== user.id) {
-        topics.push(`${userId}/${cleanMac}/system/ota_update`);
-        topics.push(`${userId}/${formattedMac}/system/ota_update`);
-      }
-      for (const t of topics) {
-        client.publish(t, payloadStr);
-      }
-      addLog('[OTA]', `🚀 Đã phát lệnh nâng cấp Firmware OTA tới Hub [${cleanMac}] (${directUrl})`, 'info');
-    } else {
-      return res.status(503).json({ success: false, error: 'MQTT Broker đang ngoại tuyến.' });
-    }
-
-    res.json({
-      success: true,
-      message: `Đã phát lệnh nâng cấp Firmware OTA tới Hub (${cleanMac}) thành công! Hub sẽ tự động tải và flash.`,
-      data: otaPayload,
-    });
+    const meta = (await db.collection('system_config').doc('esp32_firmware').get()).data();
+    if (!meta || !allowedFirmwareUrl(meta.directUrl) || (req.body.url && req.body.url !== meta.directUrl) ||
+      (version && version !== meta.version) || meta.sha256?.toUpperCase() !== sha256 || Number(meta.fileSizeBytes) !== stat.size ||
+      typeof meta.signatureHex !== 'string' || !/^[0-9a-f]+$/i.test(meta.signatureHex)) return res.sendStatus(409);
+    const sent = await sendHubCommand(user.id, 'ota_update', { action: 'ota_update', url: meta.directUrl,
+      version: meta.version, sha256, signatureHex: meta.signatureHex, size: stat.size }, user.data);
+    res.status(sent ? 202 : 503).json({ success: sent });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -664,10 +426,14 @@ hubRouter.post('/ota/trigger', async (req: Request, res: Response) => {
 hubRouter.post('/ota/upload', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { base64Data, version, buildNumber } = req.body;
-    if (!base64Data) {
+    if (typeof base64Data !== 'string' || base64Data.length === 0) {
       return res.status(400).json({ success: false, error: 'Thiếu dữ liệu base64Data của file firmware' });
     }
-
+    const MAX_FIRMWARE_BYTES = 2 * 1024 * 1024;
+    const MAX_BASE64_LENGTH = Math.ceil(MAX_FIRMWARE_BYTES / 3) * 4 + 16;
+    if (base64Data.length > MAX_BASE64_LENGTH || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64Data)) {
+      return res.status(413).json({ success: false, error: 'Firmware vượt quá kích thước hoặc định dạng cho phép.' });
+    }
     const firmwareDir = path.resolve(__dirname, '../../../public/firmware/esp32');
     if (!fs.existsSync(firmwareDir)) {
       fs.mkdirSync(firmwareDir, { recursive: true });
@@ -675,13 +441,19 @@ hubRouter.post('/ota/upload', requireAdminAuth, async (req: Request, res: Respon
 
     const firmwareFile = path.join(firmwareDir, 'firmware.bin');
     const buffer = Buffer.from(base64Data, 'base64');
-    fs.writeFileSync(firmwareFile, buffer);
-
+    if (buffer.length === 0 || buffer.length > MAX_FIRMWARE_BYTES) {
+      return res.status(413).json({ success: false, error: 'Firmware vượt quá kích thước cho phép.' });
+    }
     const signResult = signFirmwareBinary(buffer);
     const sha256 = signResult.sha256;
     const signatureHex = signResult.sigHex;
     const config = getCurrentServerConfig();
     const directUrl = `${config.serverBaseUrl}/public/firmware/esp32/firmware.bin`;
+
+    if (!allowedFirmwareUrl(directUrl)) return res.status(409).json({ success: false, error: 'PUBLIC_HTTPS_ORIGIN_REQUIRED' });
+    const tempFile = `${firmwareFile}.tmp-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(tempFile, buffer, { flag: 'wx', mode: 0o600 });
+    fs.renameSync(tempFile, firmwareFile);
 
     const meta = {
       version: version || '1.7.9',
@@ -704,7 +476,16 @@ hubRouter.post('/ota/upload', requireAdminAuth, async (req: Request, res: Respon
     res.json({
       success: true,
       message: 'Đã tải lên và xuất bản Firmware ESP32 thành công!',
-      data: meta,
+      data: {
+        version: meta.version,
+        buildNumber: meta.buildNumber,
+        fileName: meta.fileName,
+        fileSizeBytes: meta.fileSizeBytes,
+        sha256: meta.sha256,
+        signatureAlgorithm: meta.signatureAlgorithm,
+        directUrl: meta.directUrl,
+        lastDeployedAt: meta.lastDeployedAt,
+      },
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -728,18 +509,21 @@ hubRouter.post('/ota/deploy-build', requireAdminAuth, async (req: Request, res: 
     }
 
     const firmwareFile = path.join(firmwareDir, 'firmware.bin');
-    fs.copyFileSync(buildPath, firmwareFile);
-
-    const buffer = fs.readFileSync(firmwareFile);
-    const sha256 = crypto.createHash('sha256').update(buffer).digest('hex').toUpperCase();
+    const buffer = fs.readFileSync(buildPath);
+    const signature = signFirmwareBinary(buffer);
+    const sha256 = signature.sha256;
     const config = getCurrentServerConfig();
-    const directUrl = `${config.serverBaseUrl}/public/firmware/esp32/firmware.bin`;
+    const directUrl = config.serverBaseUrl + '/public/firmware/esp32/firmware.bin';
+    if (!allowedFirmwareUrl(directUrl)) return res.status(409).json({ success: false, error: 'PUBLIC_HTTPS_ORIGIN_REQUIRED' });
+    fs.writeFileSync(firmwareFile, buffer);
 
     const meta = {
       version: req.body?.version || '1.7.9',
       buildNumber: req.body?.buildNumber || 179,
       fileName: 'firmware.bin',
       fileSizeBytes: buffer.length,
+      signatureHex: signature.sigHex,
+      signatureAlgorithm: signature.algorithm,
       sha256,
       directUrl,
       lastDeployedAt: new Date().toISOString(),
@@ -797,8 +581,18 @@ hubRouter.post('/ota/publish', requireAdminAuth, async (req: Request, res: Respo
     const finalVersion = (version || '2.5.5').trim();
     const finalBuildNumber = Number(buildNumber) || 199;
     const finalDirectUrl = (directUrl || 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/firmware.bin').trim();
-    const finalSha256 = (reqSha256 || localSha256 || '3B4F069E0A74D34C6E38BF3037EB329F5DCAF32A0F90391F8722D0AE3D0E4F4D').trim();
-    const finalSize = Number(reqSize) || localSize || 1380048;
+    if (!allowedFirmwareUrl(finalDirectUrl)) return res.sendStatus(400);
+    if (!localExists || localSize <= 0 || !localSha256) {
+      return res.status(409).json({ success: false, error: 'Không có firmware local đã xác minh để xuất bản.' });
+    }
+    const finalSha256 = localSha256;
+    const finalSize = localSize;
+    if (reqSha256 && String(reqSha256).trim().toUpperCase() !== localSha256) {
+      return res.status(400).json({ success: false, error: 'SHA-256 do client cung cấp không khớp artifact local.' });
+    }
+    if (reqSize !== undefined && Number(reqSize) !== localSize) {
+      return res.status(400).json({ success: false, error: 'Kích thước do client cung cấp không khớp artifact local.' });
+    }
     const finalNotes = (releaseNotesVi || '').trim();
     const nowIso = new Date().toISOString();
 
@@ -812,7 +606,15 @@ hubRouter.post('/ota/publish', requireAdminAuth, async (req: Request, res: Respo
         console.warn('[OTA PUBLISH] Không thể tạo chữ ký số firmware:', e.message);
       }
     }
-    const finalSigHex = (req.body?.signatureHex || req.body?.signature || calculatedSigHex || '').trim();
+    const requestedSignature = (req.body?.signatureHex || req.body?.signature || '').trim();
+    if (requestedSignature && (!/^(?:[a-f\d]{2}){1,144}$/i.test(requestedSignature) ||
+      !crypto.verify('sha256', fs.readFileSync(firmwareFile), crypto.createPublicKey(getFirmwarePrivateKeyPem()), Buffer.from(requestedSignature, 'hex')))) {
+      return res.status(400).json({ success: false, error: 'Chữ ký do client cung cấp không khớp artifact local.' });
+    }
+    if (!calculatedSigHex) {
+      return res.status(409).json({ success: false, error: 'Không thể tạo chữ ký firmware từ artifact local.' });
+    }
+    const finalSigHex = calculatedSigHex;
 
     const meta = {
       version: finalVersion,
@@ -828,72 +630,25 @@ hubRouter.post('/ota/publish', requireAdminAuth, async (req: Request, res: Respo
       publishedAt: nowIso,
     };
 
-    if (db) {
-      try {
-        await db.collection('system_config').doc('esp32_firmware').set(meta, { merge: true });
-      } catch (dbErr: any) {
-        console.warn('[OTA] Không thể ghi metadata vào Firestore esp32_firmware:', dbErr.message);
-      }
-    }
+    await db.collection('system_config').doc('esp32_firmware').set(meta, { merge: true });
 
     addLog('[OTA]', `🚀 Đã phát hành phiên bản Firmware ESP32 v${finalVersion} (Build ${finalBuildNumber})!`, 'success');
 
     let dispatchedCount = 0;
-    if (triggerFleetOta && client && client.connected) {
-      try {
-        // ZH-MED-17: Truy vấn mật khẩu adminPass riêng biệt của từng gia chủ thay vì hardcode 'admin'
-        let customersToNotify: { userId: string; macAddress: string; adminPass: string }[] = [];
-        if (db) {
-          const snap = await db.collection('users').get();
-          for (const doc of snap.docs) {
-            const data = doc.data();
-            if (data.macAddress && data.macAddress.trim() !== '') {
-              customersToNotify.push({
-                userId: doc.id,
-                macAddress: data.macAddress.trim(),
-                adminPass: (data.adminPass || '').trim() || 'admin',
-              });
-            }
-          }
-        }
-
-        for (const item of customersToNotify) {
-          const cleanMac = item.macAddress.replace(/[:\-]/g, '').toUpperCase();
-          const formattedMac = cleanMac.match(/.{1,2}/g)?.join(':') || item.macAddress;
-          const otaPayload = JSON.stringify({
-            action: 'ota_update',
-            url: finalDirectUrl,
-            version: finalVersion,
-            sha256: finalSha256,
-            signatureHex: finalSigHex,
-            size: finalSize,
-            admin_pass: item.adminPass,
-            server_authorized: true,
-            timestamp: nowIso,
-          });
-          const topics = [
-            `${item.userId}/${cleanMac}/system/ota_update`,
-            `${item.userId}/${formattedMac}/system/ota_update`,
-            `${item.userId.toLowerCase()}/${cleanMac}/system/ota_update`,
-            `${item.userId.toLowerCase()}/${formattedMac}/system/ota_update`,
-          ];
-          for (const t of topics) {
-            client.publish(t, otaPayload);
-          }
-          dispatchedCount++;
-        }
-
-        addLog('[OTA]', `📡 Đã phát tín hiệu OTA toàn đội tàu (Fleet OTA) tới ${dispatchedCount} Hub ESP32`, 'info');
-      } catch (fleetErr: any) {
-        console.warn('[OTA] Lỗi khi broadcast Fleet OTA:', fleetErr.message);
+    let unavailableCount = 0;
+    if (triggerFleetOta === true) {
+      const bindings = await db.collection('hub_bindings').get();
+      for (const binding of bindings.docs) {
+        const sent = await sendHubCommand(binding.get('homeId'), 'ota_update', { action: 'ota_update',
+          url: finalDirectUrl, version: finalVersion, sha256: finalSha256, signatureHex: finalSigHex, size: finalSize });
+        if (sent) dispatchedCount++; else unavailableCount++;
       }
     }
-
     res.json({
       success: true,
       message: `Đã phát hành Firmware ESP32 v${finalVersion} (Build ${finalBuildNumber}) thành công!${dispatchedCount > 0 ? ` Đã gửi lệnh OTA tới ${dispatchedCount} Hub.` : ''}`,
       data: meta,
-      dispatchedCount,
+      dispatchedCount, unavailableCount,
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
@@ -904,19 +659,21 @@ hubRouter.post('/ota/publish', requireAdminAuth, async (req: Request, res: Respo
  * @route   POST /api/v1/hub/provision/client-cert
  * @desc    Cấp phát cặp chứng chỉ mTLS X.509 (/client_cert.pem và /client_key.pem) cho Hub ESP32
  */
-hubRouter.post('/provision/client-cert', authenticateToken, async (req: Request, res: Response) => {
+hubRouter.post('/provision/client-cert', actionLimiter, async (req: Request, res: Response) => {
   try {
     const { macAddress, homeId, keyType, validityDays } = req.body;
     if (!macAddress) {
       return res.status(400).json({ success: false, error: 'Thiếu tham số macAddress.' });
     }
-    const cleanMac = macAddress.replace(/[:\-]/g, '').toUpperCase();
-    const effectiveHomeId = (homeId || req.user?.uid || 'default_home').trim();
-
-    // Kiểm tra quyền hạn của user đối với homeId
-    if (req.user && req.user.role !== 'admin' && req.user.uid !== effectiveHomeId) {
-      return res.status(403).json({ success: false, error: 'Không có quyền cấp chứng chỉ cho thiết bị này.' });
-    }
+    const cleanMac = physicalMac(macAddress);
+    if (!cleanMac) return res.sendStatus(400);
+    const user = await findUser(homeId || req.user?.uid);
+    if (!user || !checkOwnerOrAdminPermission(req, user)) return res.sendStatus(403);
+    const effectiveHomeId = user.id;
+    const binding = await db.collection('hub_bindings').doc(cleanMac).get();
+    if (!matchesHubBinding(user.id, user.data, cleanMac, binding.data())) return res.sendStatus(403);
+    if (validityDays !== undefined && (!Number.isInteger(validityDays) || validityDays < 1 || validityDays > 365)) return res.sendStatus(400);
+    res.set('Cache-Control', 'no-store');
 
     const certPackage = generateHubClientCert(cleanMac, effectiveHomeId, {
       keyType: keyType === 'rsa' ? 'rsa' : 'ec',

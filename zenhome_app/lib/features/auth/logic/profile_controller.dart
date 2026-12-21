@@ -1,8 +1,9 @@
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:zenhome_app/core/services/google_sign_in_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zenhome_app/core/services/session_manager.dart';
@@ -90,14 +91,10 @@ class ProfileController extends StateNotifier<ProfileState> {
     }
 
     try {
-      final query = await FirebaseFirestore.instance
-          .collection('users')
-          .where('uid', isEqualTo: user.uid)
-          .limit(1)
-          .get();
+      final primary = await HomeAccessService.findPrimary(user.uid);
 
-      if (query.docs.isNotEmpty) {
-        final doc = query.docs.first;
+      if (primary != null) {
+        final doc = primary;
         final username = doc.id;
         final data = doc.data();
 
@@ -221,7 +218,7 @@ class ProfileController extends StateNotifier<ProfileState> {
 
     try {
       await user.unlink('google.com');
-      await GoogleSignIn().signOut();
+      await zenGoogleSignIn.signOut();
 
       if (state.username.isNotEmpty) {
         await FirebaseFirestore.instance.collection('users').doc(state.username).update({

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZenHome · Giao diện trên Redmi</title>
+<style>
+  :root{color-scheme:light;--ink:#172a34;--secondary:#425967;--line:#cfdbdb;--teal:#145e58;--paper:#f6f6ef}
+  *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",sans-serif}
+  main{max-width:1200px;margin:auto;padding:22px clamp(16px,4vw,54px) 65px}header,nav,.section-title{display:flex;align-items:center;gap:20px;justify-content:space-between;flex-wrap:wrap}
+  header{border-bottom:1px solid var(--line);padding:4px 0 15px}header strong{font-size:20px}a{color:var(--teal);text-underline-offset:3px}nav{gap:14px}h1,h2,h3,p{margin:0}h1{font:clamp(38px,7vw,72px)/1.08 Georgia,serif;letter-spacing:-.045em}h2{font:clamp(27px,4vw,42px)/1.15 Georgia,serif;letter-spacing:-.03em}h3{font-size:20px;line-height:1.25}
+  .intro{padding:48px 0 26px;display:grid;gap:16px}.intro p,.note{color:var(--secondary);max-width:78ch}
+  section{margin-top:32px}.section-title{margin-bottom:15px}select{font:inherit;padding:9px 12px;border:1px solid #a1b4b4;border-radius:10px;color:var(--ink);background:white;max-width:100%}
+  .cards,.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:16px}.card,.plan article{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff}
+  .photo{margin:0;display:flex;align-items:center;justify-content:center;background:#dce6e3;padding:16px}.photo img{display:block;width:auto;max-width:100%;height:332px;border-radius:9px;object-fit:contain}
+  .card-body,.plan article{padding:16px}.card p,.plan p{margin-top:7px;color:var(--secondary);font-size:14px}.plan article{border-top:3px solid #678c83}
+  .note{font-size:14px}.links{display:flex;flex-wrap:wrap;gap:18px;margin:12px 0}
+  table{width:100%;border-collapse:collapse;margin-top:15px}th,td{border-top:1px solid var(--line);padding:12px 6px;text-align:left;vertical-align:top}th{font-size:14px}td:first-child{font-weight:600}
+  @media(max-width:620px){.intro{padding-top:28px}nav{gap:9px;font-size:13px}.photo img{height:380px}table,tbody,tr,td{display:block}thead{display:none}td{border:0;padding:2px 0}tr{border-top:1px solid var(--line);padding:9px 0}}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:740px;margin:18px auto}
+  .pair figure{margin:0}.pair figcaption{font-weight:650;margin-bottom:7px}.pair figure>a{display:block}.pair img,.wire{display:block;width:100%;aspect-ratio:1080/2392;border-radius:20px;background:#101a29}
+  .wire{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:clamp(10px,2vw,24px);gap:10px;color:#eff4fa;background:linear-gradient(155deg,#17273a,#0e1724 75%);font-size:clamp(12px,1.8vw,17px)}
+  .wire h3{font-size:1.35em}.wire small{font-size:.82em;color:#c0cddd}.wire .row{padding:clamp(8px,1.5vw,16px);border-radius:12px;background:#253446;border:1px solid #394858}.wire .row strong,.wire .row small{display:block}.wire .row small{margin-top:3px}
+  .wire .accent{border-color:#708da3;background:#2c4152}.wire footer{margin-top:auto;display:flex;justify-content:space-around;gap:2px;padding:10px 1px;border-top:1px solid #415265;font-size:.72em;color:#abbaca}.wire footer b{color:#f1f5fa}
+  .pair-note{max-width:740px;margin:0 auto;color:var(--secondary)} @media(max-width:500px){.pair{gap:8px}.wire{padding:9px;gap:5px}.wire .row{padding:7px}.wire footer{font-size:.65em}.pair figcaption{font-size:13px}}
+  @media(max-width:500px){.pair{grid-template-columns:1fr;max-width:290px;gap:18px}.wire{font-size:15px;padding:16px;gap:8px}.wire .row{padding:11px}.wire footer{font-size:.8em}.pair figcaption{font-size:15px}}
+  @media(max-width:620px){td[data-label]::before{content:attr(data-label) " · ";font-weight:600}}
+  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  .local-preview{display:flex;align-items:center;gap:clamp(16px,4vw,48px);flex-wrap:wrap;margin:12px 0 28px}
+  .local-preview img{display:block;width:245px;max-width:100%;height:auto;border-radius:12px}
+  .local-preview figcaption{flex:1 1 240px;max-width:48ch}.local-preview h2{margin-bottom:10px}
+</style>
+<main>
+<header><strong>ZenHome</strong><nav><a href="#doi-chieu">Bản vẽ</a><a href="#anh">Ảnh thực tế</a><a href="#ke-hoach">Kế hoạch</a><a href="../zenhome-hieu-nang-android.md">Số đo FPS</a></nav></header>
+<div class="intro"><h1>Giao diện trên Redmi</h1><p>Thư viện ảnh ZenHome trên REDMI Note 15 5G. Chọn một ảnh để xem ở kích thước gốc. Ảnh mô phỏng có ghi chú riêng. Các mảng che bảo vệ thông tin cá nhân và tên nhà.</p><p class="note">Bản +211 có dữ liệu FPS cho 20 trong 22 màn hình lúc khảo sát. Giới thiệu chỉ mở ở lần chạy đầu và Xác nhận Google cần luồng tài khoản Google mới. Bản +215 có thêm ảnh Trang chủ với thanh điều hướng dưới và ảnh Quản lý thành viên.</p></div>
+<figure class="local-preview"><a href="preview-1.9.2.png" target="_blank" rel="noopener"><img src="preview-1.9.2.png" width="980" height="2050" alt="Trang chủ với ba tab ở đầu, bộ lọc phòng và bốn công tắc thiết bị"></a><figcaption><h2>Trang chủ 1.9.2</h2><p>Bản xem trước dựng trực tiếp từ ứng dụng Flutter trên máy tính ở kích thước 392 × 820 dp. Tên nhà, thiết bị và trạng thái kết nối dùng dữ liệu mẫu.</p><a href="preview-1.9.2.png" target="_blank" rel="noopener">Mở ảnh gốc</a></figcaption></figure>
+<section id="doi-chieu"><div class="section-title"><h2>Từ ảnh chụp đến bố cục mới</h2><label>Đối chiếu <select id="compare"><option>Trang chủ</option><option>Tiện ích</option><option>Cài đặt</option></select></label></div>
+<div class="pair"><figure><figcaption>Ảnh trên Redmi</figcaption><a id="actual-link" target="_blank" rel="noopener"><img id="actual" alt=""></a></figure><figure><figcaption>Phác thảo đề xuất</figcaption><div class="wire" id="wire"></div></figure></div><p class="pair-note" id="why" aria-live="polite"></p></section>
+<section><h2>Nhịp chuyển tab đã đo</h2><table><thead><tr><th>Bản APK trên cùng Redmi</th><th>FPS trung bình</th><th>P95 giữa hai khung</th></tr></thead><tbody>
+<tr><td>Bản phát hành, HyperOS tự động</td><td>52,7 FPS</td><td>33,31 ms</td></tr>
+<tr><td>Bản sửa, HyperOS tự động</td><td>57,3 FPS</td><td>16,87 ms</td></tr>
+<tr><td>Bản sửa, HyperOS đặt 120 Hz</td><td>46,6 FPS</td><td>33,28 ms</td></tr>
+</tbody></table><p class="note">Mỗi dòng gộp sáu lần chạm lặp giữa Trang chủ và Cài đặt sau hai lượt đầu. Android báo 60 Hz trong các mẫu này. Ở chế độ đặt 120 Hz có khoảng cách gần 849 ms giữa hai khung trong cửa sổ thu, có thể bao gồm lúc màn hình đứng yên. Cần đối chiếu dấu thời gian thao tác với vết dựng khung để xác định nguyên nhân.</p></section>
+<section id="anh"><div class="section-title"><h2>Ảnh theo luồng sử dụng</h2><label>Lọc <select id="category" aria-label="Lọc ảnh theo luồng sử dụng"></select></label></div><p class="note" id="count" aria-live="polite"></p><div class="cards" id="cards"></div></section>
+<section id="ke-hoach"><div class="section-title"><h2>Kế hoạch phát triển</h2></div><div class="plan">
+<article><h3>Đưa thao tác bật/tắt vào tầm nhìn đầu tiên</h3><p>Trên Trang chủ, lời chào, tên nhà, thời tiết và thẻ ngữ cảnh trống đều đứng trước thiết bị. Giữ tên nhà và trạng thái Hub ở đầu, tiếp theo là bộ lọc phòng và hàng thiết bị đầu tiên. Thu phần nhiệt độ và ngữ cảnh trống thành hàng có thể mở.</p><p><b>Nghiệm thu.</b> Trên Redmi ở cỡ chữ mặc định, tên và công tắc của ít nhất một thiết bị nằm trọn phía trên thanh tab. Kiểm tra lại ở chữ 200% bằng cuộn dọc.</p></article>
+<article><h3>Giảm diện tích màu cảnh báo</h3><p>Trong bảng kết nối, dải đỏ ngoại tuyến cạnh tranh với nút chẩn đoán và ba hàng kết nối. Dùng một biểu tượng, nhãn trạng thái và viền màu nhẹ. Giữ tên LAN, Bluetooth và đám mây thẳng hàng để người dùng so sánh được ngay.</p><p><b>Nghiệm thu.</b> Đọc được kênh nào đang kết nối ở cả chế độ sáng, tối và trong ảnh thang xám.</p></article>
+<article><h3>Giữ hình dạng ổn định khi chuyển tab</h3><p>Vệt chọn đi theo ngón tay khi vuốt và xuất phát từ vị trí thả. Khi chạm từ Trang chủ sang Cài đặt, chuyển trực tiếp tới tab đích. Giữ kính mờ tĩnh cho thanh tab và dùng màu chủ đề cho mục được chọn.</p><p><b>Nghiệm thu.</b> Dùng cùng chuỗi chạm và vuốt trên Redmi, so P50/P95 và khoảng khung dài nhất với số đo đã lưu. Đọc riêng tần số màn hình và nhịp khung ứng dụng.</p></article>
+<article><h3>Cho bộ lọc và danh sách dùng chung khoảng trống</h3><p>Màn thông báo trống vẫn dành chỗ cho biểu tượng và lời giải thích ở giữa. Giữ bộ lọc ở đầu, đặt thông báo trống ngay bên dưới, ẩn hoặc vô hiệu hóa thao tác xóa khi danh sách rỗng. Khi có dữ liệu, dành phần còn lại cho danh sách.</p><p><b>Nghiệm thu.</b> Đổi bộ lọc không làm tiêu đề nhảy vị trí. Từng nút có vùng chạm từ 48 dp.</p></article>
+<article><h3>Tổ chức lại biểu mẫu và hồ sơ</h3><p>Hồ sơ có ảnh đại diện, vai trò, thông tin cơ bản, tài khoản liên kết và bảo mật. Đưa tên và vai trò vào cùng một khối, sau đó là danh sách trường có thể sửa. Giữ tác vụ nguy hiểm ở cuối. Với biểu mẫu ngắn, đặt hành động chính gần trường nhập và cho phép cuộn khi bàn phím mở.</p><p><b>Nghiệm thu.</b> Đi từ email đến mật khẩu và nút gửi bằng bàn phím hoặc trình đọc màn hình. Kiểm tra thao tác quay lại khi chưa lưu.</p></article>
+<article><h3>Áp dụng kính theo lớp</h3><p>Giữ sắc nhấn của bộ màu người dùng đã chọn. Danh sách cuộn dùng nền trong mờ và viền mảnh. Hộp nổi có thể làm mờ nền một lần. Các nút bên trong dùng chung một mặt kính. Trong mẫu thử, giữ bán kính làm mờ cố định suốt chuyển cảnh, bỏ vệt sáng quét và dùng màu nền để thể hiện mục được chọn.</p><p><b>Nghiệm thu.</b> Chạm nhanh liên tiếp, đổi tab khi đang cuộn và mở/đóng bảng đều không để lại lớp phủ. Chế độ giảm chuyển động vẫn phản hồi ngay.</p></article>
+<article><h3>Để người dùng đọc Tiện ích khi Hub ngoại tuyến</h3><p>Ảnh cho thấy hộp thử kết nối lại làm tối cả tab. Đề xuất đưa trạng thái Hub và nút thử lại vào một hàng dưới tiêu đề. Với dữ liệu đã lưu, hiển thị danh sách và giải thích ở từng tác vụ cần kết nối.</p><p><b>Nghiệm thu.</b> Ngắt và khôi phục kết nối giữa lúc cuộn. Vị trí danh sách được giữ và nút thử lại phản hồi ngay.</p></article>
+<article><h3>Giữ nút hành động khi chữ dài</h3><p>Tiêu đề nhật ký, mô tả Wi-Fi và trường GPIO chia sẻ chiều ngang với các nút. Cho tiêu đề xuống dòng, đưa nút xuống hàng dưới khi thiếu chỗ và cuộn cả biểu mẫu khi mở bàn phím. Ảnh hiện có dùng cỡ chữ của máy tại lúc đo.</p><p><b>Nghiệm thu.</b> Kiểm tra tiếng Việt và tiếng Anh ở 320–390 dp với chữ 100%, 150% và 200%. Nút lưu, xóa và hủy vẫn đọc và chạm được. Lưu ảnh nếu chữ đè lên biểu tượng hoặc nút cuối khuất sau bàn phím.</p></article>
+</div></section>
+<section><h2>Thứ tự triển khai</h2><table><thead><tr><th>Ưu tiên</th><th>Phạm vi</th><th>Điều kiện hoàn thành</th></tr></thead><tbody>
+<tr><td>1 · Điều hướng</td><td>Thử chuyển tab bằng chạm trong 180–220 ms. Khi kéo, vệt chọn bám theo ngón tay, sau khi thả chỉ hoàn tất quãng còn lại. Giữ mặt kính và vị trí cuộn ổn định.</td><td>Ghi riêng lần mở đầu và ít nhất 10 lần lặp mỗi chiều. Đối chiếu P50/P95 của đoạn chuyển động với chu kỳ thực tế, khoảng 16,67 ms ở 60 Hz và 8,33 ms ở 120 Hz. Theo dõi cả khoảng dài nhất và số khung trễ.</td></tr>
+<tr><td>2 · Ba tab chính</td><td>Ưu tiên thiết bị, trạng thái Hub và nhóm cài đặt hay dùng.</td><td>Chụp cặp ảnh trước/sau ở độ rộng 320 và 390 dp, thử chữ 100% và 200%.</td></tr>
+<tr><td>3 · Luồng phụ</td><td>Hồ sơ, thông báo, xác thực, cài đặt Hub và hộp nổi. Thử bảng trượt 200–240 ms, dùng độ dịch chuyển nhỏ kết hợp độ mờ khi xuất hiện, duy trì một lớp làm mờ nền.</td><td>Đổi ngôn ngữ, mở bàn phím, cuộn tới nút cuối và quay lại. Đo cả lần mở đầu và lần mở lại. Chạy lại chuỗi chạm, vuốt, cuộn trong 10 phút để so độ ổn định khi máy ấm.</td></tr>
+</tbody></table><div class="links"><a href="../zenhome-giao-dien.html">Bản vẽ 22 màn hình</a><a href="../zenhome-hieu-nang-android.md">Báo cáo đo trên Redmi</a></div></section>
+</main>
+<script src="captures.js"></script>
+<script>
+for(const table of document.querySelectorAll('table')){
+  const headings=Array.from(table.querySelectorAll('th'),cell=>cell.textContent);
+  for(const row of table.tBodies[0].rows)Array.from(row.cells).slice(1).forEach((cell,i)=>{cell.dataset.label=headings[i+1]});
+}
+const proposals=[
+  {photo:'dashboard', rows:[['Nhà của tôi','Hub ngoại tuyến'],['Phòng','Tất cả · Phòng khách'],['Thiết bị','Đèn phòng khách　○ Tắt'],['Ngữ cảnh','Thêm ngữ cảnh'],['Thời tiết','Xem chi tiết']],why:'Dành phần đầu màn hình cho thiết bị và công tắc. Thu gọn thời tiết và ngữ cảnh trống để người dùng ít phải cuộn hơn.'},
+  {photo:'scenes',rows:[['Hub ngoại tuyến','Thử kết nối lại'],['Ngữ cảnh　·　Tự động hóa',''],['Ngữ cảnh của tôi','Các mục đã lưu hiển thị ở đây'],['Thêm ngữ cảnh','Cần kết nối Hub']],why:'Giữ trạng thái kết nối ngay dưới tiêu đề và để danh sách đã lưu tiếp tục đọc được. Phác thảo dùng dữ liệu minh họa.'},
+  {photo:'settings',rows:[['Tài khoản','Hồ sơ và bảo mật'],['Nhà và thành viên','Quản lý nhà · Thành viên'],['Giao diện','Chủ đề · Ngôn ngữ · Màu'],['Hub và thiết bị','Kết nối · Cấu hình'],['Hỗ trợ','Phiên bản · Báo sự cố']],why:'Gom tùy chọn theo việc người dùng muốn làm. Đưa các bảng màu và tác vụ kỹ thuật vào nhóm có thể mở để rút ngắn danh sách.'}
+];
+const compare=document.getElementById('compare');
+function drawProposal(){
+  const {photo,rows,why}=proposals[compare.selectedIndex],title=compare.value;
+  const img=document.getElementById('actual');img.src='images/'+photo+'.jpg';img.alt='Ảnh chụp '+title;
+  document.getElementById('actual-link').href=img.src;
+  const wire=document.getElementById('wire');wire.replaceChildren();
+  const h=document.createElement('h3');h.textContent=title;wire.append(h);
+  for(const [name,hint] of rows){
+    const box=document.createElement('div');box.className='row';
+    const strong=document.createElement('strong');strong.textContent=name;box.append(strong);
+    if(hint){const small=document.createElement('small');small.textContent=hint;box.append(small)}
+    wire.append(box);
+  }
+  const dock=document.createElement('footer');
+  for(const tab of compare.options){const item=document.createElement(tab.text===title?'b':'span');item.textContent=tab.text;dock.append(item)}
+  wire.append(dock);document.getElementById('why').textContent=why;
+}
+compare.addEventListener('change',drawProposal);drawProposal();
+const filter=document.getElementById('category'), cards=document.getElementById('cards');
+for(const group of ['Tất cả',...new Set(captures.map(c=>c.group))]) filter.add(new Option(group,group));
+function render(){
+  cards.replaceChildren();const set=captures.filter(c=>filter.value==='Tất cả'||c.group===filter.value);
+  document.getElementById('count').textContent=set.length+' ảnh';
+  for(const c of set){
+    const item=document.createElement('article');item.className='card';
+    const link=document.createElement('a');link.className='photo';link.href=c.src;link.target='_blank';link.rel='noopener';
+    const img=document.createElement('img');img.src=c.src;img.loading='lazy';img.alt=c.title;link.append(img);
+    const body=document.createElement('div');body.className='card-body';
+    const title=document.createElement('h3');title.textContent=c.title;const p=document.createElement('p');p.textContent=c.note;
+    body.append(title,p);item.append(link,body);cards.append(item);
+  }
+}
+filter.addEventListener('change',render);render();
+</script>
+</html>

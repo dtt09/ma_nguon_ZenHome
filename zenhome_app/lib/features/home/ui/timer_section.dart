@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +21,26 @@ import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/bouncing_button.dart';
 import 'package:zenhome_app/core/widgets/luxury_slider.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/l10n/app_localizations.dart';
+
+String? _timerOperation(Object? action) {
+  if (action == 'timer_on' || action == 'timer_off') return action as String;
+  // Older records stored the button label in the language used when saving.
+  for (final locale in AppLocalizations.supportedLocales) {
+    final labels = lookupAppLocalizations(locale);
+    if (action == labels.timer_action_on) return 'timer_on';
+    if (action == labels.timer_action_off) return 'timer_off';
+  }
+  return null;
+}
+
+String _timerActionLabel(BuildContext context, Object? action) {
+  return switch (_timerOperation(action)) {
+    'timer_on' => context.tr('timer_action_on'),
+    'timer_off' => context.tr('timer_action_off'),
+    _ => action?.toString() ?? '',
+  };
+}
 
 class TimerSection extends ConsumerStatefulWidget {
   const TimerSection({super.key});
@@ -35,6 +57,8 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
   StreamSubscription<QuerySnapshot>? _timersSubscription;
   late AnimationController _sliderAnimController;
   Animation<double>? _sliderAnimation;
+  bool _selectedInitialDevice = false;
+  bool _startingTimer = false;
 
   @override
   void initState() {
@@ -43,23 +67,26 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       vsync: this,
       duration: const Duration(milliseconds: 380),
     );
+    _loadTimerHistory();
+    _subscribeToFirestoreTimers();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_selectedInitialDevice) return;
+    _selectedInitialDevice = true;
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     final allTopics = getSortedDeviceTopicsList(context, activeConfig);
     final dynamicDeviceTopicsList = allTopics.where((topic) {
-      if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner' || activeConfig.allowedDevices == null) {
-        return true;
-      }
-      final devId = topic.split('/').last;
-      return activeConfig.allowedDevices!.contains(devId);
+      return activeConfig.canControlTopic(topic);
     }).toList();
     if (dynamicDeviceTopicsList.isNotEmpty) {
       _timerDevices = [dynamicDeviceTopicsList.first];
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _updateDefaultActionForDevice(_timerDevices.first);
-      });
+      final deviceId = _timerDevices.first.split('/').last;
+      final isOn = ref.read(globalDeviceStatesProvider)[deviceId] ?? false;
+      _timerAction = isOn ? 'delay_off' : 'delay_on';
     }
-    _loadTimerHistory();
-    _subscribeToFirestoreTimers();
   }
 
   void _showCustomTimeDialog() {
@@ -128,7 +155,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                           surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.20 : 0.14),
                           customShadows: const [],
                           child: const Icon(
-                            Icons.hourglass_top_rounded,
+                            LucideIcons.hourglass,
                             color: AppColors.amberGlow,
                             size: 20,
                           ),
@@ -147,7 +174,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                           ),
                         ),
                         ZenGlassIconButton(
-                          icon: Icons.close_rounded,
+                          icon: LucideIcons.x,
                           size: 36,
                           iconSize: 18,
                           blurSigma: 0,
@@ -435,7 +462,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                       customShadows: const [],
                       child: Row(
                         children: [
-                          Icon(Icons.timer_outlined, size: 18, color: amberText),
+                          Icon(LucideIcons.timer, size: 18, color: amberText),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -457,7 +484,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                       width: double.infinity,
                       child: ZenGlassButton(
                         label: context.tr('btn_confirm'),
-                        icon: Icons.check_circle_rounded,
+                        icon: LucideIcons.circleCheck,
                         isPrimary: true,
                         accentColor: AppColors.amberGlow,
                         onPressed: totalMins >= 1 && totalMins <= 1440
@@ -558,11 +585,11 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
 
   IconData _getDeviceIcon(String iconStr) {
     switch (iconStr) {
-      case 'lightbulb_rounded': return Icons.lightbulb_rounded;
-      case 'mode_fan_off': return Icons.mode_fan_off;
-      case 'bedtime_rounded': return Icons.bedtime_rounded;
-      case 'water_drop': return Icons.water_drop;
-      default: return Icons.widgets_rounded;
+      case 'lightbulb_rounded': return LucideIcons.lightbulb;
+      case 'mode_fan_off': return LucideIcons.fan;
+      case 'bedtime_rounded': return LucideIcons.moon;
+      case 'water_drop': return LucideIcons.droplet;
+      default: return LucideIcons.boxes;
     }
   }
 
@@ -605,7 +632,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                               ),
                             ),
                             ZenGlassIconButton(
-                              icon: Icons.close_rounded,
+                              icon: LucideIcons.x,
                               size: 36,
                               iconSize: 18,
                               blurSigma: 0,
@@ -902,7 +929,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                         width: double.infinity,
                         child: ZenGlassButton(
                           label: 'Xác nhận (${_timerDevices.length} thiết bị)',
-                          icon: Icons.check_circle_rounded,
+                          icon: LucideIcons.circleCheck,
                           isPrimary: true,
                           onPressed: () => Navigator.pop(ctx),
                         ),
@@ -988,7 +1015,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
           ),
           if (onTap != null)
             Icon(
-              Icons.keyboard_arrow_down_rounded,
+              LucideIcons.chevronDown,
               color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
               size: 20,
             ),
@@ -1056,8 +1083,8 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
         parsedItem['status'] = 'completed';
         needsSave = true;
         String targetId = activeConfig.userId;
-        if (parsedItem['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-          FirebaseFirestore.instance.collection('users').doc(targetId).collection('timers').doc(parsedItem['id']).update({'status': 'completed'});
+        if (parsedItem['isShared'] == true && _canManageTimer(parsedItem) && targetId.isNotEmpty && targetId != 'guest') {
+          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', parsedItem['id'], 'update', {'status': 'completed'})) return;
         }
       }
     }
@@ -1081,25 +1108,21 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       return authorUid.isEmpty || authorUid == currentUid;
     }
 
-    // Chủ nhà & Phó chủ nhà: toàn quyền
-    if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner') {
-      return true;
-    }
-
-    // Thành viên có quyền tự động hóa
-    if (activeConfig.canEditAutomation) {
-      return true;
-    }
-
-    // Tác giả tự tạo đếm ngược
-    if (authorUid.isNotEmpty && authorUid == currentUid) {
-      return true;
-    }
-
-    return false;
+    final topics = [(timer['topic'] ?? '') as String];
+    return activeConfig.mayEditAutomation && topics.every(activeConfig.canControlTopic);
   }
 
-  void _executeTimer() {
+  Future<void> _executeTimer() async {
+    if (_startingTimer) return;
+    setState(() => _startingTimer = true);
+    try {
+      await _startSelectedTimers();
+    } finally {
+      if (mounted) setState(() => _startingTimer = false);
+    }
+  }
+
+  Future<void> _startSelectedTimers() async {
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
 
     // Kiểm tra nếu tài khoản đang bị Chủ nhà tạm khóa
@@ -1114,7 +1137,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     }
 
     // Kiểm tra quyền chỉnh sửa tự động hóa
-    if (activeConfig.role != 'owner' && activeConfig.role != 'co_owner' && !activeConfig.canEditAutomation) {
+    if (!activeConfig.mayEditAutomation) {
       showFloatingToast(
         context,
         context.tr('error'),
@@ -1124,12 +1147,6 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       return;
     }
 
-    final mqttState = ref.read(mqttConnectionStateProvider);
-    final isOnline = ref.read(espOnlineStateProvider);
-    if (mqttState != 2 || !isOnline) {
-      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...', isError: true);
-      return;
-    }
 
     if (_timerDevices.isEmpty) {
       showFloatingToast(context, context.tr('error'), context.tr('err_select_device') ?? 'Vui lòng chọn ít nhất một thiết bị!', isError: true);
@@ -1137,7 +1154,6 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     }
 
     int mins = _timerMinutes.toInt();
-    String actionText = _timerAction == 'delay_off' ? (context.tr('timer_action_off') ?? 'Tắt sau') : (context.tr('timer_action_on') ?? 'Bật sau');
     String targetId = activeConfig.userId;
     final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final currentName = FirebaseAuth.instance.currentUser?.displayName ?? 
@@ -1147,20 +1163,21 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
 
     List<Map<String, dynamic>> createdTimers = [];
 
-    for (int i = 0; i < _timerDevices.length; i++) {
-      String deviceTopic = _timerDevices[i];
-      if (_timerAction == 'delay_off') {
-        ref.read(mqttRepositoryProvider).publishCmd('$deviceTopic/timer_off', mins.toString());
-      } else if (_timerAction == 'delay_on') {
-        ref.read(mqttRepositoryProvider).publishCmd('$deviceTopic/timer_on', mins.toString());
-      }
-
+    final devices = List<String>.of(_timerDevices);
+    final op = _timerAction == 'delay_off' ? 'timer_off' : 'timer_on';
+    for (int i = 0; i < devices.length; i++) {
+      String deviceTopic = devices[i];
+      if (!await ref.read(mqttRepositoryProvider).publishCmd('$deviceTopic/$op', mins.toString())) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
       String timerId = '${DateTime.now().millisecondsSinceEpoch}_$i';
 
       Map<String, dynamic> newTimer = {
         'id': timerId,
         'topic': deviceTopic,
-        'action': actionText,
+        'action': op,
         'minutes': mins,
         'timeStr': timeStr,
         'status': 'active', 
@@ -1173,12 +1190,14 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       createdTimers.add(newTimer);
 
       if (targetId.isNotEmpty && targetId != 'guest') {
-        FirebaseFirestore.instance.collection('users').doc(targetId).collection('timers').doc(timerId).set(newTimer);
+        if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', timerId, 'set', newTimer)) return;
       }
     }
 
+    if (!mounted) return;
     setState(() {
       for (var t in createdTimers) {
+        _timerHistory.removeWhere((entry) => entry['id'] == t['id']);
         _timerHistory.insert(0, t);
       }
     });
@@ -1211,12 +1230,6 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       return;
     }
 
-    final mqttState = ref.read(mqttConnectionStateProvider);
-    final isOnline = ref.read(espOnlineStateProvider);
-    if (mqttState != 2 || !isOnline) {
-      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...', isError: true);
-      return;
-    }
     
     showPremiumConfirmDialog(
       context: context,
@@ -1225,17 +1238,19 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       confirmText: context.tr('btn_delete'),
       cancelText: context.tr('btn_cancel'),
       isDanger: true,
-      icon: Icons.timer_off_rounded,
-      onConfirm: () {
+      icon: LucideIcons.timerOff,
+      onConfirm: () async {
         final activeConfig = ref.read(homeConfigProvider).activeConfig;
-        String topic = _timerHistory[index]['topic'];
-        ref.read(mqttRepositoryProvider).publishCmd('$topic/timer_off', '0');
-        ref.read(mqttRepositoryProvider).publishCmd('$topic/timer_on', '0');
-        setState(() => _timerHistory[index]['status'] = 'canceled');
-        
+        final topic = timerItem['topic'];
+        final op = _timerOperation(timerItem['action']);
+        if (op == null || !await ref.read(mqttRepositoryProvider).publishCmd('$topic/$op', '0')) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
         String targetId = activeConfig.userId;
-        if (_timerHistory[index]['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-          FirebaseFirestore.instance.collection('users').doc(targetId).collection('timers').doc(_timerHistory[index]['id']).update({'status': 'canceled'});
+        if (timerItem['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', timerItem['id'], 'update', {'status': 'canceled'})) return;
           
           if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
             String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member') ?? 'Một thành viên';
@@ -1246,9 +1261,11 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
               'timestamp': FieldValue.serverTimestamp(),
             });
           }
-        } else {
-          _saveTimerHistory();
         }
+        if (!mounted) return;
+        final current = _timerHistory.indexWhere((item) => item['id'] == timerItem['id']);
+        if (current >= 0) setState(() => _timerHistory[current]['status'] = 'canceled');
+        _saveTimerHistory();
         showFloatingToast(context, context.tr('cancel_cmd'), context.tr('toast_timer_cancel'));
       },
     );
@@ -1270,11 +1287,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     final activeConfig = ref.watch(homeConfigProvider).activeConfig;
     final allDeviceTopics = getSortedDeviceTopicsList(context, activeConfig);
     final dynamicDeviceTopicsList = allDeviceTopics.where((topic) {
-      if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner' || activeConfig.allowedDevices == null) {
-        return true;
-      }
-      final devId = topic.split('/').last;
-      return activeConfig.allowedDevices!.contains(devId);
+      return activeConfig.canControlTopic(topic);
     }).toList();
 
     return Column(
@@ -1295,7 +1308,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                   AppColors.amberDeep.withOpacity(isDark ? 0.12 : 0.06),
                 ],
               ),
-              child: const Icon(Icons.hourglass_top_rounded, color: AppColors.amberGlow, size: 18),
+              child: const Icon(LucideIcons.hourglass, color: AppColors.amberGlow, size: 18),
             ),
             const SizedBox(width: 10),
             Text(
@@ -1321,7 +1334,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.hourglass_disabled_rounded,
+                    LucideIcons.timerOff,
                     size: 34,
                     color: (isDark ? Colors.white : Colors.black).withOpacity(0.28),
                   ),
@@ -1355,7 +1368,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                       : (_timerDevices.length == 1
                           ? getDeviceNameHelper(context, _timerDevices.first, activeConfig)
                           : '${_timerDevices.length} ${context.tr('devices_selected') ?? 'thiết bị đã chọn'} (${_timerDevices.map((t) => getDeviceNameHelper(context, t, activeConfig)).join(', ')})'),
-                  icon: Icons.devices_other_rounded,
+                  icon: LucideIcons.laptopMinimal,
                   onTap: () => _showDevicePicker(dynamicDeviceTopicsList, activeConfig),
                 ),
                 const SizedBox(height: 14),
@@ -1383,7 +1396,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.power_settings_new_rounded,
+                                  LucideIcons.power,
                                   size: 15,
                                   color: _timerAction == 'delay_off'
                                       ? AppColors.roseGlow
@@ -1448,7 +1461,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.check_circle_outline_rounded,
+                                  LucideIcons.circleCheck,
                                   size: 15,
                                   color: _timerAction == 'delay_on'
                                       ? (isDark ? AppColors.emeraldGlow : AppColors.emeraldDeep)
@@ -1602,7 +1615,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                           ],
                           const SizedBox(width: 6),
                           Icon(
-                            Icons.edit_calendar_rounded,
+                            LucideIcons.calendarCog,
                             size: 14,
                             color: amberText.withOpacity(0.80),
                           ),
@@ -1674,7 +1687,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
 
                 // Start Timer Luminous Glass Button synced with context.zenColors
                 BouncingButton(
-                  onTap: _executeTimer,
+                  onTap: _startingTimer ? null : _executeTimer,
                   child: ZenLiquidGlass(
                     blurSigma: 0,
                     width: double.infinity,
@@ -1695,7 +1708,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                        const Icon(LucideIcons.play, color: Colors.white, size: 22),
                         const SizedBox(width: 6),
                         Text(
                           context.tr('timer_start'),
@@ -1743,17 +1756,17 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                     confirmText: context.tr('btn_delete'),
                     cancelText: context.tr('btn_cancel'),
                     isDanger: true,
-                    icon: Icons.delete_sweep_rounded,
+                    icon: LucideIcons.listX,
                     onConfirm: () async {
                       String targetId = activeConfig.userId;
                       if (targetId.isNotEmpty && targetId != 'guest') {
                         for (var t in _timerHistory) {
-                          if (t['isShared'] == true) {
-                            await FirebaseFirestore.instance.collection('users').doc(targetId).collection('timers').doc(t['id']).delete();
+                          if (t['isShared'] == true && _canManageTimer(t)) {
+                            if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', t['id'], 'delete')) return;
                           }
                         }
                       }
-                      setState(() => _timerHistory.clear());
+                      setState(() => _timerHistory.removeWhere(_canManageTimer));
                       _saveTimerHistory();
                     },
                   );
@@ -1761,7 +1774,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.delete_sweep_rounded, size: 15, color: AppColors.roseGlow),
+                    const Icon(LucideIcons.listX, size: 15, color: AppColors.roseGlow),
                     const SizedBox(width: 4),
                     Text(
                       context.tr('clear_history'),
@@ -1809,10 +1822,10 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                       customShadows: const [],
                       child: Icon(
                         isActive
-                            ? Icons.hourglass_top_rounded
+                            ? LucideIcons.hourglass
                             : (status == 'completed'
-                                ? Icons.check_circle_rounded
-                                : Icons.cancel_outlined),
+                                ? LucideIcons.circleCheck
+                                : LucideIcons.circleX),
                         color: statusColor,
                         size: 24,
                       ),
@@ -1874,7 +1887,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${item['action']} ${item['minutes']} ${context.tr('minutes')} • ${item['timeStr']}',
+                            '${_timerActionLabel(context, item['action'])} ${item['minutes']} ${context.tr('minutes')} • ${item['timeStr']}',
                             style: TextStyle(
                               color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                               fontSize: 12,

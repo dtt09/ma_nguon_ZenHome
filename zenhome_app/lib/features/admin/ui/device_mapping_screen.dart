@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -155,19 +156,19 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
   IconData _getIconData(String iconStr) {
     switch (iconStr) {
       case 'lightbulb_rounded':
-        return Icons.lightbulb_rounded;
+        return LucideIcons.lightbulb;
       case 'mode_fan_off':
-        return Icons.mode_fan_off;
+        return LucideIcons.fan;
       case 'bedtime_rounded':
-        return Icons.bedtime_rounded;
+        return LucideIcons.moon;
       case 'water_drop':
-        return Icons.water_drop;
+        return LucideIcons.droplet;
       case 'power':
-        return Icons.power;
+        return LucideIcons.plugZap;
       case 'tv':
-        return Icons.tv;
+        return LucideIcons.tv;
       default:
-        return Icons.widgets_rounded;
+        return LucideIcons.boxes;
     }
   }
 
@@ -196,7 +197,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                         border: Border.all(
                             color: zen.danger.withOpacity(0.32)),
                       ),
-                      child: Icon(Icons.delete_forever_rounded,
+                      child: Icon(LucideIcons.trash2,
                           color: zen.danger, size: 24),
                     ),
                     const SizedBox(width: 12),
@@ -253,7 +254,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                     Expanded(
                       child: ZenGlassButton(
                         label: context.tr('btn_delete'),
-                        icon: Icons.delete_outline_rounded,
+                        icon: LucideIcons.trash2,
                         isDanger: true,
                         onPressed: () => Navigator.pop(ctx, true),
                       ),
@@ -334,8 +335,8 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                           ),
                           child: Icon(
                             isEdit
-                                ? Icons.tune_rounded
-                                : Icons.add_circle_outline_rounded,
+                                ? LucideIcons.slidersHorizontal
+                                : LucideIcons.circlePlus,
                             color: Colors.white,
                             size: 22,
                           ),
@@ -393,7 +394,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                       decoration: zenGlassInputDecoration(
                         ctx,
                         hintText: 'relay_1',
-                        prefixIcon: Icons.fingerprint_rounded,
+                        prefixIcon: LucideIcons.fingerprintPattern,
                       ),
                       onChanged: (val) => devId = val.trim(),
                       validator: (val) => (val == null || val.trim().isEmpty)
@@ -421,7 +422,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                       decoration: zenGlassInputDecoration(
                         ctx,
                         hintText: context.tr('dev_name_hint'),
-                        prefixIcon: Icons.label_outline_rounded,
+                        prefixIcon: LucideIcons.tag,
                       ),
                       onChanged: (val) => name = val.trim(),
                       validator: (val) => (val == null || val.trim().isEmpty)
@@ -451,7 +452,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                       decoration: zenGlassInputDecoration(
                         ctx,
                         hintText: '2',
-                        prefixIcon: Icons.memory_rounded,
+                        prefixIcon: LucideIcons.cpu,
                       ),
                       onChanged: (val) {
                         setModalState(() {
@@ -514,7 +515,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                     InputDecorator(
                       decoration: zenGlassInputDecoration(
                         ctx,
-                        prefixIcon: Icons.meeting_room_outlined,
+                        prefixIcon: LucideIcons.doorOpen,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 4),
                       ),
@@ -571,7 +572,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                         decoration: zenGlassInputDecoration(
                           ctx,
                           hintText: context.tr('custom_room_hint'),
-                          prefixIcon: Icons.edit_location_alt_rounded,
+                          prefixIcon: LucideIcons.mapPinPen,
                           accentColor: AppColors.amberGlow,
                         ),
                         onChanged: (val) => room = val.trim(),
@@ -636,8 +637,8 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                             ? context.tr('btn_update_device')
                             : context.tr('btn_add_device'),
                         icon: isEdit
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.add_circle_outline_rounded,
+                            ? LucideIcons.circleCheck
+                            : LucideIcons.circlePlus,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 16),
                         onPressed: () {
@@ -798,7 +799,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                       border: Border.all(
                           color: zen.danger.withOpacity(0.32)),
                     ),
-                    child: Icon(Icons.warning_amber_rounded,
+                    child: Icon(LucideIcons.triangleAlert,
                         color: zen.danger, size: 24),
                   ),
                   const SizedBox(width: 12),
@@ -879,7 +880,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
               size: 38,
               iconSize: 19,
               borderRadius: 12,
-              icon: Icons.sort_by_alpha_rounded,
+              icon: LucideIcons.arrowDownAZ,
               iconColor: accentColor,
               tooltip: context.tr('sort_devices'),
               onTap: () {
@@ -905,7 +906,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
             // Save / Sync Button
             ZenGlassButton(
               label: context.tr('btn_save'),
-              icon: Icons.cloud_upload_rounded,
+              icon: LucideIcons.cloudUpload,
               isLoading: isSyncing,
               borderRadius: 12,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -917,7 +918,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
         floatingActionButton: IntrinsicWidth(
           child: ZenGlassButton(
             label: context.tr('btn_add_device'),
-            icon: Icons.add_rounded,
+            icon: LucideIcons.plus,
             borderRadius: 22,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             onPressed: () {
@@ -979,7 +980,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                             border: Border.all(
                                 color: statusColor.withOpacity(0.35)),
                           ),
-                          child: Icon(Icons.router_rounded,
+                          child: Icon(LucideIcons.router,
                               size: 26, color: statusColor),
                         ),
                         const SizedBox(width: 14),
@@ -1021,7 +1022,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  Icon(Icons.fingerprint_rounded,
+                                  Icon(LucideIcons.fingerprintPattern,
                                       size: 14, color: mutedColor),
                                   const SizedBox(width: 4),
                                   Expanded(
@@ -1091,7 +1092,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                         glowColor: AppColors.amberGlow,
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline_rounded,
+                            const Icon(LucideIcons.info,
                                 color: AppColors.amberGlow, size: 20),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1189,7 +1190,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                           color: zen.primary.withOpacity(0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.devices_rounded,
+                        child: Icon(LucideIcons.monitorSmartphone,
                             size: 46, color: accentColor),
                       ),
                       const SizedBox(height: 16),
@@ -1210,7 +1211,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                       const SizedBox(height: 20),
                       ZenGlassButton(
                         label: context.tr('btn_add_device'),
-                        icon: Icons.add_rounded,
+                        icon: LucideIcons.plus,
                         onPressed: () {
                           if (isUnlinked) {
                             showFloatingToast(
@@ -1298,7 +1299,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.meeting_room_outlined,
+                                          Icon(LucideIcons.doorOpen,
                                               size: 11, color: mutedColor),
                                           const SizedBox(width: 4),
                                           Flexible(
@@ -1369,7 +1370,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                             size: 38,
                             iconSize: 18,
                             borderRadius: 12,
-                            icon: Icons.edit_rounded,
+                            icon: LucideIcons.pencil,
                             iconColor: accentColor,
                             tooltip: context.tr('edit_device_title'),
                             onTap: () => _showDeviceBottomSheet(
@@ -1383,7 +1384,7 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
                             size: 38,
                             iconSize: 18,
                             borderRadius: 12,
-                            icon: Icons.delete_outline_rounded,
+                            icon: LucideIcons.trash2,
                             iconColor: zen.danger,
                             glowColor: zen.danger,
                             tooltip: context.tr('btn_delete'),

@@ -1,6 +1,7 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:zenhome_app/features/settings/logic/member_directory.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/features/home/ui/main_layout.dart'; 
@@ -21,13 +22,6 @@ class MemberScreen extends ConsumerStatefulWidget {
 
 class _MemberScreenState extends ConsumerState<MemberScreen> {
   final TextEditingController _usernameController = TextEditingController();
-  String? currentUsername;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCurrentUsername();
-  }
 
   @override
   void dispose() {
@@ -35,20 +29,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     super.dispose();
   }
 
-  Future<void> _loadCurrentUsername() async {
-    final username = await ref.read(memberControllerProvider.notifier).loadCurrentUsername();
-    if (mounted) {
-      setState(() {
-        currentUsername = username;
-      });
-    }
-  }
-
-  Stream<DocumentSnapshot>? _getMyDataStream() {
-    return ref.read(memberControllerProvider.notifier).getMyDataStream();
-  }
-
-  void _sendInvite() async {
+  void _sendInvite(String currentUsername) async {
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     final bool isEspLinked = activeConfig.macAddress.isNotEmpty &&
         activeConfig.macAddress != 'unknown_mac' &&
@@ -186,7 +167,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
       confirmText: context.tr('btn_revoke'),
       cancelText: context.tr('btn_cancel'),
       isDanger: true,
-      icon: Icons.person_remove_rounded,
+      icon: LucideIcons.userRoundMinus,
       onConfirm: () {
         _removeMember(memberUsername); 
       },
@@ -241,7 +222,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
+                      child: const Icon(LucideIcons.slidersHorizontal, color: Colors.white, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -396,11 +377,11 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                     Expanded(
                       child: ZenGlassButton(
                         label: context.tr('btn_save_changes'),
-                        icon: Icons.check_rounded,
+                        icon: LucideIcons.check,
                         isPrimary: true,
                         onPressed: () async {
                           Navigator.pop(dialogCtx);
-                          final List<String> toSave = isCustom ? selectedIds.toList() : <String>[];
+                          final toSave = isCustom ? selectedIds.toList() : null;
                           final res = await ref
                               .read(memberControllerProvider.notifier)
                               .updateDevicePermissions(memberUsername, toSave);
@@ -438,6 +419,8 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     final zen = context.zenColors;
     final bool isLoading = ref.watch(memberControllerProvider);
     final activeConfig = ref.watch(homeConfigProvider).activeConfig;
+    final selected = (id: activeConfig.userId, owner: activeConfig.role == 'owner');
+    final directoryProvider = memberDirectoryProvider(selected);
     final bool isEspLinked = activeConfig.macAddress.isNotEmpty &&
         activeConfig.macAddress != 'unknown_mac' &&
         activeConfig.macAddress != 'unknown';
@@ -449,17 +432,28 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
       appBar: ZenGlassAppBar(
         titleText: context.tr('family_members'),
       ),
-      body: currentUsername == null
-          ? Center(child: LogoLoadingIndicator(color: zen.primary, size: 28))
-          : StreamBuilder<DocumentSnapshot>(
-              stream: _getMyDataStream(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Center(child: LogoLoadingIndicator(color: zen.primary, size: 28));
-                }
-
-                final data = (snapshot.data?.exists ?? false) ? snapshot.data!.data() as Map<String, dynamic> : {};
-                final List<dynamic> pendingInvites = data.containsKey('pendingInvitations') ? data['pendingInvitations'] : [];
+      body: ref.watch(directoryProvider).when(
+              loading: () => Center(child: LogoLoadingIndicator(color: zen.primary, size: 28)),
+              error: (_, __) => Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(context.l10n.member_load_error, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: () => ref.invalidate(directoryProvider),
+                        icon: const Icon(LucideIcons.refreshCw),
+                        label: Text(context.tr('btn_retry')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (directory) {
+                final data = directory.home;
+                final pendingInvites = directory.invitations;
                 final List<dynamic> sentInvites = data.containsKey('sentInvitations') ? data['sentInvitations'] : [];
                 final List<dynamic> sharedMembers = data.containsKey('sharedWith') ? data['sharedWith'] : [];
                 final List<dynamic> disabledMembers = data.containsKey('disabledMembers') ? data['disabledMembers'] : [];
@@ -467,8 +461,12 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                 return RefreshIndicator(
                   color: zen.primary,
                   onRefresh: () async {
-                    await ref.read(homeConfigProvider).syncFromFirestore();
-                    setState(() {});
+                    try {
+                      ref.invalidate(directoryProvider);
+                      await ref.read(directoryProvider.future);
+                    } catch (_) {
+                      // The provider renders its error and retry action.
+                    }
                   },
                   child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -500,7 +498,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                         ),
                                       ],
                                     ),
-                                    child: const Icon(Icons.people_alt_rounded, color: Colors.white, size: 26),
+                                    child: const Icon(LucideIcons.usersRound, color: Colors.white, size: 26),
                                   ),
                                   const SizedBox(width: 16),
                                   Expanded(
@@ -533,7 +531,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                             ),
 
                             // CẢNH BÁO RÀNG BUỘC ESP32 (NẾU CHƯA LIÊN KẾT HUB)
-                            if (!isEspLinked) ...[
+                            if (directory.owner && !isEspLinked) ...[
                               ZenGlassCard(
                                 blurSigma: 12,
                                 borderRadius: 24,
@@ -552,7 +550,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                             color: AppColors.amberGlow.withOpacity(0.18),
                                             borderRadius: BorderRadius.circular(14),
                                           ),
-                                          child: const Icon(Icons.router_rounded, color: AppColors.amberGlow, size: 22),
+                                          child: const Icon(LucideIcons.router, color: AppColors.amberGlow, size: 22),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -595,7 +593,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                       width: double.infinity,
                                       child: ZenGlassButton(
                                         label: context.tr('btn_link_hub_now'),
-                                        icon: Icons.wifi_find_rounded,
+                                        icon: LucideIcons.search,
                                         isPrimary: true,
                                         accentColor: AppColors.amberDeep,
                                         onPressed: () {
@@ -640,7 +638,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                           gradient: AppColors.lightOn,
                                           borderRadius: BorderRadius.circular(14),
                                         ),
-                                        child: const Icon(Icons.mail_rounded, color: Colors.white, size: 20),
+                                        child: const Icon(LucideIcons.mail, color: Colors.white, size: 20),
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
@@ -663,7 +661,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                         ),
                                       ),
                                       ZenGlassIconButton(
-                                        icon: Icons.check_rounded,
+                                        icon: LucideIcons.check,
                                         size: 38,
                                         iconSize: 20,
                                         blurSigma: 0,
@@ -673,7 +671,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                       ),
                                       const SizedBox(width: 8),
                                       ZenGlassIconButton(
-                                        icon: Icons.close_rounded,
+                                        icon: LucideIcons.x,
                                         size: 38,
                                         iconSize: 20,
                                         blurSigma: 0,
@@ -691,19 +689,20 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                             ],
 
                             // Danh sách lời mời đã gửi (Sent Invitations)
+                            if (directory.owner) ...[
                             if (sentInvites.isNotEmpty) ...[
                               Row(
                                 children: [
-                                  const Icon(Icons.outbox_rounded, size: 18, color: AppColors.cyanGlow),
+                                  const Icon(LucideIcons.send, size: 18, color: AppColors.cyanGlow),
                                   const SizedBox(width: 8),
-                                  Text(
+                                  Expanded(child: Text(
                                     'Lời mời đã gửi (${sentInvites.length}):',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 15,
                                       color: AppColors.cyanGlow,
                                     ),
-                                  ),
+                                  )),
                                 ],
                               ),
                               const SizedBox(height: 10),
@@ -725,7 +724,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                           gradient: AppColors.fanOn,
                                           borderRadius: BorderRadius.circular(14),
                                         ),
-                                        child: const Icon(Icons.person_search_rounded, color: Colors.white, size: 20),
+                                        child: const Icon(LucideIcons.userRoundSearch, color: Colors.white, size: 20),
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
@@ -747,14 +746,13 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                           ],
                                         ),
                                       ),
-                                      ZenGlassButton(
-                                        label: context.tr('btn_revoke'),
-                                        icon: Icons.undo_rounded,
-                                        isPrimary: false,
-                                        isDanger: true,
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                        borderRadius: 12,
-                                        onPressed: () => _cancelSentInvite(target),
+                                      ZenGlassIconButton(
+                                        tooltip: context.tr('btn_revoke'),
+                                        icon: LucideIcons.undo2,
+                                        size: 44,
+                                        blurSigma: 0,
+                                        iconColor: zen.danger,
+                                        onTap: () => _cancelSentInvite(target),
                                       ),
                                     ],
                                   ),
@@ -786,7 +784,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                         hintText: isEspLinked
                                             ? context.tr('username_member')
                                             : context.tr('err_esp_required_for_invite'),
-                                        prefixIcon: Icons.person_add_alt_1_rounded,
+                                        prefixIcon: LucideIcons.userRoundPlus,
                                         borderRadius: 16,
                                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                                       ),
@@ -795,12 +793,12 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                   const SizedBox(width: 10),
                                   ZenGlassButton(
                                     label: context.tr('btn_add'),
-                                    icon: Icons.send_rounded,
+                                    icon: LucideIcons.send,
                                     isPrimary: true,
                                     isLoading: isLoading,
                                     borderRadius: 16,
                                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13.5),
-                                    onPressed: (!isEspLinked || isLoading) ? null : _sendInvite,
+                                    onPressed: (!isEspLinked || isLoading) ? null : () => _sendInvite(directory.username),
                                   ),
                                 ],
                               ),
@@ -809,8 +807,11 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                             const SizedBox(height: 28),
 
                             // Danh sách thành viên liên kết (Members List Header)
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
                               children: [
                                 Text(
                                   context.tr('linked_list'),
@@ -822,7 +823,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                   glowColor: zen.primary,
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                   child: Text(
-                                    '${sharedMembers.length} ${context.tr('family_members')}',
+                                    '${sharedMembers.length}',
                                     style: TextStyle(
                                       color: isDark ? zen.primaryAccent : zen.primary,
                                       fontSize: 11.5,
@@ -842,7 +843,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                 child: Column(
                                   children: [
                                     Icon(
-                                      Icons.people_outline_rounded,
+                                      LucideIcons.usersRound,
                                       size: 48,
                                       color: (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted).withOpacity(0.55),
                                     ),
@@ -903,8 +904,8 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                                 : (isCoOwner ? AppColors.amberGlow : zen.primary),
                                             child: Icon(
                                               isDisabled
-                                                  ? Icons.lock_rounded
-                                                  : (isCoOwner ? Icons.shield_rounded : Icons.person_rounded),
+                                                  ? LucideIcons.lockKeyhole
+                                                  : (isCoOwner ? LucideIcons.shield : LucideIcons.userRound),
                                               color: isDisabled
                                                   ? Colors.grey
                                                   : (isCoOwner
@@ -995,26 +996,26 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                               ZenGlassMenuOption<String>(
                                                 value: 'member',
                                                 label: context.tr('member_role'),
-                                                icon: Icons.person_outline_rounded,
+                                                icon: LucideIcons.userRound,
                                                 color: zen.primary,
                                               ),
                                               ZenGlassMenuOption<String>(
                                                 value: 'co_owner',
                                                 label: context.tr('role_co_owner_full'),
-                                                icon: Icons.shield_rounded,
+                                                icon: LucideIcons.shield,
                                                 color: AppColors.amberGlow,
                                               ),
                                               ZenGlassMenuOption<String>(
                                                 value: 'device_perm',
                                                 label: context.tr('device_permissions_title'),
-                                                icon: Icons.tune_rounded,
+                                                icon: LucideIcons.slidersHorizontal,
                                                 color: AppColors.cyanGlow,
                                                 showDividerAbove: true,
                                               ),
                                               ZenGlassMenuOption<String>(
                                                 value: 'remove',
                                                 label: context.tr('btn_kick'),
-                                                icon: Icons.person_remove_rounded,
+                                                icon: LucideIcons.userRoundMinus,
                                                 isDanger: true,
                                                 showDividerAbove: true,
                                               ),
@@ -1027,25 +1028,30 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                       Divider(height: 1, color: glassDividerColor),
                                       const SizedBox(height: 10),
 
+                                      Text(context.tr(isCoOwner ? 'role_co_owner_desc' : 'role_member_desc')),
+                                      const SizedBox(height: 8),
                                       // Switches & Action buttons
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      Wrap(
+                                        alignment: WrapAlignment.spaceBetween,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        runSpacing: 4,
                                         children: [
                                           // Toggle Disable / Enable
                                           Row(
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
                                                 !isDisabled
-                                                    ? Icons.check_circle_outline_rounded
-                                                    : Icons.pause_circle_outline_rounded,
+                                                    ? LucideIcons.circleCheck
+                                                    : LucideIcons.circlePause,
                                                 size: 18,
                                                 color: !isDisabled ? AppColors.emeraldGlow : Colors.grey,
                                               ),
                                               const SizedBox(width: 6),
-                                              Text(
+                                              Flexible(child: Text(
                                                 !isDisabled ? context.tr('member_active') : context.tr('member_disabled'),
                                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                              ),
+                                              )),
                                               const SizedBox(width: 4),
                                               Switch(
                                                 value: !isDisabled,
@@ -1056,11 +1062,12 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                           ),
 
                                           Row(
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
                                               // Automation toggle for regular members
                                               if (!isCoOwner) ...[
                                                 Icon(
-                                                  Icons.auto_awesome_rounded,
+                                                  LucideIcons.sparkles,
                                                   size: 16,
                                                   color: canEditAuto ? AppColors.purpleGlow : Colors.grey,
                                                 ),
@@ -1075,7 +1082,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
 
                                               // Device permissions shortcut
                                               ZenGlassIconButton(
-                                                icon: Icons.tune_rounded,
+                                                icon: LucideIcons.slidersHorizontal,
                                                 size: 36,
                                                 iconSize: 18,
                                                 blurSigma: 0,
@@ -1088,7 +1095,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
 
                                               // Kick / Revoke
                                               ZenGlassIconButton(
-                                                icon: Icons.delete_outline_rounded,
+                                                icon: LucideIcons.trash2,
                                                 size: 36,
                                                 iconSize: 18,
                                                 blurSigma: 0,
@@ -1105,6 +1112,7 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
                                   ),
                                 );
                               }),
+                            ],
 
                             const SizedBox(height: 24),
                           ]),

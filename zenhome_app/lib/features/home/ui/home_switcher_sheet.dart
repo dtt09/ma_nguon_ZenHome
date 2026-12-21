@@ -1,6 +1,6 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
@@ -50,7 +50,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                             padding: const EdgeInsets.all(8),
                             glowColor: zen.primary,
                             surfaceColor: zen.primary.withOpacity(0.14),
-                            child: Icon(Icons.home_work_rounded, color: zen.primary, size: 20),
+                            child: Icon(LucideIcons.building2, color: zen.primary, size: 20),
                           ),
                           const SizedBox(width: 8),
                           Flexible(
@@ -97,7 +97,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.add_rounded, color: Colors.white, size: 15),
+                                const Icon(LucideIcons.plus, color: Colors.white, size: 15),
                                 const SizedBox(width: 3),
                                 Text(
                                   context.tr('btn_add_home') ?? 'Thêm nhà',
@@ -114,7 +114,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                         ),
                         const SizedBox(width: 6),
                         ZenGlassIconButton(
-                          icon: Icons.close_rounded,
+                          icon: LucideIcons.x,
                           size: 32,
                           iconSize: 18,
                           borderRadius: 10,
@@ -133,7 +133,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                     padding: const EdgeInsets.symmetric(vertical: 36),
                     child: Column(
                       children: [
-                        Icon(Icons.home_outlined, size: 48, color: Colors.grey.shade400),
+                        Icon(LucideIcons.house, size: 48, color: Colors.grey.shade400),
                         const SizedBox(height: 12),
                         Text(
                           context.tr('no_home_to_switch') ?? 'Không có ngôi nhà nào khác',
@@ -170,7 +170,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                             typeLabel = '👑 $typeName (${context.tr('owner_role') ?? 'Chủ sở hữu'})';
                           }
                         } else {
-                          typeLabel = '👥 $typeName (${home.role})';
+                          typeLabel = '👥 $typeName (${context.tr(home.role == 'co_owner' ? 'co_owner' : 'member_role')})';
                         }
 
                         return Padding(
@@ -186,7 +186,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                                   (context.tr('switching_to_home') ?? 'Đang chuyển sang {name}...').replaceAll('{name}', home.homeName),
                                 );
                                 try {
-                                  await ref.read(homeConfigProvider).switchActiveHome(home.userId).timeout(const Duration(seconds: 5));
+                                  await ref.read(homeConfigProvider).switchActiveHome(home.userId);
                                   if (context.mounted) {
                                     showFloatingToast(
                                       context,
@@ -329,7 +329,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                                         ],
                                       ),
                                       child: const Icon(
-                                        Icons.check_rounded,
+                                        LucideIcons.check,
                                         color: Colors.white,
                                         size: 15,
                                       ),
@@ -337,7 +337,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                                   // Menu tùy chọn Kính Lỏng (Thuộc tính, Đổi tên, Xóa nhà) cho chủ nhà
                                   if (isOwner)
                                     ZenGlassPopupMenuButton<String>(
-                                      icon: Icons.more_vert_rounded,
+                                      icon: LucideIcons.ellipsisVertical,
                                       iconColor: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
                                       onSelected: (action) {
                                         if (action == 'edit_properties') {
@@ -351,20 +351,20 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
                                       items: [
                                         ZenGlassMenuOption<String>(
                                           value: 'edit_properties',
-                                          icon: Icons.palette_rounded,
+                                          icon: LucideIcons.palette,
                                           color: typeColor,
                                           label: context.tr('home_customization_title') ?? 'Thuộc tính & Quy tắc',
                                         ),
                                         ZenGlassMenuOption<String>(
                                           value: 'rename',
-                                          icon: Icons.edit_rounded,
+                                          icon: LucideIcons.pencil,
                                           color: zen.primary,
                                           label: context.tr('rename_home') ?? 'Đổi tên nhà',
                                         ),
                                         if (isSub)
                                           ZenGlassMenuOption<String>(
                                             value: 'delete',
-                                            icon: Icons.delete_outline_rounded,
+                                            icon: LucideIcons.trash2,
                                             label: context.tr('delete_home') ?? 'Xóa nhà này',
                                             isDanger: true,
                                             showDividerAbove: true,
@@ -424,7 +424,7 @@ void _showExistingEmptyHomeNoticeDialog(
                 padding: const EdgeInsets.all(9),
                 glowColor: AppColors.amberGlow,
                 surfaceColor: AppColors.amberGlow.withOpacity(0.16),
-                child: const Icon(Icons.warning_amber_rounded, color: AppColors.amberGlow, size: 24),
+                child: const Icon(LucideIcons.triangleAlert, color: AppColors.amberGlow, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -493,6 +493,7 @@ void _showExistingEmptyHomeNoticeDialog(
 /// Hộp thoại Kính Lỏng Tạo Ngôi Nhà Mới & Chuyển thẳng sang Setup ESP32
 void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext sheetContext) {
   final nameController = TextEditingController();
+  final homeId = 'home_${FirebaseFirestore.instance.collection('users').doc().id}';
   bool isCreating = false;
 
   showZenGlassDialog(
@@ -516,7 +517,7 @@ void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext she
                       padding: const EdgeInsets.all(9),
                       glowColor: zen.primary,
                       surfaceColor: zen.primary.withOpacity(0.15),
-                      child: Icon(Icons.add_home_work_rounded, color: zen.primary, size: 22),
+                      child: Icon(LucideIcons.housePlus, color: zen.primary, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -545,12 +546,13 @@ void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext she
                 const SizedBox(height: 8),
                 TextField(
                   controller: nameController,
+                  maxLength: 80,
                   autofocus: true,
                   style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                   decoration: zenGlassInputDecoration(
                     ctx,
                     hintText: context.tr('hint_home_name') ?? 'Ví dụ: Nhà vườn, Căn hộ 2, Biệt thự...',
-                    prefixIcon: Icons.home_rounded,
+                    prefixIcon: LucideIcons.house,
                     borderRadius: 15,
                   ),
                 ),
@@ -564,7 +566,7 @@ void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext she
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.info_outline_rounded, color: zen.primary, size: 18),
+                      Icon(LucideIcons.info, color: zen.primary, size: 18),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -595,9 +597,9 @@ void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext she
                       flex: 2,
                       child: ZenGlassButton(
                         isLoading: isCreating,
-                        icon: Icons.arrow_forward_rounded,
+                        icon: LucideIcons.arrowRightDir,
                         label: context.tr('btn_create_and_setup_esp') ?? 'Tạo & Cài ESP32',
-                        onPressed: () async {
+                        onPressed: isCreating ? null : () async {
                           final homeName = nameController.text.trim();
                           if (homeName.isEmpty) {
                             showFloatingToast(
@@ -610,12 +612,16 @@ void _showCreateHomeDialog(BuildContext context, WidgetRef ref, BuildContext she
                           }
 
                           setDialogState(() => isCreating = true);
-                          final newHome = await ref.read(homeConfigProvider).createNewHome(
-                                homeName: homeName,
-                                macAddress: '',
-                              );
-                          setDialogState(() => isCreating = false);
-
+                          SmartConfig? newHome;
+                          try {
+                            newHome = await ref.read(homeConfigProvider).createNewHome(homeName: homeName, homeId: homeId);
+                          } catch (error) {
+                            if (dialogCtx.mounted) showFloatingToast(dialogCtx, dialogCtx.tr('error'), error.toString(), isError: true);
+                            return;
+                          } finally {
+                            if (dialogCtx.mounted) setDialogState(() => isCreating = false);
+                          }
+                          if (!dialogCtx.mounted || !sheetContext.mounted) return;
                           if (newHome != null) {
                             Navigator.pop(dialogCtx);
                             Navigator.pop(sheetContext);
@@ -681,7 +687,7 @@ void _showRenameHomeDialog(BuildContext context, WidgetRef ref, SmartConfig home
                     padding: const EdgeInsets.all(9),
                     glowColor: zen.primary,
                     surfaceColor: zen.primary.withOpacity(0.15),
-                    child: Icon(Icons.edit_rounded, color: zen.primary, size: 20),
+                    child: Icon(LucideIcons.pencil, color: zen.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -704,7 +710,7 @@ void _showRenameHomeDialog(BuildContext context, WidgetRef ref, SmartConfig home
                 decoration: zenGlassInputDecoration(
                   ctx,
                   hintText: context.tr('hint_new_home_name') ?? 'Nhập tên mới cho ngôi nhà...',
-                  prefixIcon: Icons.home_outlined,
+                  prefixIcon: LucideIcons.house,
                   borderRadius: 15,
                 ),
               ),
@@ -777,7 +783,7 @@ void _showDeleteHomeDialog(BuildContext context, WidgetRef ref, SmartConfig home
                     padding: const EdgeInsets.all(9),
                     glowColor: AppColors.roseGlow,
                     surfaceColor: AppColors.roseGlow.withOpacity(0.16),
-                    child: const Icon(Icons.warning_amber_rounded, color: AppColors.roseGlow, size: 24),
+                    child: const Icon(LucideIcons.triangleAlert, color: AppColors.roseGlow, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -813,7 +819,7 @@ void _showDeleteHomeDialog(BuildContext context, WidgetRef ref, SmartConfig home
                     child: ZenGlassButton(
                       isDanger: true,
                       isLoading: isDeleting,
-                      icon: Icons.delete_forever_rounded,
+                      icon: LucideIcons.trash2,
                       label: context.tr('btn_delete') ?? 'Xóa vĩnh viễn',
                       onPressed: () async {
                         setDialogState(() => isDeleting = true);
@@ -841,48 +847,4 @@ void _showDeleteHomeDialog(BuildContext context, WidgetRef ref, SmartConfig home
       );
     },
   );
-}
-
-Future<Map<String, bool>> _checkDisabledStatus(List<SmartConfig> homes) async {
-  final user = FirebaseAuth.instance.currentUser;
-  if (user == null) return {};
-  
-  Map<String, bool> disabledStatus = {};
-  String? myUsername;
-  
-  try {
-    final query = await FirebaseFirestore.instance.collection('users').where('uid', isEqualTo: user.uid).get();
-    for (var doc in query.docs) {
-      if (doc.data()['isSubHome'] != true) {
-        myUsername = doc.id;
-        break;
-      }
-    }
-    if (myUsername == null && query.docs.isNotEmpty) {
-      myUsername = query.docs.first.id;
-    }
-  } catch (e) {
-    return {};
-  }
-  
-  if (myUsername == null) return {};
-
-  for (var home in homes) {
-    if (home.role == 'owner') {
-      disabledStatus[home.userId] = false;
-      continue;
-    }
-    try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(home.userId).get();
-      if (doc.exists) {
-        List<dynamic> disabledMembers = doc.data()?['disabledMembers'] ?? [];
-        disabledStatus[home.userId] = disabledMembers.contains(myUsername);
-      } else {
-        disabledStatus[home.userId] = false;
-      }
-    } catch (e) {
-      disabledStatus[home.userId] = false;
-    }
-  }
-  return disabledStatus;
 }

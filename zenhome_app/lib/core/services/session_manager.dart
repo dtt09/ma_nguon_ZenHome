@@ -1,3 +1,4 @@
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -64,11 +65,7 @@ class SessionManager {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    String? username;
-    final query = await _firestore.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return;
 
     try {
@@ -204,11 +201,7 @@ class SessionManager {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    String? username;
-    final query = await _firestore.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return;
 
     try {
@@ -297,11 +290,7 @@ class SessionManager {
     if (user == null) return;
 
     try {
-      String? username;
-      final query = await _firestore.collection('users').where('uid', isEqualTo: user.uid).get();
-      if (query.docs.isNotEmpty) {
-        username = query.docs.first.id;
-      }
+      final username = (await HomeAccessService.findPrimary(user.uid))?.id;
       if (username == null) return;
 
       final deviceId = await getUniqueDeviceId();
@@ -340,11 +329,7 @@ class SessionManager {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    String? username;
-    final query = await _firestore.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return;
 
     try {
@@ -370,11 +355,7 @@ class SessionManager {
     final user = _auth.currentUser;
     if (user == null) return false;
 
-    String? username;
-    final query = await _firestore.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return false;
 
     try {

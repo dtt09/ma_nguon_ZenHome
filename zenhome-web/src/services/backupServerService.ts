@@ -162,12 +162,17 @@ export function getAdminSecret(): string {
   return '';
 }
 
-export async function verifyAdminSecret(secret: string): Promise<boolean> {
+type AdminVerification =
+  | { status: 'authenticated'; token: string }
+  | { status: 'rejected' }
+  | { status: 'error'; message: string };
+
+export async function verifyAdminSecret(secret: string): Promise<AdminVerification> {
   const trimmed = secret.trim();
-  if (!trimmed) return false;
+  if (!trimmed) return { status: 'error', message: 'Vui lòng nhập mã quản trị.' };
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(`${DEFAULT_SERVER_URL}/api/node-server/action`, {
       method: 'POST',
       headers: {
@@ -178,13 +183,29 @@ export async function verifyAdminSecret(secret: string): Promise<boolean> {
       body: JSON.stringify({ action: 'verify_admin' }),
       signal: controller.signal,
     });
+    if (res.status === 401 || res.status === 403) return { status: 'rejected' };
+    if (res.status === 429) {
+      return { status: 'error', message: 'Có quá nhiều yêu cầu đăng nhập. Vui lòng chờ rồi thử lại.' };
+    }
+    if (!res.ok) {
+      return { status: 'error', message: `Máy chủ trả về lỗi HTTP ${res.status}. Vui lòng kiểm tra máy chủ rồi thử lại.` };
+    }
+    const data = await res.json();
+    if (data?.success !== false && typeof data?.token === 'string' && data.token.trim()) {
+      return { status: 'authenticated', token: data.token };
+    }
+    throw new SyntaxError('Invalid admin session response');
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return { status: 'error', message: 'Máy chủ phản hồi quá chậm. Vui lòng thử lại.' };
+    }
+    if (error instanceof SyntaxError) {
+      return { status: 'error', message: 'Phản hồi đăng nhập không hợp lệ. Vui lòng kiểm tra phiên bản máy chủ ZenHome.' };
+    }
+    return { status: 'error', message: 'Không thể kết nối đến máy chủ ZenHome. Vui lòng kiểm tra kết nối mạng và thử lại.' };
+  } finally {
     clearTimeout(timeoutId);
-    if (res.ok) return true;
-    if (res.status === 401 || res.status === 403) return false;
-  } catch (e) {
-    console.warn('[AUTH] Không thể kết nối tới server để xác thực Admin Key:', e);
   }
-  return false;
 }
 
 // Get configured backup server base URL (e.g. https://... on Render or empty for local)

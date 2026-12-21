@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:zenhome_app/core/services/google_sign_in_client.dart';
 import 'package:zenhome_app/core/services/logger_service.dart';
 
 class AuthRepository {
@@ -20,9 +20,7 @@ class AuthRepository {
 
   Future<UserCredential?> signInWithGoogle() async {
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: dotenv.env['GOOGLE_CLIENT_ID']!,
-      );
+      final googleSignIn = zenGoogleSignIn;
       await googleSignIn.signOut();
       
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
@@ -43,7 +41,7 @@ class AuthRepository {
 
   Future<void> signOut() async {
     try {
-      await GoogleSignIn().signOut();
+      await zenGoogleSignIn.signOut();
       await _auth.signOut();
     } catch (e, stack) {
       LoggerService.e('Sign out failed', e, stack);

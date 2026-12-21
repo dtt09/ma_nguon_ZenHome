@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -123,7 +124,7 @@ void showAlertDialogHelper(
               border: Border.all(color: accent.withOpacity(0.4), width: 1.4),
             ),
             child: Icon(
-              isError ? Icons.warning_amber_rounded : Icons.check_circle_rounded,
+              isError ? LucideIcons.triangleAlert : LucideIcons.circleCheck,
               color: accent,
               size: 30,
             ),
@@ -246,7 +247,7 @@ void showCustomBottomSheetPicker({
                             ),
                             if (isSelected)
                               Icon(
-                                Icons.check_circle_rounded,
+                                LucideIcons.circleCheck,
                                 color: isDark ? zen.primaryAccent : zen.primary,
                               ),
                           ],
@@ -378,7 +379,7 @@ void showCustomMultiSelectBottomSheetPicker({
                     width: double.infinity,
                     child: ZenGlassButton(
                       label: 'OK',
-                      icon: Icons.check_rounded,
+                      icon: LucideIcons.check,
                       onPressed: () {
                         Navigator.pop(ctx);
                         onSelected(selectedValues);

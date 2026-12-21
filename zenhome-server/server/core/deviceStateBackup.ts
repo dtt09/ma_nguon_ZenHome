@@ -302,7 +302,7 @@ export async function recordDeviceState(
     }
 
     const existing = backupCache[userId]?.devices[deviceId];
-    if (existing && existing.state === state) {
+    if (existing && existing.state === state && existing.source === source && existing.room === room && existing.macAddress === macAddress) {
         // Trạng thái thực tế không đổi -> Triệt tiêu 100% spam log, spam disk I/O và database writes!
         return;
     }

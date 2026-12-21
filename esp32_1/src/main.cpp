@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
+#include <esp_bt.h>
 
 #include "config_manager.h"
 #include "security_manager.h"
@@ -17,6 +18,9 @@ static bool isButtonPressed = false;
 
 void setup() {
   Serial.begin(115200);
+  // This Hub only uses BLE. Release Classic Bluetooth even when Wi-Fi
+  // connects at boot and the BLE fallback does not need to start.
+  esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
   delay(1000);
   Serial.println("\n--- KHỞI ĐỘNG HỆ THỐNG SMART HOME ZENHOME ---");
 
@@ -74,8 +78,8 @@ void setup() {
 
     initMqttClient();
     setupPhysicalSwitches();
-    setupBLE();
     connectToWiFi();
+    if (WiFi.status() != WL_CONNECTED) setupBLE();
   } else if (configOk && isSetupPending) {
     isConfigured = false;
     isProvisioned = false;
@@ -139,13 +143,15 @@ void loop() {
     pendingReconfig.requested = false;
     File file = LittleFS.open("/config.json", "r");
     if (file) {
-      DynamicJsonDocument cfgDoc(2048);
+      DynamicJsonDocument cfgDoc(CONFIG_JSON_CAPACITY);
       DeserializationError err = deserializeJson(cfgDoc, file);
       file.close();
       if (!err) {
         cfgDoc["wifi_ssid"] = pendingReconfig.ssid;
         cfgDoc["wifi_pass"] = pendingReconfig.pass;
         if (pendingReconfig.mqttServer.length() > 0) cfgDoc["mqtt_server"] = pendingReconfig.mqttServer;
+        if (!pendingReconfig.mqttUser.isEmpty()) cfgDoc["mqtt_user"] = pendingReconfig.mqttUser;
+        if (!pendingReconfig.mqttPass.isEmpty()) cfgDoc["mqtt_pass"] = pendingReconfig.mqttPass;
         if (pendingReconfig.adminPass.length() > 0) cfgDoc["admin_pass"] = pendingReconfig.adminPass;
 
         if (saveConfig(cfgDoc)) {

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ZenHome · Bản vẽ ứng dụng</title>
+<style>
+*{box-sizing:border-box}
+html{color:#172d2b;background:#f6f5f0;font-family:Roboto,"Segoe UI",Arial,sans-serif;line-height:1.5}
+body{margin:0} a{color:inherit} a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #327e79;outline-offset:3px}
+main,header,footer{max-width:1232px;margin:auto;padding-inline:clamp(18px,4.5vw,68px)}
+header{display:flex;align-items:center;justify-content:space-between;padding-block:22px;border-bottom:1px solid #cdd7d0;gap:20px}
+.brand{font-size:20px;font-weight:750;letter-spacing:-.04em;display:flex;gap:9px;align-items:center}
+.brand i,.logo i{display:block;width:20px;height:20px;border:2px solid currentColor;border-radius:7px 7px 4px 4px;transform:rotate(-12deg);position:relative}
+.brand i:after,.logo i:after{content:"";position:absolute;inset:4px;border:1px solid currentColor;border-radius:3px}
+header nav{display:flex;gap:clamp(13px,3vw,34px);flex-wrap:wrap;font-size:14px}header nav a{text-decoration:none;border-bottom:1px solid transparent}header nav a:hover{border-color:currentColor}
+section{margin-block:clamp(40px,6vw,82px);scroll-margin-top:20px}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1,h2,.serial{font-family:"STIX Two Text",Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.07}
+h1{font-size:clamp(42px,6vw,82px)}h2{font-size:clamp(30px,4vw,52px)} h3{line-height:1.25}
+.intro,.sectionhead{display:flex;align-items:end;justify-content:space-between;gap:clamp(18px,5vw,78px);margin-bottom:27px}
+.intro p,.sectionhead p{max-width:375px;color:#475c56;font-size:15px}.intro{margin-bottom:30px}
+.figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.75vw,24px)}
+figure{min-width:0;display:flex;flex-direction:column}.sample{padding:clamp(10px,1.5vw,23px);border-radius:24px;display:flex;flex:1;justify-content:center;align-items:stretch;background:#dfe7df;border:1px solid #ced9ce}
+figure:nth-child(2) .sample{background:#cbd8d2}figure:nth-child(3) .sample{background:#e5e0d5;border-color:#dcd7cd}
+figcaption{padding:12px 3px 0;font-size:14px;color:#374e47}figcaption b{color:#172d2b}
+.phone{width:100%;max-width:282px;min-width:0;display:flex;flex-direction:column;border-radius:26px;padding:16px 15px;
+ --fg:#e7f4ec;--sub:#bad0c7;--line:#47605b;--accent:#a4d6c8;--fill:rgba(224,247,236,.055);--sel:#284b45;
+ color:var(--fg);background:linear-gradient(160deg,#133530 0%,#192e2d 48%,#162726 100%);border:1px solid #4d655e;box-shadow:0 4px 10px #172b2414;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.phone.light{--fg:#19322e;--sub:#435e56;--line:#b5c9bc;--accent:#165d51;--fill:rgba(255,255,249,.42);--sel:#d1e5d6;background:linear-gradient(150deg,#e2ece2,#edf1e7 52%,#e8eadf);border-color:#b7c8ba}
+.status{display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;letter-spacing:.03em;margin:0 2px 13px}
+.battery{width:16px;height:8px;border:1px solid currentColor;border-radius:3px;position:relative}.battery:before{content:"";position:absolute;inset:1px 3px 1px 1px;background:currentColor;border-radius:1px}
+.face{display:flex;align-items:center;gap:8px}.face b,.avatar,.iconbox,.logo,.devicon{display:grid;place-items:center;color:var(--accent);background:var(--sel);border:1px solid var(--line);flex-shrink:0}
+.face b,.avatar{height:32px;width:32px;border-radius:50%;font-size:11px}.face span{flex:1;color:var(--sub)}.face strong{display:block;color:var(--fg);font-size:14px}
+.phone h3{font-size:24px;font-weight:650;letter-spacing:-.045em;line-height:1.08;margin:8px 0 10px}.phone h4{font-size:13px;margin:12px 0 6px;letter-spacing:-.015em}
+.panel,.device{border:1px solid var(--line);border-radius:15px;background:var(--fill);padding:10px 11px}
+.panel+.panel{margin-top:7px}.temps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.temps div+div{border-left:1px solid var(--line);padding-left:10px}
+.temps small,.device small,.menulist small,.phone .hint{display:block;color:var(--sub)}.temps strong{font-size:26px;line-height:1.1;font-weight:500;letter-spacing:-.06em}.statusline{font-weight:650;font-size:11px;color:var(--accent)}.statusline:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 5px 1px 0;background:currentColor}
+.chips,.switcher,.dock{display:flex;gap:4px;align-items:stretch}.chips{margin:11px 0 7px;flex-wrap:wrap}.chip,.switcher span,.dock span{border-radius:10px;padding:5px 7px;line-height:1.25;font-size:10px;font-weight:600}.chip{border:1px solid var(--line)}
+.chip.sel,.switcher .sel,.dock .sel{background:var(--sel);color:var(--accent)}.switcher,.dock{border:1px solid var(--line);padding:3px;border-radius:13px;background:var(--fill)}.switcher span,.dock span{flex:1;text-align:center}
+.devicegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.device{min-width:0;padding:8px}.devicon,.iconbox{width:25px;height:25px;border-radius:8px;font-size:14px}.device b{display:block;margin-top:4px}
+.homeinfo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 2px 6px}.dock{margin-bottom:12px}.dock span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;padding:4px 2px}.dock i{font-style:normal;font-size:17px;line-height:1}.screenbody{flex:1}
+.menulist{padding:0 9px}.item{display:flex;align-items:center;gap:7px;padding:8px 0}.item+.item{border-top:1px solid var(--line)}.item .copy{flex:1;min-width:0}.item b{display:block}.item .end{font-size:14px;color:var(--sub)}
+.heroarea .phone{min-height:393px}.phone p{margin:0 0 8px;color:var(--sub)}.phone .label{margin:10px 0 4px;font-weight:650;color:var(--fg);display:block}.field{border:1px solid var(--line);border-radius:9px;background:var(--fill);min-height:31px;padding:7px 9px;color:var(--sub)}
+.cta{background:var(--accent);color:#13352c;font-weight:700;text-align:center;padding:8px 9px;border-radius:10px;margin-top:12px}.light .cta{color:#fff}
+.logo{width:58px;height:58px;border-radius:18px;margin:10px auto}.logo i{width:28px;height:28px}.center{text-align:center}.center h3{margin:15px 0 6px}.centered{display:flex;flex-direction:column;justify-content:center;flex:1}.dots{display:flex;gap:3px;justify-content:center;margin:16px 0}.dots i{height:4px;width:14px;border-radius:3px;background:var(--line)}.dots i:first-child{background:var(--accent)}
+.stepbar{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:8px 0 11px}.stepbar span{height:4px;background:var(--line);border-radius:4px}.stepbar span:nth-child(-n+2){background:var(--accent)}
+.otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.otp i{font-size:16px;font-style:normal;text-align:center;border:1px solid var(--line);border-radius:6px;padding:8px 0}
+.map{display:grid;grid-template-columns:1fr 1.2fr 1.4fr;gap:clamp(12px,2vw,30px);margin-top:21px}.map article{padding:14px 0;border-top:2px solid #8da99e}.map article h3{font-size:18px;margin-bottom:9px}.map article p+p{margin-top:8px}.map p,.scope{font-size:14px;color:#40594e}.map strong{color:#183a30}
+.explorer{background:#e9ede5;border:1px solid #cbd6ca;border-radius:22px;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.25fr);gap:clamp(16px,3vw,36px);padding:clamp(16px,3vw,34px)}
+.controls label{font-size:13px;font-weight:650;display:block;margin:0 0 6px}.controls select{font:inherit;font-size:15px;background:#f9f9f3;color:#172d2b;border:1px solid #b9c8bb;border-radius:9px;width:100%;padding:9px 5px;min-height:42px;margin-bottom:16px}
+.controls details{font-size:13px;color:#40594e}.controls summary{cursor:pointer}.controls details p{margin-top:8px}.preview{align-self:start;justify-self:center;width:100%;max-width:267px}.preview .phone{min-height:354px}.detail{align-self:center}.detail h3{font-family:"STIX Two Text",Georgia,serif;font-weight:400;letter-spacing:-.04em;font-size:clamp(24px,3vw,38px)}dt{margin-top:13px;font-size:12px;font-weight:750;color:#396351}dd{font-size:14px;margin:2px 0 0}
+.source{display:block;width:fit-content;font-size:12px;overflow-wrap:anywhere;margin-top:15px;color:#315749;text-underline-offset:3px}
+.photos{margin-top:12px;font-size:14px;color:#315749}.photos summary{cursor:pointer}.photos ul{margin:5px 0 0;padding-inline-start:20px}.photos a{display:inline-block;padding-block:3px}
+.scan{border-top:1px solid #bac9bc}.scan details{border-bottom:1px solid #c8d2c8}.scan summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;gap:12px;padding:15px 0;font-weight:640}.scan summary::after{content:"+";font-size:19px;font-weight:400}.scan details[open]>summary::after{content:"−"}.scan details>div{padding-bottom:14px}
+.scan ul{padding-left:18px;margin:0;color:#40594e;font-size:14px}.scan li+li{margin-top:6px}.inventory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.inventory a{display:block;border:1px solid #cbd5cb;border-radius:10px;padding:6px 10px;text-decoration:none;font-size:13px}.inventory a:hover{background:#e2e9e0}
+footer{font-size:13px;color:#40594e;border-top:1px solid #cbd6ca;padding-block:20px 35px;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+@media(min-width:1080px){.heroarea .phone{min-height:425px}.heroarea .phone h3{font-size:27px}.heroarea .device{padding:10px}.heroarea .item{padding-block:10px}}
+@media(max-width:800px){.intro,.sectionhead{display:block}.intro p,.sectionhead p{max-width:none;margin-top:10px}.figures{grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}.sample{padding:10px}.heroarea .phone{min-height:403px}.explorer{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.controls{grid-column:1/-1}.controls select{margin-bottom:8px}.controls details{margin-bottom:4px}}
+@media(max-width:565px){header{flex-wrap:wrap;row-gap:8px}header nav{font-size:13px}.figures{grid-template-columns:1fr}.sample{padding:16px}.heroarea .phone{max-width:287px;min-height:0}.map,.explorer{grid-template-columns:minmax(0,1fr)}.inventory{grid-template-columns:1fr}.map{gap:0}.detail{width:100%}.preview .phone{min-height:0}footer{flex-direction:column;gap:7px}}
+@media print{header nav,.controls{display:none}section{break-inside:avoid;margin-block:24px}.sample,.phone,.explorer{print-color-adjust:exact}.explorer{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="glyph-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+  <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+<symbol id="glyph-layoutGrid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" />
+  <rect width="7" height="7" x="14" y="3" rx="1" />
+  <rect width="7" height="7" x="14" y="14" rx="1" />
+  <rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
+<symbol id="glyph-settings2" viewBox="0 0 24 24"><path d="M14 17H5" />
+  <path d="M19 7h-9" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" /></symbol>
+<symbol id="glyph-moonStar" viewBox="0 0 24 24"><path d="M18 5h4" />
+  <path d="M20 3v4" />
+  <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
+<symbol id="glyph-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+  <path d="M9 18h6" />
+  <path d="M10 22h4" /></symbol>
+<symbol id="glyph-fan" viewBox="0 0 24 24"><path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z" />
+  <path d="M12 12v.01" /></symbol>
+<symbol id="glyph-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" />
+  <line x1="12" x2="15" y1="14" y2="11" />
+  <circle cx="12" cy="14" r="8" /></symbol>
+<symbol id="glyph-calendarClock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1" />
+  <path d="M16 2v3" />
+  <path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338" />
+  <path d="M3 9h5.859" />
+  <path d="M8 2v3" />
+  <circle cx="16" cy="16" r="6" /></symbol>
+<symbol id="glyph-usersRound" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0" />
+  <circle cx="10" cy="8" r="5" />
+  <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></symbol>
+<symbol id="glyph-mail" viewBox="0 0 24 24"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" />
+  <rect x="2" y="4" width="20" height="16" rx="2" /></symbol>
+<symbol id="glyph-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol>
+<symbol id="glyph-shieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+  <path d="m9 12 2 2 4-4" /></symbol>
+<symbol id="glyph-monitorSmartphone" viewBox="0 0 24 24"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" />
+  <path d="M10 19v-3.96 3.15" />
+  <path d="M7 19h5" />
+  <rect width="6" height="10" x="16" y="12" rx="2" /></symbol>
+<symbol id="glyph-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+  <path d="M12 18h.01" /></symbol>
+<symbol id="glyph-refreshCw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+  <path d="M21 3v5h-5" />
+  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+  <path d="M8 16H3v5" /></symbol>
+<symbol id="glyph-cpu" viewBox="0 0 24 24"><path d="M12 20v2" />
+  <path d="M12 2v2" />
+  <path d="M17 20v2" />
+  <path d="M17 2v2" />
+  <path d="M2 12h2" />
+  <path d="M2 17h2" />
+  <path d="M2 7h2" />
+  <path d="M20 12h2" />
+  <path d="M20 17h2" />
+  <path d="M20 7h2" />
+  <path d="M7 20v2" />
+  <path d="M7 2v2" />
+  <rect x="4" y="4" width="16" height="16" rx="2" />
+  <rect x="8" y="8" width="8" height="8" rx="1" /></symbol>
+</defs></svg>
+<header><div class="brand"><i aria-hidden="true"></i>ZenHome</div><nav aria-label="Mục lục"><a href="#ban-ve">Bản vẽ</a><a href="#luong">Luồng sử dụng</a><a href="#tra-cuu">Tra màn hình</a><a href="#kiem-tra">Kiểm tra</a></nav></header>
+<main>
+<section id="ban-ve" class="heroarea">
+  <div class="intro"><h1>Bản vẽ ứng dụng</h1><p>Ba tab chính của ZenHome. Các khung dưới đây là bản vẽ bố cục với dữ liệu minh họa, gồm hai chế độ sáng và tối.</p></div>
+  <div class="figures" id="figures"></div>
+</section>
+<section id="luong">
+  <div class="sectionhead"><h2>Luồng sử dụng</h2><p>Tiến trình khởi động đọc cấu hình đã lưu. Sau khi vào nhà, quyền và trạng thái Hub quyết định những thao tác có thể sử dụng.</p></div>
+  <div class="map">
+    <article><h3>Mở ứng dụng</h3><p><strong>Lần đầu</strong><br>Khởi động → Giới thiệu → Đăng nhập.</p><p><strong>Lần sau</strong><br>Khách hoặc chưa có tài khoản trong cấu hình → Đăng nhập. Đã có mã người dùng → Ba tab chính.</p></article>
+    <article><h3>Vào tài khoản</h3><p><strong>Đăng nhập</strong> → Trang chủ. Đăng ký bằng điện thoại → OTP → Hoàn thiện đăng ký. Google mới → Xác nhận → Đăng ký.</p><p><strong>Quên mật khẩu</strong><br>Điện thoại → Xác minh qua SMS → Đặt lại mật khẩu trong ứng dụng. Email → Mở liên kết trong thư.</p></article>
+    <article><h3>Điều khiển nhà</h3><p><strong>Trang chủ</strong> → Chọn nhà/phòng, điều khiển thiết bị, hẹn giờ nhanh, xem thông báo hoặc hồ sơ.</p><p><strong>Tiện ích</strong> → Ngữ cảnh hoặc Tự động hóa → Hẹn giờ và Lịch trình.</p><p><strong>Cài đặt</strong> → Hồ sơ, thành viên, tùy biến giao diện, cấu hình Hub, khu vực kỹ thuật và phiên bản.</p></article>
+  </div>
+</section>
+<section id="tra-cuu">
+  <div class="sectionhead"><h2>Tra từng màn hình</h2><p>22 bố cục riêng trong các tính năng Flutter. Chọn màn hình để xem điểm vào, bản vẽ rút gọn và tình huống dễ tràn chữ.</p></div>
+  <div class="explorer">
+    <div class="controls"><label for="choice">Màn hình</label><select id="choice"></select>
+      <label for="appearance">Nền bản vẽ</label><select id="appearance"><option value="light">Sáng</option><option value="dark">Tối</option></select>
+      <details><summary>Hai tên tương thích</summary><p><code>AccountInfoScreen</code> mở hồ sơ. <code>PhoneRegistrationScreen</code> mở thẻ điện thoại của màn hình đăng ký. Cả hai dùng lại bố cục đích.</p></details></div>
+    <div class="preview" id="preview"></div><div class="detail" id="detail" aria-live="polite"></div>
+  </div>
+</section>
+<section id="kiem-tra">
+  <div class="sectionhead"><h2>Chuyển động và bố cục</h2><p>Các tiêu chí dùng khi đối chiếu bản vẽ với ứng dụng đang chạy.</p></div>
+  <div class="scan">
+    <details open><summary>Chất liệu kính và chuyển cảnh</summary><div><ul>
+      <li>Giữ nền tĩnh có chuyển sắc nhẹ, đường viền mảnh và màu chữ đủ tách khỏi nền. Dùng sắc nhấn dựa theo bộ màu đang chọn. Thẻ trong danh sách có lớp phủ trong mờ, tránh làm mờ hậu cảnh lặp lại ở mỗi phần tử.</li>
+      <li>Tên nhà và trạng thái Hub luôn ở đầu ba tab. Chạm tên nhà để chuyển nhà hoặc chạm trạng thái để xem các kênh kết nối. Ngay bên dưới, thanh tab vẫn ở nguyên vị trí khi cuộn. Chạm để chuyển trang trong 240 ms hoặc kéo để di chuyển chỉ báo chọn theo ngón tay. <a href="../zenhome_app/lib/features/home/ui/home_navigation_dock.dart">Mã thanh điều hướng</a></li>
+      <li>Công tắc thiết bị đổi trạng thái trong 180 ms. Ở thẻ thời tiết, giá trị nhiệt độ chuyển số trong 500 ms khi thay đổi. Thời lượng là cấu hình của hiệu ứng. Nhịp khung hình thực tế được ghi trong báo cáo trên Redmi. <a href="../zenhome_app/lib/features/home/ui/device_card.dart">Thẻ thiết bị</a> · <a href="../zenhome_app/lib/core/widgets/animations/animated_counting_number.dart">Hiệu ứng chuyển số</a></li>
+      <li>Đặt bộ chọn chế độ sáng/tối, ngôn ngữ dưới tiêu đề khi chiều ngang hẹp. Cho phép tắt chuyển động theo tùy chọn trợ năng. Kiểm tra vuốt nhanh, đóng hộp thoại giữa chuyển cảnh và quay lại từ nền.</li>
+    </ul></div></details>
+    <details><summary>Trạng thái và lớp phủ</summary><div><ul>
+      <li>Khung chính <code>MainLayout</code> chứa ba tab. Khi quyền truy cập bị hạn chế, <code>DisabledView</code> thay ba tab bằng thẻ thông báo và nút đổi nhà. Chủ nhà còn thấy nút quản lý thành viên và cài lại Wi-Fi.</li>
+      <li>Khi MQTT báo ngắt kết nối nghiêm trọng, hộp thử lại nằm trên ba tab. Biểu ngữ mất/khôi phục Internet là lớp độc lập. Mất Internet có thể vẫn còn đường điều khiển cục bộ.</li>
+      <li>Trang chủ có bảng chọn/tạo/sửa nhà, thông tin kênh kết nối, hẹn giờ nhanh và cảnh báo bất thường. Tiện ích có trình soạn ngữ cảnh, hẹn giờ, lịch định kỳ cùng trạng thái Hub chưa liên kết hoặc ngoại tuyến.</li>
+      <li>Cài đặt có bộ chọn Wi-Fi, xác nhận quản trị, cập nhật Hub, cập nhật ứng dụng, nhật ký phiên bản và gửi góp ý. Biểu mẫu tài khoản có xác thực lại và xác nhận thao tác. Cho nội dung dài cuộn trong vùng an toàn khi bàn phím mở.</li>
+      <li><code>NoInternetScreen</code> có định nghĩa riêng và chưa có nơi gọi trong ứng dụng. <code>SecureScreen</code> là lớp bọc nội dung.</li>
+    </ul></div></details>
+    <details><summary>Tràn chữ và ngân sách 120 Hz</summary><div><ul>
+      <li>Thử bề ngang 320, 360 và 430 dp, cả hai ngôn ngữ, chữ 100%, 150%, 200%, bàn phím mở. Nhập tên phòng, thiết bị và Wi-Fi dài, email dài, thông báo nhiều đoạn. Cho thao tác xếp dọc và giữ nhãn trạng thái đầy đủ.</li>
+      <li>Tại 120 Hz, mỗi khung có khoảng 8,33 ms. Trên điện thoại 120 Hz ở chế độ profile, ghi bằng Flutter DevTools khi vuốt ba tab, cuộn lưới thiết bị, mở bảng hẹn giờ, đổi giao diện. Ghi riêng thời gian build/raster, P95/P99, tỷ lệ khung vượt 8,33 ms và tần số quét thực tế.</li>
+      <li>Lặp lại khi dữ liệu thiết bị cập nhật, khi hệ thống bật giảm chuyển động và sau vài phút sử dụng. Bản vẽ HTML mô tả thiết kế. Số liệu FPS cần lấy từ ứng dụng Flutter chạy trên phần cứng.</li>
+    </ul></div></details>
+    <details open><summary>Kết quả kiểm tra trên bản Flutter</summary><div><ul>
+      <li>Các ca kiểm thử bố cục gồm lưới thiết bị ở 320, 390 và 840 dp, chữ tiếng Việt đến 200%, trường mật khẩu khi mở bàn phím, thao tác chạm/kéo trên thanh điều hướng và bộ chọn giao diện. <a href="../zenhome_app/test/">Bộ kiểm thử Flutter</a></li>
+      <li>Đã kiểm tra sáu ô OTP bằng tiếng Việt và tiếng Anh ở 320 dp. Ba trang giới thiệu và bốn bước thiết lập Wi-Fi đã chạy ở cả 320 × 640 và 640 × 320 dp với chữ 200%. Các bài kiểm tra dùng dữ liệu cục bộ.</li>
+      <li>Với 80 thiết bị, lưới dựng từng hàng khi cuộn. Kiểm thử xác nhận thẻ cuối xuất hiện khi cuộn đến và thao tác bật/tắt được chặn khi thiết bị đang xử lý.</li>
+    </ul></div></details>
+    <details open><summary>Đo độ mượt khi cuộn 80 thiết bị</summary><div><ul>
+      <li>Đo trên Flutter web ở chế độ profile, Edge chạy không cửa sổ trên Windows 60 Hz. Mỗi lần đo gồm bốn lượt cuộn sau khi làm nóng. Hai phiên bản dùng cùng lưới và dữ liệu cục bộ, mỗi phiên bản lấy hai mẫu khi máy rảnh.</li>
+      <li>Sau khi giảm bóng mờ trên thẻ, hai mẫu đạt 60,0 và 60,1 FPS. Thời gian vẽ P95 giảm từ 3,5–4,9 ms xuống 2,1–2,8 ms. Thời gian dựng P95 giảm từ 4,8–7,4 ms xuống 3,9–4,3 ms. Số khung có ít nhất một trong hai giai đoạn vượt 8,33 ms giảm từ 19/976 xuống 0/976.</li>
+      <li>Trong đợt đo ban đầu khi máy chịu tải, cùng lưới trước lần giảm bóng cuối đạt 52,6–58,7 FPS. Một số lần khởi động Edge không nạp được CanvasKit nên không có mẫu.</li>
+      <li>Trên REDMI Note 15 5G, sáu lượt chuyển giữa Trang chủ và Cài đặt ở chế độ quét tự động đạt trung bình 57,3 FPS trên APK cập nhật, P95 là 16,87 ms. Khi chọn 120 Hz trong HyperOS, SurfaceFlinger vẫn báo 60 Hz ở các lượt đó. <a href="zenhome-hieu-nang-android.md">Bảng số đo và giới hạn phép đo</a> · <a href="zenhome-redmi/index.html">Ảnh chụp và đối chiếu trên Redmi</a></li>
+      <li>Để lặp lại bài đo lưới trên điện thoại, chạy <code>flutter run --profile -t tool/profile_glass.dart</code> trong thư mục <code>zenhome_app</code>.</li>
+    </ul></div></details>
+    <details><summary>Danh mục toàn bộ màn hình</summary><div class="inventory" id="inventory"></div></details>
+  </div>
+</section>
+</main>
+<footer><span>ZenHome · Thiết kế ứng dụng di động · <a href="../zenhome_app/public/lucide-license.txt">Biểu tượng Lucide</a></span><a href="#ban-ve">Về đầu trang ↑</a></footer>
+<noscript><p>Bật JavaScript để hiển thị các bản vẽ và chọn màn hình. Trang dùng dữ liệu có sẵn trong tệp.</p></noscript>
+<script src="zenhome-redmi/captures.js"></script>
+<script>
+function field(label, value) {
+  return '<span class="label">' + label + '</span><div class="field">' + value + '</div>';
+}
+function cta(label) { return '<div class="cta">' + label + '</div>'; }
+function section(title) { return '<h4>' + title + '</h4>'; }
+function choices(labels, selected) {
+  return '<div class="switcher">' + labels.map((x,i) => '<span class="' + (i === selected ? 'sel' : '') + '">' + x + '</span>').join('') + '</div>';
+}
+function glyph(name) { return '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#glyph-' + name + '"></use></svg>'; }
+function menu(items) {
+  const rows = items.map(([icon, title, sub, end]) => '<div class="item"><span aria-hidden="true" class="iconbox">' + glyph(icon) + '</span><div class="copy"><b>' + title + '</b><small>' + sub + '</small></div><span class="end" aria-hidden="true">' + (end || '›') + '</span></div>');
+  return '<div class="panel menulist">' + rows.join('') + '</div>';
+}
+function dock(active) {
+  const tabs = [['house','Trang chủ'],['layoutGrid','Tiện ích'],['settings2','Cài đặt']];
+  return '<div class="dock">' + tabs.map(([icon,label],i) => '<span class="' + (active === i ? 'sel' : '') + '"><i aria-hidden="true">' + glyph(icon) + '</i>' + label + '</span>').join('') + '</div>';
+}
+function device(icon, title, state) {
+  return '<div class="device"><span class="devicon" aria-hidden="true">' + glyph(icon) + '</span><b>' + title + '</b><small>' + state + '</small></div>';
+}
+function page(title, contents) { return '<h3>' + title + '</h3>' + contents; }
+function face(name, sub) { return '<div class="face"><b>MA</b><span>' + sub + '<strong>' + name + '</strong></span></div>'; }
+const drawings = {
+  dashboard: face('Minh Anh','Chào buổi sáng') + '<div class="chips"><span class="chip sel">Phòng khách</span><span class="chip">Bếp</span></div><div class="devicegrid">' + device('lightbulb','Đèn trần','Đang bật') + device('fan','Quạt đứng','Đang tắt') + '</div>' + section('Ngữ cảnh') + menu([['moonStar','Buổi tối','Hai thiết bị']]) + section('Thời tiết') + '<div class="panel"><div class="temps"><div><small>Trong nhà</small><strong>26°C</strong></div><div><small>Ngoài trời</small><strong>29°C</strong></div></div></div>',
+  scenes: choices(['Ngữ cảnh','Tự động hóa'],1) + section('Hẹn giờ') + menu([['timer','Tắt đèn trần','Sau 15 phút']]) + section('Lịch trình') + menu([['calendarClock','Bật đèn buổi sáng','06:30 · Hằng ngày'],['calendarClock','Tắt quạt phòng khách','22:00 · Thứ hai – Thứ sáu']]),
+  settings: page('Cài đặt',face('Minh Anh','Chủ nhà') + section('Cài đặt chung') + menu([['house','Quản lý nhà','Nhà của mình'],['usersRound','Thành viên','Quản lý quyền truy cập']]) + section('Giao diện') + choices(['Sáng','Hệ thống','Tối'],2) + section('Ngôn ngữ') + choices(['Tiếng Việt','English'],0)),
+  splash: '<div class="center centered"><div class="logo"><i></i></div><h3>ZenHome</h3></div>',
+  onboarding: '<div class="center centered"><div class="logo"><i></i></div><h3>Chào mừng đến ZenHome</h3><p>Điều khiển các thiết bị trong nhà.</p><div class="dots"><i></i><i></i><i></i></div></div>' + cta('Tiếp theo'),
+  login: '<div class="chips"><span class="chip">Giao diện</span><span class="chip">Tiếng Việt</span></div><div class="logo" style="margin:10px 0;width:38px;height:38px"><i></i></div>' + page('ZenHome','<p>Đồng bộ nhịp sống, kết nối tương lai.</p><div class="panel">' + field('Điện thoại hoặc email','Nhập tài khoản') + field('Mật khẩu','••••••••') + '<p class="label">Quên mật khẩu?</p>' + cta('Đăng nhập') + '<p class="label center">Đăng ký ngay</p></div>' + section('Hoặc đăng nhập với') + '<div class="chips"><span class="chip">Google</span><span class="chip">Điện thoại</span></div>'),
+  register: page('Đăng ký',choices(['Email','Điện thoại'],0) + field('Tên đăng nhập','minhanh') + field('Tên hiển thị','Minh Anh') + field('Email','minhanh@example.org') + field('Mật khẩu','••••••••') + field('Xác nhận mật khẩu','••••••••') + cta('Đăng ký')),
+  google_confirm: page('Xác nhận tài khoản',face('Minh Anh','Google') + section('Tài khoản chưa đăng ký') + '<div class="panel">Tạo tài khoản ZenHome với địa chỉ email này?</div>' + cta('Tiếp tục đăng ký') + '<p class="label center">Hủy</p>'),
+  forgot_password: page('Quên mật khẩu','<p>Nhập thông tin của tài khoản cần khôi phục.</p>' + field('Điện thoại hoặc email','minhanh@example.org') + cta('Tiếp tục')),
+  otp_verification: page('Xác minh OTP','<p>Nhập mã gồm 6 chữ số đã gửi đến điện thoại.</p><div class="otp"><i>•</i><i>•</i><i>•</i><i>•</i><i>–</i><i>–</i></div>' + cta('Xác minh') + '<p class="label center">Gửi lại mã</p>'),
+  reset_password: page('Đặt lại mật khẩu',field('Mật khẩu mới','••••••••') + field('Nhập lại mật khẩu','••••••••') + section('Yêu cầu mật khẩu') + '<div class="panel">Độ dài · Chữ và chữ số</div>' + cta('Lưu mật khẩu')),
+  profile: page('Hồ sơ',face('Minh Anh','Tài khoản ZenHome') + section('Thông tin cá nhân') + menu([['mail','Email','minhanh@example.org'],['phone','Điện thoại','Đã liên kết']]) + section('Bảo mật') + menu([['shieldCheck','Đổi mật khẩu',''],['monitorSmartphone','Thiết bị đăng nhập','']])),
+  update_email_phone: page('Cập nhật số điện thoại',field('Số điện thoại mới','Nhập số điện thoại') + cta('Gửi mã xác minh')),
+  change_password: page('Đổi mật khẩu',field('Mật khẩu hiện tại','••••••••') + field('Mật khẩu mới','••••••••') + field('Xác nhận mật khẩu','••••••••') + cta('Đổi mật khẩu')),
+  logged_devices: page('Thiết bị đăng nhập',menu([['smartphone','Điện thoại của bạn','Thiết bị hiện tại'],['monitorSmartphone','Điện thoại khác','Truy cập lần cuối hôm qua']]) + section('Phiên đăng nhập') + '<div class="panel">Xem lịch sử và trạng thái tin cậy.</div>'),
+  notification_history: page('Thông báo','<div class="chips"><span class="chip sel">Tất cả ⌄</span></div>' + menu([['shieldCheck','Cảnh báo nhiệt độ','Hôm nay · 08:15'],['house','Hub đã kết nối','Hôm qua · 20:42']])),
+  member: page('Thành viên',field('Mời thành viên','Tên tài khoản') + cta('Gửi lời mời') + section('Thành viên trong nhà') + menu([['usersRound','Minh Anh','Chủ nhà'],['usersRound','Hải An','Thành viên']])),
+  version_changelog: page('Nhật ký phiên bản',menu([['refreshCw','Phiên bản ứng dụng','Kiểm tra cập nhật'],['cpu','Phần mềm Hub','Phiên bản thiết bị']]) + section('Có gì mới') + '<div class="panel">Thay đổi và cải tiến theo từng bản phát hành.</div>'),
+  wifi_setup: page('Cài đặt Wi-Fi Hub','<small>Bước 2 / 4 · Cấu hình</small><div class="stepbar"><span></span><span></span><span></span><span></span></div>' + field('Tên Wi-Fi','Nhà của mình') + field('Mật khẩu Wi-Fi','••••••••') + cta('Tiếp tục')),
+  hub_reconfig: page('Cấu hình lại Hub','<p class="statusline">Hub trực tuyến</p>' + field('Tên Wi-Fi','Nhà của mình') + field('Máy chủ MQTT','Tên máy chủ') + field('Mật khẩu quản trị','••••••••') + cta('Áp dụng cấu hình')),
+  admin_login: page('Xác thực quản trị','<p>Nhập mật khẩu quản trị của Hub.</p>' + field('Mật khẩu','••••••••') + cta('Xác nhận')),
+  device_mapping: page('Quản lý relay','<p class="statusline">Hub đã liên kết</p>' + menu([['lightbulb','Đèn trần','Phòng khách · GPIO 18'],['fan','Quạt đứng','Phòng khách · GPIO 19']]) + cta('Thêm thiết bị') + '<p class="label center">Lưu cấu hình</p>')
+};
+
+// key, title, folder, entry, hierarchy, vulnerable content and design response
+const screens = [
+  ['splash','Khởi động','onboarding','Mở ứng dụng. Cấu hình lần đầu và mã người dùng quyết định trang kế tiếp.','Logo nhận diện ở giữa. Chuyển sang giới thiệu, đăng nhập hoặc ba tab chính.','Giữ biểu trưng nằm trong vùng an toàn khi xoay máy. Chuyển trang một lần dù đồng bộ mạng còn chờ.'],
+  ['onboarding','Giới thiệu','onboarding','Lần mở đầu tiên. Bỏ qua hoặc hoàn tất ba trang để vào đăng nhập.','Ba trang giới thiệu, nút bỏ qua, chỉ báo vị trí, nút tiếp tục hoặc bắt đầu.','Tiêu đề và mô tả dài khi phóng chữ. Cho phần giới thiệu cuộn độc lập, giữ nút cuối trang trong vùng an toàn.'],
+  ['login','Đăng nhập','auth','Từ giới thiệu, khi mở lại với cấu hình khách, sau đăng xuất hoặc đặt lại mật khẩu.','Cột cuộn rộng tối đa 460 dp. Điều khiển giao diện và ngôn ngữ ở trên, logo và tên ZenHome căn đầu dòng. Hai trường cùng nút đăng nhập nằm trong một thẻ kính trung tính.','Khi bàn phím mở, cuộn đến trường hiện tại và nút gửi. Cụm Google và điện thoại phía dưới tự xuống hàng khi nhãn dài.'],
+  ['register','Đăng ký','auth','Từ đăng nhập, sau xác nhận Google hoặc OTP điện thoại. Thẻ mặc định phụ thuộc điểm vào.','Chọn email hoặc số điện thoại, nhập thông tin và mật khẩu, rà soát trước khi gửi.','Dòng yêu cầu mật khẩu, thông tin Google và bản tóm tắt có thể dài nhiều dòng. Cho ô và thẻ tự tăng chiều cao.'],
+  ['google_confirm','Xác nhận Google','auth','Xuất hiện khi đăng nhập Google bằng tài khoản chưa được đăng ký trong ZenHome.','Tài khoản Google, thông báo chưa đăng ký, hai lựa chọn tiếp tục và hủy.','Email dài cần ngắt dòng. Đặt cặp nút thành hai hàng khi khoảng trống giảm.'],
+  ['forgot_password','Quên mật khẩu','auth','Từ Đăng nhập hoặc Đổi mật khẩu.','Một ô nhận số điện thoại hoặc email. Địa chỉ email nhận liên kết đặt lại. Số điện thoại bắt đầu xác minh SMS.','Khi bàn phím mở, cuộn được đến nút gửi. Phản hồi gửi thư thành công cần đủ chỗ cho chỉ dẫn mở hộp thư.'],
+  ['otp_verification','Xác minh OTP','auth','Từ đăng ký điện thoại hoặc khôi phục qua SMS. Sau thành công, chuyển theo mục đích xác minh.','Cột cuộn gồm số điện thoại nhận mã, sáu ô nhập, thời gian còn lại, gửi lại và xác nhận.','Trước đây sáu ô cố định chiếm 276 dp trước khi tính khoảng cách và lề. Bản mới chia chiều rộng thực tế cho sáu ô và tăng chiều cao theo cỡ chữ.'],
+  ['reset_password','Đặt lại mật khẩu','auth','Sau khi xác minh số điện thoại trong luồng khôi phục. Hoàn tất quay lại Đăng nhập.','Mật khẩu mới, nhập lại, yêu cầu mật khẩu và hành động lưu.','Danh sách điều kiện và thông báo lỗi có thể đẩy nút lưu dưới bàn phím. Giữ biểu mẫu cuộn dọc.'],
+  ['dashboard','Trang chủ','home','Tab đầu của khung chính. Danh sách thiết bị phụ thuộc nhà đang chọn và quyền người dùng.','Dưới thanh thông tin cố định là hồ sơ, thông báo, bộ chọn phòng và lưới thiết bị. Ngữ cảnh nhanh và thời tiết nằm sau thiết bị.','Tên nhà, phòng, thiết bị và hai số đo tranh chiều ngang. Chuyển lưới thiết bị về một cột khi hẹp hoặc chữ lớn.'],
+  ['scenes','Tiện ích','home','Tab giữa hoặc từ hẹn giờ nhanh. Nếu chưa liên kết hoặc mất đường kết nối, hiển thị hướng xử lý tương ứng.','Chuyển giữa ngữ cảnh và tự động hóa. Tự động hóa gồm hai nhóm hẹn giờ và lịch trình.','Các ngày lặp, tên ngữ cảnh và nhãn nút dài. Đưa trạng thái hoặc thao tác xuống dòng, cho trình soạn cuộn.'],
+  ['settings','Cài đặt','settings','Tab thứ ba. Thành viên và chủ nhà có các mục quản trị khác nhau.','Hồ sơ, nhà và thành viên, chế độ sáng/tối, ngôn ngữ, bộ màu, Hub, phiên bản và đăng xuất.','Bộ chọn cạnh nhãn làm hàng bị chật. Xếp bộ chọn dưới tiêu đề trên màn hẹp và khi chữ lớn.'],
+  ['notification_history','Lịch sử thông báo','notifications','Mở từ biểu tượng thông báo ở Trang chủ.','Bộ lọc danh mục, trạng thái đọc, thời gian, tiêu đề và nội dung theo từng thông báo.','Tin nhiều đoạn cần đọc hết. Đưa thời điểm và loại xuống dòng khi tiêu đề dài.'],
+  ['profile','Hồ sơ','auth','Mở từ ảnh đại diện trên Trang chủ hoặc mục tài khoản ở Cài đặt.','Ảnh, thông tin cá nhân, phương thức liên kết, đổi mật khẩu và thiết bị đăng nhập.','Email, tên hiển thị cùng các nút liên kết dễ chồng nhau. Tách giá trị khỏi nhóm thao tác khi đủ hai dòng.'],
+  ['update_email_phone','Cập nhật liên hệ','auth','Hồ sơ hiện mở biến thể số điện thoại. Widget cũng định nghĩa biến thể email.','Nhập liên hệ mới. Điện thoại có bước mã SMS, email dùng xác minh gửi đến hộp thư.','Cho email và thông báo xác minh ngắt dòng. Khi nhập mã, đảm bảo nút xác nhận vẫn tiếp cận được.'],
+  ['change_password','Đổi mật khẩu','auth','Mở trong phần bảo mật của hồ sơ. Có lối sang quên mật khẩu.','Mật khẩu hiện tại, mật khẩu mới, xác nhận, yêu cầu độ mạnh và lưu.','Các yêu cầu hiển thị cùng thông báo lỗi và bàn phím. Giữ biểu mẫu cuộn, đặt chữ cạnh biểu tượng trong ô co giãn.'],
+  ['logged_devices','Thiết bị đăng nhập','auth','Mở từ phần bảo mật trong hồ sơ. Thao tác thay đổi theo phiên và mức tin cậy của thiết bị.','Thẻ phiên thiết bị, lần đăng nhập/truy cập, trạng thái, đăng xuất hoặc yêu cầu tin cậy.','Chuỗi mẫu máy và thời gian dễ lấn nhãn thiết bị hiện tại. Đặt thông tin phụ xuống dòng.'],
+  ['member','Thành viên','settings','Chủ nhà mở từ Cài đặt hoặc thẻ hạn chế truy cập. Mời thành viên cần Hub đã liên kết.','Mời tài khoản, lời mời chờ, danh sách thành viên, vai trò và quyền điều khiển.','Tên tài khoản, nút chấp nhận/từ chối và vai trò có thể cùng chiếm một hàng. Cho cụm thao tác tự xuống hàng.'],
+  ['wifi_setup','Cài đặt Wi-Fi Hub','setup','Mở khi ghép Hub, tạo/chuyển nhà, từ Tiện ích chưa liên kết hoặc luồng khắc phục.','Bốn bước chuẩn bị, cấu hình, ghép nối và hoàn tất. Tiến trình và nút tiếp theo đi cùng bước hiện tại.','Bốn nhãn bước, tên Wi-Fi dài và bàn phím cùng làm giảm diện tích. Giữ số bước, tiêu đề hiện tại và vùng nội dung cuộn.'],
+  ['hub_reconfig','Cấu hình lại Hub','settings','Chủ nhà chọn cấu hình lại Hub đã liên kết trong Cài đặt, sau bước xác thực quản trị.','Trạng thái Hub, Wi-Fi, MQTT, kênh giao tiếp và mật khẩu quản trị. Nút lưu phụ thuộc đường kết nối.','SSID, địa chỉ máy chủ và nhãn áp dụng dài. Tách tiêu đề khỏi hành động quét và cho nút tăng chiều cao.'],
+  ['admin_login','Xác thực quản trị','admin','Chủ nhà mở khu vực kỹ thuật khi nhà đã liên kết Hub. Thành công mở phần quản lý relay.','Thông tin xác thực quản trị, một trường mật khẩu, phản hồi lỗi và nút xác nhận.','Trạng thái sai mật khẩu cần làm thẻ cao thêm. Cuộn tới phím xác nhận khi bàn phím đang hiện.'],
+  ['device_mapping','Quản lý relay','admin','Từ xác thực quản trị, bước cài đặt Hub hoặc mục kỹ thuật khi chưa liên kết. Danh sách hiển thị trạng thái kết nối.','Danh sách relay, sửa/thêm ID, tên, chân GPIO, phòng và biểu tượng. Lưu toàn bộ cấu hình.','Tên phòng tùy chọn và cảnh báo trùng tên/GPIO dài. Tách điều khiển sửa, lưu và vùng giải thích lỗi.'],
+  ['version_changelog','Nhật ký phiên bản','settings','Từ Cài đặt hoặc hộp cập nhật ứng dụng. Hiển thị thông tin bản phát hành và phần mềm thiết bị.','Phiên bản hiện tại, kiểm tra cập nhật, firmware, điểm mới, lịch sử và thông tin kỹ thuật.','Nội dung phát hành nhiều đoạn, mã phiên bản và giá trị kỹ thuật dài. Ưu tiên cột chữ linh hoạt và cuộn dọc.']
+];
+const groups = {
+  onboarding:'Khởi động', auth:'Tài khoản', home:'Điều khiển nhà', settings:'Cài đặt',
+  notifications:'Thông báo', setup:'Ghép nối thiết bị', admin:'Kỹ thuật'
+};
+function phone(key, light) {
+  const tab = ['dashboard','scenes','settings'].indexOf(key);
+  const centered = key === 'splash' || key === 'onboarding';
+  const style = centered ? 'screenbody centered' : 'screenbody';
+  const navigation = tab < 0 ? '' : '<div class="homeinfo"><b>Nhà của mình ⌄</b><small class="statusline">Hub · Trực tuyến</small></div>' + dock(tab);
+  return '<div class="phone' + (light ? ' light' : '') + '"><div class="status" aria-hidden="true"><b>09:41</b><i class="battery"></i></div>' + navigation + '<div class="' + style + '">' + drawings[key] + '</div></div>';
+}
+const figures = [['dashboard','Trang chủ','Thiết bị theo phòng, ngữ cảnh và thời tiết.'],['scenes','Tiện ích','Hẹn giờ và lịch trình trong một tab.'],['settings','Cài đặt','Bộ chọn xếp dưới nhãn trên màn hẹp.']];
+document.getElementById('figures').innerHTML = figures.map(([key,label,caption],i) => '<figure><div class="sample">' + phone(key,i === 1) + '</div><figcaption><b>' + label + '.</b> ' + caption + '</figcaption></figure>').join('');
+const picker = document.getElementById('choice');
+const appearance = document.getElementById('appearance');
+for (const [group,label] of Object.entries(groups)) {
+  const optgroup = document.createElement('optgroup');
+  optgroup.label = label;
+  for (const [key,title,folder] of screens.filter(screen => screen[2] === group)) {
+    optgroup.appendChild(new Option(title,key));
+  }
+  picker.appendChild(optgroup);
+}
+function showScreen(key) {
+  const screen = screens.find(row => row[0] === key);
+  if (!screen) return;
+  const [id,title,folder,entry,hierarchy,risk] = screen;
+  picker.value = id;
+  document.getElementById('preview').innerHTML = phone(id, appearance.value === 'light');
+  const source = id + '_screen.dart';
+  document.getElementById('detail').innerHTML = '<h3>' + title + '</h3><dl><dt>Điểm vào</dt><dd>' + entry + '</dd><dt>Bố cục</dt><dd>' + hierarchy + '</dd><dt>Chữ dài và màn hẹp</dt><dd>' + risk + '</dd></dl><a class="source" href="../zenhome_app/lib/features/' + folder + '/ui/' + source + '">Mã Flutter · ' + source + '</a>';
+  const photos = typeof captures === 'undefined' ? [] : captures.filter(capture => {
+    const key = capture.src.split('/').pop().split('.')[0].split('--')[0];
+    return (key === 'register-phone' ? 'register' : key) === id;
+  });
+  if (photos.length) {
+    const links = document.createElement('details');
+    links.className = 'photos';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Ảnh chụp trên Redmi (' + photos.length + ')';
+    const list = document.createElement('ul');
+    for (const capture of photos) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = 'zenhome-redmi/' + capture.src;
+      link.textContent = capture.title;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      item.append(link);
+      list.append(item);
+    }
+    links.append(summary, list);
+    document.getElementById('detail').append(links);
+  }
+}
+picker.addEventListener('change',() => showScreen(picker.value));
+appearance.addEventListener('change',() => showScreen(picker.value));
+const inventory = document.getElementById('inventory');
+for (const [key,title] of screens) {
+  const link = document.createElement('a');
+  link.href = '#tra-cuu';
+  link.textContent = title;
+  link.addEventListener('click',() => {showScreen(key); picker.focus({preventScroll:true});});
+  inventory.appendChild(link);
+}
+showScreen('wifi_setup');
+</script>
+</body>
+</html>

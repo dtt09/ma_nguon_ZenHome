@@ -1,5 +1,6 @@
 export interface PendingTask {
     targetState: string;
+    nonce?: string;
     intervalId?: NodeJS.Timeout;
     source: string;
     retryCount: number;

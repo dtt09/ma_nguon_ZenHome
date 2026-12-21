@@ -1,3 +1,4 @@
+import { parseDeviceBaseTopic, resolveRegisteredDevice } from './deviceAuthorization';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -38,6 +39,15 @@ export function pruneOldBackupFiles(maxKeep: number = 15): void {
   }
 }
 
+const userSubcollections = ['device_states', 'scenes', 'schedules', 'alerts', 'history'];
+const profileFields = ['displayName', 'email', 'phoneNumber', 'birthday', 'language', 'devices', 'rooms', 'createdAt'];
+function backedUpProfile(profile: Record<string, unknown>) {
+  return Object.fromEntries(profileFields.filter(key => Object.prototype.hasOwnProperty.call(profile, key)).map(key => [key, profile[key]]));
+}
+function validDocId(id: unknown): id is string {
+  return typeof id === 'string' && !!id && id !== '.' && id !== '..' && !id.includes('/') && !id.startsWith('__');
+}
+
 export async function createRealDatabaseBackup(): Promise<BackupRecord> {
   const now = new Date();
   const backupId = `ZENHOME_BACKUP_${now.toISOString().replace(/[:.]/g, '-')}`;
@@ -56,13 +66,13 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
       exportedData[colName] = [];
 
       if (colName === 'users') {
-        const userSubcollections = ['device_states', 'scenes', 'schedules', 'alerts', 'history'];
         // Tối ưu hóa: Truy vấn song song tất cả user documents và subcollections (Giảm độ trễ 10x)
         const userDocsResults = await Promise.all(
           snap.docs.map(async (doc) => {
             const userDocData: any = {
               id: doc.id,
-              ...doc.data(),
+              ...backedUpProfile(doc.data()),
+              uid: doc.get('uid') ?? null,
               subcollections: {}
             };
             let count = 1;
@@ -78,8 +88,8 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
                   return {
                     subCol,
                     docs: subSnap.docs.map((sDoc: any) => ({
-                      id: sDoc.id,
-                      ...sDoc.data()
+                      ...sDoc.data(),
+                      id: sDoc.id
                     }))
                   };
                 }
@@ -106,8 +116,8 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
       } else {
         for (const doc of snap.docs) {
           exportedData[colName].push({
-            id: doc.id,
-            ...doc.data()
+            ...doc.data(),
+            id: doc.id
           });
           totalDocs++;
         }
@@ -155,8 +165,8 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
 
 export function getBackupFilePath(backupId: string): string | null {
   // Sanitize backupId để ngăn chặn Path Traversal
-  const cleanId = path.basename(backupId).replace(/[^a-zA-Z0-9_\-\.]/g, '');
-  const filePath = path.join(BACKUPS_DIR, cleanId.endsWith('.json') ? cleanId : `${cleanId}.json`);
+  if (!/^ZENHOME_BACKUP_[0-9TZ-]+(?:\.json)?$/.test(backupId)) return null;
+  const filePath = path.join(BACKUPS_DIR, backupId.endsWith('.json') ? backupId : backupId + '.json');
   if (fs.existsSync(filePath)) {
     return filePath;
   }
@@ -210,21 +220,23 @@ export async function restoreDatabaseFromBackup(backupId: string): Promise<{
   if (Array.isArray(data.users)) {
     for (const user of data.users) {
       const { id: userId, subcollections, ...userData } = user;
-      if (!userId) continue;
+      if (!validDocId(userId) || typeof userData.uid !== 'string') continue;
+      const current = await db.collection('users').doc(userId).get();
+      if (!current.exists || current.get('uid') !== userData.uid) continue;
 
       // Phục hồi root user document (đã lọc sạch undefined)
-      await db.collection('users').doc(userId).set(sanitizeFirestoreData(userData), { merge: true });
+      await current.ref.update(sanitizeFirestoreData(backedUpProfile(userData)), { lastUpdateTime: current.updateTime! });
       restoredCount++;
 
       // Phục hồi các subcollections (device_states, scenes, schedules, alerts, history)
       if (subcollections && typeof subcollections === 'object') {
         for (const [subColName, subDocs] of Object.entries(subcollections)) {
-          if (Array.isArray(subDocs)) {
+          if (userSubcollections.includes(subColName) && Array.isArray(subDocs)) {
             let batch = db.batch();
             let batchOps = 0;
             for (const sDoc of subDocs) {
               const { id: docId, ...sData } = sDoc;
-              if (docId) {
+              if (validDocId(docId)) {
                 const docRef = db.collection('users').doc(userId).collection(subColName).doc(docId);
                 batch.set(docRef, sanitizeFirestoreData(sData), { merge: true });
                 batchOps++;
@@ -252,7 +264,12 @@ export async function restoreDatabaseFromBackup(backupId: string): Promise<{
       let batchOps = 0;
       for (const item of data[rootCol]) {
         const { id: docId, ...itemData } = item;
-        if (docId) {
+        const parsed = parseDeviceBaseTopic(itemData.baseTopic);
+        if (!validDocId(docId) || !parsed || !await resolveRegisteredDevice(itemData.baseTopic)) continue;
+        const topicKey = itemData.baseTopic.replace(/\//g, '___');
+        if (rootCol === 'server_schedules' ? !docId.startsWith(topicKey + '___') :
+          ![topicKey + '_on', topicKey + '_off'].includes(docId)) continue;
+        {
           const docRef = db.collection(rootCol).doc(docId);
           batch.set(docRef, itemData, { merge: true });
           batchOps++;

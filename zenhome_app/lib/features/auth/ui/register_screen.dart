@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +62,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _hasNumber = false;
   bool _hasSpecialChar = false;
 
-  Timer? _usernameDebounce;
-  bool _isCheckingUsername = false;
-  bool? _isUsernameAvailable;
   String? _usernameError;
 
   @override
@@ -105,57 +102,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _phoneInputFocus.dispose();
     _passwordFocus.dispose();
     _confirmPasswordFocus.dispose();
-    _usernameDebounce?.cancel();
     super.dispose();
   }
 
   void _checkUsernameValidity(String value) {
-    _usernameDebounce?.cancel();
+    final username = value.trim();
     setState(() {
-      _isUsernameAvailable = null;
-      _isCheckingUsername = false;
-      _usernameError = null;
-    });
-
-    final String username = value.trim();
-    if (username.isEmpty) return;
-
-    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(username)) {
-      setState(() {
-        _usernameError = context.tr('err_invalid_username');
-      });
-      return;
-    }
-
-    setState(() {
-      _isCheckingUsername = true;
-    });
-
-    _usernameDebounce = Timer(const Duration(milliseconds: 800), () async {
-      try {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(username)
-            .get();
-        if (mounted && _usernameController.text.trim() == username) {
-          setState(() {
-            _isCheckingUsername = false;
-            _isUsernameAvailable = !doc.exists;
-            if (doc.exists) {
-              _usernameError = context.tr('err_username_in_use');
-            }
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _isCheckingUsername = false;
-          });
-        }
-      }
+      _usernameError = username.isNotEmpty && !RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(username)
+          ? context.tr('err_invalid_username')
+          : null;
     });
   }
-
   void _checkPasswordStrength(String password) {
     setState(() {
       _hasMinLength = password.length >= 8;
@@ -352,7 +309,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(username)) {
+    if (!RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(username)) {
       showFloatingToast(
         context,
         context.tr('error'),
@@ -362,39 +319,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    LoadingOverlay.show(context);
     try {
-      // 1. Kiểm tra username đã tồn tại chưa
-      bool usernameInUse = false;
-      try {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(username)
-            .get();
-        if (doc.exists) {
-          usernameInUse = true;
-        }
-      } on FirebaseException catch (e) {
-        if (e.code == 'permission-denied') {
-          usernameInUse = true;
-        } else {
-          rethrow;
-        }
-      }
-
-      if (usernameInUse) {
-        await LoadingOverlay.hideError();
-        if (!mounted) return;
-        showFloatingToast(
-          context,
-          context.tr('error'),
-          context.tr('err_username_in_use'),
-          isError: true,
-        );
-        return;
-      }
-      LoadingOverlay.hide();
-
       // Hiển thị hộp thoại xác nhận thông tin bằng Zen Liquid Glass 2.0
       if (!mounted) return;
       showZenGlassDialog(
@@ -420,7 +345,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
-                      Icons.fact_check_rounded,
+                      LucideIcons.clipboardCheck,
                       color: isDark ? zen.primaryAccent : zen.primary,
                       size: 24,
                     ),
@@ -459,7 +384,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildSummaryRow(
-                      icon: Icons.badge_outlined,
+                      icon: LucideIcons.badgeInfo,
                       label: ctx.tr('full_name_label'),
                       value: displayName,
                       isDark: isDark,
@@ -467,7 +392,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildSummaryRow(
-                      icon: Icons.alternate_email_rounded,
+                      icon: LucideIcons.atSign,
                       label: ctx.tr('username_label_full'),
                       value: username,
                       isDark: isDark,
@@ -476,7 +401,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     const SizedBox(height: 10),
                     if (_selectedTab == 0 && email.isNotEmpty)
                       _buildSummaryRow(
-                        icon: Icons.email_outlined,
+                        icon: LucideIcons.mail,
                         label: 'Email:',
                         value: email,
                         isDark: isDark,
@@ -484,7 +409,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       )
                     else if (widget.isPhone && widget.phoneNumber != null)
                       _buildSummaryRow(
-                        icon: Icons.phone_iphone_rounded,
+                        icon: LucideIcons.smartphone,
                         label: ctx.tr('phone_label'),
                         value: widget.phoneNumber!,
                         isDark: isDark,
@@ -492,7 +417,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       )
                     else
                       _buildSummaryRow(
-                        icon: Icons.verified_rounded,
+                        icon: LucideIcons.badgeCheck,
                         label: 'Google:',
                         value: ctx.tr('google_linked'),
                         isDark: isDark,
@@ -501,7 +426,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                     const SizedBox(height: 10),
                     _buildSummaryRow(
-                      icon: Icons.lock_outline_rounded,
+                      icon: LucideIcons.lockKeyhole,
                       label: ctx.tr('password_label'),
                       value: '••••••••',
                       isDark: isDark,
@@ -700,10 +625,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
 
       try {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(username)
-            .set(userDataToSave);
+        final db = FirebaseFirestore.instance;
+        final batch = db.batch();
+        batch.set(db.collection('users').doc(username), userDataToSave);
+        batch.set(db.collection('membership_identities').doc(userDataToSave['uid'] as String), {'username': username});
+        await batch.commit();
       } on FirebaseException catch (e) {
         if (e.code == 'permission-denied') {
           await LoadingOverlay.hideError();
@@ -800,7 +726,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       child: Row(
         children: [
           Icon(
-            isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            isMet ? LucideIcons.circleCheck : LucideIcons.circle,
             color: isMet ? zen.success : mutedColor.withOpacity(0.65),
             size: 16,
           ),
@@ -868,7 +794,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       ZenGlassIconButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
+                        icon: LucideIcons.chevronLeftDir,
                         size: 38,
                         iconSize: 17,
                         borderRadius: 14,
@@ -878,8 +804,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       ZenGlassIconButton(
                         icon: isDark
-                            ? Icons.light_mode_rounded
-                            : Icons.dark_mode_rounded,
+                            ? LucideIcons.sun
+                            : LucideIcons.moon,
                         size: 38,
                         iconSize: 18,
                         borderRadius: 14,
@@ -1041,13 +967,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 ZenGlassSegmentedItem<int>(
                                   value: 0,
                                   label: context.tr('email'),
-                                  icon: Icons.email_outlined,
+                                  icon: LucideIcons.mail,
                                   activeGlowColor: zen.primaryAccent,
                                 ),
                                 ZenGlassSegmentedItem<int>(
                                   value: 1,
                                   label: context.tr('phone_label'),
-                                  icon: Icons.phone_android_rounded,
+                                  icon: LucideIcons.smartphone,
                                   activeGlowColor: zen.primaryAccent,
                                 ),
                               ],
@@ -1064,7 +990,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 context,
                                 labelText: context.tr('phone_label'),
                                 hintText: '0912 345 678',
-                                prefixIcon: Icons.phone_android_rounded,
+                                prefixIcon: LucideIcons.smartphone,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                               ),
@@ -1085,7 +1011,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               child: Row(
                                 children: [
                                   Icon(
-                                    Icons.info_outline_rounded,
+                                    LucideIcons.info,
                                     size: 18,
                                     color: primaryColor,
                                   ),
@@ -1109,7 +1035,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               height: 52,
                               child: ZenGlassButton(
                                 label: context.tr('register_btn_get_otp'),
-                                icon: Icons.sms_rounded,
+                                icon: LucideIcons.messageSquare,
                                 borderRadius: 16,
                                 onPressed: _handleSendPhoneOtp,
                               ),
@@ -1131,7 +1057,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       const Icon(
-                                        Icons.check_circle_rounded,
+                                        LucideIcons.circleCheck,
                                         color: AppColors.emeraldGlow,
                                         size: 18,
                                       ),
@@ -1158,35 +1084,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                             Builder(
                               builder: (context) {
-                                Widget? suffixIcon;
-                                if (_usernameController.text
-                                    .trim()
-                                    .isNotEmpty) {
-                                  if (_isCheckingUsername) {
-                                    suffixIcon = Padding(
-                                      padding: const EdgeInsets.all(12.0),
-                                      child: SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: LogoLoadingIndicator(
-                                          color: primaryColor,
-                                          size: 24,
-                                        ),
-                                      ),
-                                    );
-                                  } else if (_usernameError != null) {
-                                    suffixIcon = const Icon(
-                                      Icons.error_rounded,
-                                      color: AppColors.roseGlow,
-                                    );
-                                  } else if (_isUsernameAvailable == true) {
-                                    suffixIcon = const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: AppColors.emeraldGlow,
-                                    );
-                                  }
-                                }
-
+                                final suffixIcon = _usernameError != null
+                                    ? const Icon(LucideIcons.circleAlert, color: AppColors.roseGlow)
+                                    : null;
                                 return TextField(
                                   controller: _usernameController,
                                   focusNode: _usernameFocus,
@@ -1194,7 +1094,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   decoration: zenGlassInputDecoration(
                                     context,
                                     labelText: context.tr('username_label'),
-                                    prefixIcon: Icons.alternate_email_rounded,
+                                    prefixIcon: LucideIcons.atSign,
                                     suffixIcon: suffixIcon,
                                     errorText: _usernameError,
                                     borderRadius: 16,
@@ -1212,7 +1112,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               decoration: zenGlassInputDecoration(
                                 context,
                                 labelText: context.tr('display_name'),
-                                prefixIcon: Icons.badge_outlined,
+                                prefixIcon: LucideIcons.badgeInfo,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                               ),
@@ -1231,7 +1131,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                 decoration: zenGlassInputDecoration(
                                   context,
                                   labelText: context.tr('email'),
-                                  prefixIcon: Icons.email_outlined,
+                                  prefixIcon: LucideIcons.mail,
                                   borderRadius: 16,
                                   accentColor: primaryColor,
                                 ),
@@ -1248,14 +1148,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               decoration: zenGlassInputDecoration(
                                 context,
                                 labelText: context.tr('password_label'),
-                                prefixIcon: Icons.lock_outline_rounded,
+                                prefixIcon: LucideIcons.lockKeyhole,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscurePassword
-                                        ? Icons.visibility_off_rounded
-                                        : Icons.visibility_rounded,
+                                        ? LucideIcons.eyeOff
+                                        : LucideIcons.eye,
                                     size: 20,
                                     color: _passwordFocus.hasFocus
                                         ? primaryColor
@@ -1338,14 +1238,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               decoration: zenGlassInputDecoration(
                                 context,
                                 labelText: context.tr('confirm_password'),
-                                prefixIcon: Icons.verified_user_outlined,
+                                prefixIcon: LucideIcons.shieldCheck,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscureConfirmPassword
-                                        ? Icons.visibility_off_rounded
-                                        : Icons.visibility_rounded,
+                                        ? LucideIcons.eyeOff
+                                        : LucideIcons.eye,
                                     size: 20,
                                     color: _confirmPasswordFocus.hasFocus
                                         ? primaryColor
@@ -1368,7 +1268,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               height: 54,
                               child: ZenGlassButton(
                                 label: context.tr('btn_continue'),
-                                icon: Icons.arrow_forward_rounded,
+                                icon: LucideIcons.arrowRightDir,
                                 borderRadius: 16,
                                 onPressed: _showConfirmationDialog,
                               ),

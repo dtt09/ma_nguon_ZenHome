@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/member_device_service.dart';
 import 'package:zenhome_app/features/notifications/logic/notification_provider.dart';
 import 'dart:async';
 import 'dart:convert'; 
@@ -12,6 +14,7 @@ import 'package:zenhome_app/core/providers/mqtt_provider.dart';
 import 'package:zenhome_app/features/auth/logic/auth_provider.dart';
 import 'package:zenhome_app/core/utils/helpers.dart'; 
 import 'package:zenhome_app/features/home/ui/device_card.dart';
+import 'package:zenhome_app/features/home/ui/components/adaptive_home_header.dart';
 import 'package:zenhome_app/features/home/ui/weather_card.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
@@ -20,13 +23,10 @@ import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/features/notifications/ui/notification_history_screen.dart';
 import 'package:zenhome_app/features/auth/ui/profile_screen.dart';
 import 'package:zenhome_app/core/widgets/user_avatar.dart';
-import 'package:zenhome_app/features/home/ui/home_switcher_sheet.dart';
 import 'package:zenhome_app/features/home/ui/room_tab.dart';
 import 'package:zenhome_app/features/notifications/ui/notification_badge.dart';
 import 'package:zenhome_app/features/home/ui/scene_section.dart';
 import 'package:zenhome_app/features/home/ui/scenes_screen.dart';
-import 'package:zenhome_app/core/utils/home_helper.dart';
-import 'package:zenhome_app/core/services/ble_local_service.dart';
 import 'package:zenhome_app/core/providers/local_network_provider.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
@@ -67,6 +67,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
   String _selectedRoomCode = '';
   final List<StreamSubscription> _subscriptions = [];
   final List<Timer> _timers = [];
+  final Set<String> _pendingMemberCommands = {};
+  bool _readingMemberStates = false;
+
+  Future<void> _refreshMemberStates() async {
+    final home = ref.read(homeConfigProvider).activeConfig;
+    if (_readingMemberStates || home.userId == 'guest' || home.isDisabled) return;
+    _readingMemberStates = true;
+    try {
+      final states = await MemberDeviceService.confirmedStates(home.userId);
+      if (!mounted || ref.read(homeConfigProvider).activeConfig.userId != home.userId) return;
+      ref.read(globalDeviceStatesProvider.notifier).updateStates(states);
+    } catch (_) {
+      // Keep last confirmed states while the API is unavailable.
+    } finally {
+      _readingMemberStates = false;
+    }
+  }
+
   // SEC-FIX [Phase P3]: Quản lý danh sách các chân rơ-le đang bị khóa an toàn (30s)
   final Map<int, AnomalyAlert> _activeAnomalies = {};
   final Map<int, Timer> _anomalyTimers = {};
@@ -113,6 +131,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _timers.add(Timer.periodic(const Duration(seconds: 10), (_) => _refreshMemberStates()));
+    _refreshMemberStates();
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     List<String> availableRooms = activeConfig.devices.map((e) => e.room).toSet().toList();
     if (availableRooms.isNotEmpty) {
@@ -254,7 +274,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
     }
   }
 
-  void _toggleDevice(String devId, String roomId, bool currentState) {
+  Future<void> _toggleDevice(String devId, String roomId, bool currentState) async {
     if (ref.read(pendingDeviceOperationsProvider).contains(devId)) return; 
 
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
@@ -288,15 +308,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
     }
 
     // Kiểm tra quyền điều khiển thiết bị của thành viên
-    if (activeConfig.role == 'member' &&
-        activeConfig.allowedDevices != null &&
-        !activeConfig.allowedDevices!.contains(devId)) {
+    if (!activeConfig.canControlDevice(devId)) {
       showFloatingToast(
         context,
         context.tr('error'),
         context.tr('no_permission_device'),
         isError: true,
       );
+      return;
+    }
+
+    if (activeConfig.role != 'owner' || !ref.read(localNetworkServiceProvider).isLocalAvailable) {
+      final home = activeConfig.userId;
+      final operation = '$home/$devId';
+      if (!_pendingMemberCommands.add(operation)) return;
+      try {
+        final confirmed = await MemberDeviceService.control(home, devId, !currentState);
+        if (!mounted || ref.read(homeConfigProvider).activeConfig.userId != home) return;
+        if (!confirmed) throw StateError('No confirmed device state');
+        ref.read(globalDeviceStatesProvider.notifier).updateState(devId, !currentState);
+      } catch (_) {
+        if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+      } finally {
+        _pendingMemberCommands.remove(operation);
+      }
       return;
     }
 
@@ -381,11 +416,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
         });
         ref.read(mqttRepositoryProvider).publishCmd(topicCmd1, payload);
 
-        final cleanPrefix = mqttPrefix.replaceAll(':', '');
-        if (cleanPrefix != mqttPrefix) {
-          final topicCmd2 = '$cleanPrefix/$roomId/$devId/cmd';
-          ref.read(mqttRepositoryProvider).publishCmd(topicCmd2, payload);
-        }
       } catch (e) {
         debugPrint('[MQTT] Lỗi publish lệnh relay: $e');
       }
@@ -432,412 +462,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
 
   IconData _getIconData(String iconStr) {
     switch (iconStr) {
-      case 'lightbulb_rounded': return Icons.lightbulb_rounded;
-      case 'mode_fan_off': return Icons.mode_fan_off;
-      case 'bedtime_rounded': return Icons.bedtime_rounded;
-      case 'water_drop': return Icons.water_drop;
-      default: return Icons.widgets_rounded; 
+      case 'lightbulb_rounded': return LucideIcons.lightbulb;
+      case 'mode_fan_off': return LucideIcons.fan;
+      case 'bedtime_rounded': return LucideIcons.moon;
+      case 'water_drop': return LucideIcons.droplet;
+      default: return LucideIcons.boxes;
     }
   }
 
-
-  void _showConnectionDetailSheet(BuildContext context, SmartConfig activeConfig) {
-    showZenGlassBottomSheet(
-      context: context,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final zen = ctx.zenColors;
-        final localService = ref.read(localNetworkServiceProvider);
-        final isLanAvailable = ref.watch(isLanAvailableProvider).value ?? localService.isLanAvailable;
-        final localIp = ref.watch(localHubIpProvider).value ?? (isLanAvailable ? localService.cachedHubIp : null);
-        final isEspOnline = ref.watch(espOnlineStateProvider);
-        final isBleConnected = BleLocalService().isConnected;
-        final isBleNearby = BleLocalService().isHubNearby;
-        final isLanConnected = isLanAvailable && localIp != null && localIp.isNotEmpty;
-        final isUnlinked = activeConfig.macAddress == 'unknown_mac' || activeConfig.macAddress.isEmpty;
-
-        // Xác định Kênh kết nối ưu tiên đang hoạt động
-        String activeTitle = context.tr('hub_mode_offline');
-        String activeDesc = context.tr('hub_desc_offline');
-        String activeLatency = 'N/A';
-        List<Color> gradientColors = [zen.danger.withOpacity(0.85), zen.danger];
-        IconData activeIcon = Icons.cloud_off_rounded;
-
-        if (isUnlinked) {
-          activeTitle = context.tr('hub_status_unlinked');
-          activeDesc = context.tr('hub_status_unlinked_desc');
-          gradientColors = [zen.warning.withOpacity(0.85), zen.warning];
-          activeIcon = Icons.link_off_rounded;
-        } else if (isLanConnected) {
-          activeTitle = context.tr('hub_mode_lan');
-          activeDesc = context.tr('hub_desc_lan');
-          activeLatency = '~5ms';
-          gradientColors = [zen.success.withOpacity(0.85), zen.success];
-          activeIcon = Icons.bolt_rounded;
-        } else if (isBleConnected || isBleNearby) {
-          final isBleAuth = BleLocalService().isAuthenticated;
-          activeTitle = isBleConnected
-              ? (isBleAuth ? '${context.tr('hub_mode_ble')} 🔐' : context.tr('hub_mode_ble'))
-              : '${context.tr('hub_mode_ble')} ⚡';
-          activeDesc = isBleConnected
-              ? (isBleAuth ? '${context.tr('hub_desc_ble')} (Đã xác thực Key an toàn)' : context.tr('hub_desc_ble'))
-              : 'Sẵn sàng nhận lệnh (Hàng đợi Connect-on-Demand & Tự ngắt nhường sóng)';
-          activeLatency = '~20ms';
-          gradientColors = [const Color(0xFF4338CA), const Color(0xFF6366F1)];
-          activeIcon = isBleConnected
-              ? (isBleAuth ? Icons.lock_open_rounded : Icons.bluetooth_connected_rounded)
-              : Icons.bluetooth_searching_rounded;
-        } else if (isEspOnline) {
-          activeTitle = context.tr('hub_mode_cloud');
-          activeDesc = context.tr('hub_desc_cloud');
-          activeLatency = '~200ms';
-          gradientColors = [zen.info.withOpacity(0.85), zen.info];
-          activeIcon = Icons.cloud_rounded;
-        }
-
-        final Color statusColor = isLanConnected
-            ? zen.success
-            : (isBleConnected
-                ? const Color(0xFF6366F1)
-                : (isEspOnline
-                    ? zen.info
-                    : (isUnlinked ? zen.warning : zen.danger)));
-
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      activeIcon,
-                      color: statusColor,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.tr('hub_status_title'),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          context.tr('hub_status_subtitle'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: isDark ? Colors.white60 : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Thẻ kênh ưu tiên hiện tại dạng Kính Lỏng phát quang
-              ZenLiquidGlass(
-                borderRadius: 20,
-                blurSigma: 0,
-                glowColor: gradientColors.last,
-                customGradient: LinearGradient(
-                  colors: [
-                    gradientColors.first.withOpacity(0.88),
-                    gradientColors.last.withOpacity(0.82),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            activeTitle,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ZenGlassPill(
-                          blurSigma: 0,
-                          borderRadius: 10,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          isSelected: true,
-                          glowColor: Colors.white,
-                          child: Text(
-                            'Độ trễ: $activeLatency',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      activeDesc,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // Bảng thông số 3 tầng kết nối: Local LAN, Bluetooth LE ngầm, Cloud MQTT
-              ZenLiquidGlass(
-                borderRadius: 20,
-                blurSigma: 0,
-                surfaceColor: isDark
-                    ? Colors.white.withOpacity(0.05)
-                    : Colors.white.withOpacity(0.65),
-                child: Column(
-                  children: [
-                    // Kênh 1: Local LAN Wi-Fi
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.wifi_rounded,
-                            size: 20,
-                            color: isLanConnected ? const Color(0xFF10B981) : Colors.grey,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.tr('hub_channel_lan_title'),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  localIp != null ? 'IP Hub: $localIp (Port 80)' : 'Chưa phát hiện IP Hub',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark ? Colors.white60 : Colors.black54,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ZenGlassPill(
-                            blurSigma: 0,
-                            borderRadius: 9,
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            isSelected: isLanConnected,
-                            glowColor: const Color(0xFF10B981),
-                            child: Text(
-                              isLanConnected ? context.tr('hub_ready_lan') : context.tr('hub_channel_unavailable'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isLanConnected ? const Color(0xFF10B981) : Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06)),
-
-                    // Kênh 2: Bluetooth LE ngầm Zero-Touch
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.bluetooth_rounded,
-                            size: 20,
-                            color: isBleConnected ? const Color(0xFF6366F1) : Colors.grey,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.tr('hub_channel_ble_title'),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  isBleConnected
-                                      ? (BleLocalService().isAuthenticated
-                                          ? context.tr('hub_ble_gatt_secured')
-                                          : context.tr('hub_ble_gatt_verifying'))
-                                      : (isBleNearby
-                                          ? 'Sẵn sàng nhận lệnh (Hàng đợi Connect-on-Demand)'
-                                          : 'Dự phòng ngầm khi router Wi-Fi mất nguồn'),
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark ? Colors.white60 : Colors.black54,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ZenGlassPill(
-                            blurSigma: 0,
-                            borderRadius: 9,
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            isSelected: isBleConnected || isBleNearby,
-                            glowColor: const Color(0xFF6366F1),
-                            child: Text(
-                              isBleConnected
-                                  ? (BleLocalService().isAuthenticated ? context.tr('hub_ble_key_ready') : context.tr('hub_ble_key_waiting'))
-                                  : (isBleNearby ? 'Sẵn sàng ⚡' : context.tr('hub_channel_unavailable')),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: (isBleConnected || isBleNearby) ? const Color(0xFF6366F1) : Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06)),
-
-                    // Kênh 3: Đám mây Cloud MQTT TLS
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.cloud_outlined,
-                            size: 20,
-                            color: isEspOnline ? const Color(0xFF0EA5E9) : Colors.grey,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.tr('hub_channel_cloud_title'),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  activeConfig.mqttServer.isNotEmpty
-                                      ? activeConfig.mqttServer
-                                      : 'Chưa cấu hình broker',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark ? Colors.white60 : Colors.black54,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          ZenGlassPill(
-                            blurSigma: 0,
-                            borderRadius: 9,
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            isSelected: isEspOnline,
-                            glowColor: const Color(0xFF0EA5E9),
-                            child: Text(
-                              isEspOnline ? context.tr('hub_ready_cloud') : context.tr('hub_channel_unavailable'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isEspOnline ? const Color(0xFF0EA5E9) : Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Nút Chẩn đoán & Quét lại kết nối dạng Kính Lỏng
-              SizedBox(
-                width: double.infinity,
-                child: ZenGlassButton(
-                  icon: Icons.radar_rounded,
-                  label: context.tr('hub_btn_diagnose'),
-                  accentColor: const Color(0xFF10B981),
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    showFloatingToast(context, context.tr('hub_status_title'), context.tr('hub_diagnosing'));
-                    // Quét đồng thời cả mạng LAN Wi-Fi và BLE ngầm
-                    await localService.discoverHub(force: true);
-                    BleLocalService().start(
-                      targetMac: activeConfig.macAddress,
-                      adminPass: activeConfig.adminPass,
-                      userId: activeConfig.userId,
-                      role: activeConfig.role,
-                      allowedDevices: activeConfig.allowedDevices,
-                    );
-
-                    if (context.mounted) {
-                      if (localService.isLocalAvailable) {
-                        showFloatingToast(context, context.tr('toast_success'), context.tr('hub_toast_lan_found').replaceAll('{ip}', localService.cachedHubIp ?? ''));
-                      } else if (BleLocalService().isAuthenticated) {
-                        showFloatingToast(context, context.tr('toast_success'), context.tr('hub_toast_ble_connected'));
-                      } else {
-                        showFloatingToast(context, context.tr('hub_status_title'), context.tr('hub_toast_cloud_fallback'), isError: true);
-                      }
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 
   /// SEC-FIX [Phase P3]: Banner cảnh báo khẩn cấp khi phát hiện rơ-le bị chattering / chập tải
   Widget _buildAnomalyEmergencyBanner(BuildContext context) {
@@ -881,7 +513,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.warning_amber_rounded,
+                  LucideIcons.triangleAlert,
                   color: Color(0xFFEF4444),
                   size: 24,
                 ),
@@ -891,7 +523,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const Text(
                           'CẢNH BÁO AN TOÀN PHẦN CỨNG',
@@ -902,7 +537,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                             letterSpacing: 0.5,
                           ),
                         ),
-                        const Spacer(),
                         ZenGlassPill(
                           blurSigma: 0,
                           borderRadius: 8,
@@ -955,445 +589,198 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
   Widget build(BuildContext context) {
     super.build(context);
     final activeConfig = ref.watch(homeConfigProvider).activeConfig;
-    List<String> roomTabs = activeConfig.devices.map((e) => e.room).toSet().toList();
-    roomTabs.sort((a, b) => context.tr(a).compareTo(context.tr(b)));
-    if ((_selectedRoomCode.isEmpty || !roomTabs.contains(_selectedRoomCode)) && roomTabs.isNotEmpty) {
+    final roomTabs = activeConfig.devices.map((device) => device.room).toSet().toList()
+      ..sort((a, b) => context.tr(a).compareTo(context.tr(b)));
+    if (!roomTabs.contains(_selectedRoomCode) && roomTabs.isNotEmpty) {
       _selectedRoomCode = roomTabs.first;
     }
-    
+    final roomDevices = activeConfig.devices.where((device) => device.room == _selectedRoomCode).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
     final localService = ref.watch(localNetworkServiceProvider);
     final isLocalAvailable = ref.watch(isLocalNetworkAvailableProvider).value ?? localService.isLocalAvailable;
     final mqttState = ref.watch(mqttConnectionStateProvider);
     final isOnline = ref.watch(espOnlineStateProvider);
-    final isConnected = isLocalAvailable || (mqttState == 2 && isOnline);
+    final isConnected = (activeConfig.isHubLinked && !activeConfig.isDisabled) ||
+        isLocalAvailable || (mqttState == 2 && isOnline);
+    final transition = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    final theme = Theme.of(context);
+    final (roleName, roleColor) = switch (activeConfig.role) {
+      'owner' => (context.tr('owner_role'), const Color(0xFF8B5CF6)),
+      'co_owner' => (context.tr('co_owner'), const Color(0xFF3B82F6)),
+      _ => (context.tr('member_role'), const Color(0xFF10B981)),
+    };
 
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: _onRefresh,
         color: context.zenColors.primary,
-        child: SingleChildScrollView(
+        child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 130.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header Kiến Trúc Kính Lỏng (Liquid Glass Tiered Architecture)
-              // Tầng 1: Lời chào, Logo, Vai trò + Nút Thông báo & Avatar
-              // Tầng 2: Thanh Kính Lỏng Tên nhà & Chip trạng thái mạng phát quang
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // TẦNG 1: Lời chào, Logo, Vai trò + Nút Thông báo & Avatar
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Cụm Logo + Lời chào & Tên & Vai trò (Cấu trúc phân tầng linh hoạt, không cắt chữ)
-                      Expanded(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            ZenLiquidGlass(
-                              blurSigma: 0,
-                              borderRadius: 14,
-                              padding: const EdgeInsets.all(3),
-                              child: ClipOval(
-                                child: Image.asset('public/zenhome_logo_padded.png', width: 34, height: 34, fit: BoxFit.contain),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          _getGreetingPrefix(),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                            color: Theme.of(context).brightness == Brightness.dark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B),
-                                            letterSpacing: 0.2,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Builder(
-                                        builder: (context) {
-                                          String roleName = activeConfig.role == 'owner'
-                                              ? context.tr('owner_role')
-                                              : (activeConfig.role == 'co_owner'
-                                                  ? context.tr('co_owner')
-                                                  : context.tr('member_role'));
-                                          Color roleColor = activeConfig.role == 'owner'
-                                              ? const Color(0xFF8B5CF6)
-                                              : (activeConfig.role == 'co_owner'
-                                                  ? const Color(0xFF3B82F6)
-                                                  : const Color(0xFF10B981));
-                                          return ZenGlassPill(
-                                            blurSigma: 0,
-                                            borderRadius: 9,
-                                            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                                            isSelected: true,
-                                            glowColor: roleColor,
-                                            child: Text(
-                                              roleName,
-                                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: roleColor),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _getUserName(),
-                                    style: TextStyle(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Theme.of(context).brightness == Brightness.dark
-                                          ? const Color(0xFFF8FAFC)
-                                          : const Color(0xFF0F172A),
-                                      letterSpacing: -0.3,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Nút Thông báo & Avatar góc phải
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AdaptiveHomeHeader(
+                      heading: Row(
                         children: [
-                          NotificationBadge(
-                            unreadCount: ref.watch(notificationProvider).where((n) => n['isRead'] == false).length,
-                            onPressed: () async {
-                              await Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationHistoryScreen()));
-                            },
+                          ClipOval(
+                            child: Image.asset(
+                              'public/zenhome_logo_padded.png',
+                              width: 34,
+                              height: 34,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                           const SizedBox(width: 10),
-                          UserAvatar(
-                            onTap: () {
-                              Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen()));
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  
-                  const SizedBox(height: 10),
-                  
-                  // TẦNG 2: THANH KÍNH LỎNG QUANG HỌC (ZEN LIQUID GLASS CAPSULE)
-                  // Thiết kế độc quyền: Không gian tên nhà rộng mở 100%, chip kết nối phát quang tinh tế, tuyệt đối không bao giờ đè lấn nhau
-                  ZenLiquidGlass(
-                    borderRadius: 22,
-                    blurSigma: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Cột Bên trái: Home Selector (Icon nhà + Tên nhà to rõ + Chevron)
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => showHomeSwitcherBottomSheet(context, ref),
-                            child: Row(
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                ZenLiquidGlass(
-                                  blurSigma: 0,
-                                  borderRadius: 11,
-                                  padding: const EdgeInsets.all(6),
-                                  margin: const EdgeInsets.only(right: 9),
-                                  glowColor: HomeHelper.getThemeColor(activeConfig.homeColor),
-                                  surfaceColor: HomeHelper.getThemeColor(activeConfig.homeColor).withOpacity(0.16),
-                                  child: Icon(
-                                    HomeHelper.getIconData(activeConfig.homeIcon),
-                                    color: HomeHelper.getThemeColor(activeConfig.homeColor),
-                                    size: 19,
-                                  ),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(_getGreetingPrefix(), style: theme.textTheme.bodySmall),
+                                    ZenGlassPill(
+                                      blurSigma: 0,
+                                      borderRadius: 8,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      glowColor: roleColor,
+                                      child: Text(roleName, style: theme.textTheme.labelSmall),
+                                    ),
+                                  ],
                                 ),
-                                Expanded(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          activeConfig.homeName,
-                                          style: TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w800,
-                                            color: Theme.of(context).brightness == Brightness.dark
-                                                ? const Color(0xFFF8FAFC)
-                                                : const Color(0xFF0F172A),
-                                            letterSpacing: -0.4,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        color: Theme.of(context).brightness == Brightness.dark
-                                            ? Colors.white70
-                                            : Colors.black54,
-                                        size: 20,
-                                      ),
-                                    ],
-                                  ),
+                                Text(
+                                  _getUserName(),
+                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-
-                        const SizedBox(width: 10),
-
-                        // Cột Bên phải: Connection Capsule với hiệu ứng đèn thở quang học (Pulsing Glow)
-                        Builder(
-                          builder: (context) {
-                            final zen = context.zenColors;
-                            final isLanAvailable = ref.watch(isLanAvailableProvider).value ?? ref.watch(localNetworkServiceProvider).isLanAvailable;
-                            final isBleConnected = BleLocalService().isConnected;
-                            final isBleNearby = BleLocalService().isHubNearby;
-                            bool isOnline = ref.watch(espOnlineStateProvider);
-                            bool isUnlinked = activeConfig.macAddress == 'unknown_mac' || activeConfig.macAddress.isEmpty;
-
-                            String statusText;
-                            Color statusColor;
-                            IconData statusIcon;
-
-                            if (isUnlinked) {
-                              statusText = context.tr('unlinked');
-                              statusColor = zen.warning;
-                              statusIcon = Icons.link_off_rounded;
-                            } else if (isLanAvailable) {
-                              statusText = 'LAN ⚡';
-                              statusColor = zen.success;
-                              statusIcon = Icons.bolt_rounded;
-                            } else if (isBleConnected || isBleNearby) {
-                              statusText = isBleConnected ? 'BLE 🔐' : 'BLE 📱';
-                              statusColor = const Color(0xFF6366F1);
-                              statusIcon = isBleConnected ? Icons.bluetooth_connected_rounded : Icons.bluetooth_searching_rounded;
-                            } else if (isOnline) {
-                              statusText = 'Cloud';
-                              statusColor = zen.info;
-                              statusIcon = Icons.cloud_done_rounded;
-                            } else {
-                              statusText = 'Offline';
-                              statusColor = zen.danger;
-                              statusIcon = Icons.cloud_off_rounded;
-                            }
-
-                            return ZenGlassPill(
-                              blurSigma: 0,
-                              borderRadius: 14,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              isSelected: true,
-                              glowColor: statusColor,
-                              onTap: () => _showConnectionDetailSheet(context, activeConfig),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: statusColor,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: statusColor.withOpacity(0.8),
-                                          blurRadius: 4,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Icon(statusIcon, size: 12.5, color: statusColor),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    statusText,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: statusColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          NotificationBadge(
+                            unreadCount: ref.watch(notificationProvider).where((n) => n['isRead'] == false).length,
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const NotificationHistoryScreen()),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          UserAvatar(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ).animate().slideY(begin: -0.15, end: 0, curve: Curves.easeOutCubic),
-              const SizedBox(height: 18),
-              
-              // SEC-FIX [Phase P3]: Hiển thị Banner cảnh báo khẩn cấp rơ-le bị ngắt do dị thường (Chattering/Chập tải)
-              if (_activeAnomalies.isNotEmpty) ...[
-                _buildAnomalyEmergencyBanner(context),
-                const SizedBox(height: 18),
-              ],
-
-              AnimatedOpacity(
-                opacity: isConnected ? 1.0 : 0.5,
-                duration: const Duration(milliseconds: 300),
-                child: const WeatherCard()
-                    .animate()
-                    .fade(duration: 350.ms)
-                    .scale(begin: const Offset(0.96, 0.96), end: const Offset(1.0, 1.0), curve: Curves.easeOutBack),
-              ),
-              
-              const SizedBox(height: 22),
-
-              // 1-touch Quick Scene section
-              AbsorbPointer(
-                absorbing: !isConnected,
-                child: const SceneSection(),
-              ).animate(delay: 50.ms).fade(duration: 400.ms).slideY(begin: 0.08, duration: 400.ms, curve: Curves.easeOutQuart),
-              
-              const SizedBox(height: 25),
-              
-              // Thanh Menu Phân Loại Phòng Kính Lỏng (Liquid Glass Room Capsule Dock)
-              RepaintBoundary(
-                child: SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    children: roomTabs.map((roomCode) {
-                      return RoomTabWidget(
-                        key: ValueKey('room_$roomCode'),
-                        roomCode: roomCode,
-                        isSelected: _selectedRoomCode == roomCode,
-                        onTap: () {
-                          setState(() => _selectedRoomCode = roomCode);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              
-              Builder(
-                
-                builder: (context) {
-                  final Map<String, bool> states = ref.watch(globalDeviceStatesProvider);
-                  final Set<String> pendingDevices = ref.watch(pendingDeviceOperationsProvider);
-                  List<DeviceConfig> sortedDevices = activeConfig.devices
-                      .where((dev) => dev.room == _selectedRoomCode)
-                      .toList();
-                  sortedDevices.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-                  List<Widget> activeDevices = sortedDevices.map((dev) {
-                        bool isOn = states[dev.id] ?? false;
-                        // SEC-FIX [Phase P3]: Khóa an toàn nếu rơ-le đang nằm trong danh sách Anomaly
-                        bool isAnomalyLocked = _activeAnomalies.containsKey(dev.pin);
-                        bool isCooldown = pendingDevices.contains(dev.id) || isAnomalyLocked; 
-                        bool isRestricted = (activeConfig.role == 'member' &&
-                            activeConfig.allowedDevices != null &&
-                            !activeConfig.allowedDevices!.contains(dev.id)) || isAnomalyLocked;
-
-                        return DeviceCard(
-                          key: ValueKey('dev_${dev.id}_$_selectedRoomCode'),
-                          deviceName: dev.name, 
-                          roomName: context.tr(dev.room), 
-                          icon: _getIconData(dev.icon),
-                          isOn: isOn,
-                          isCooldown: isCooldown, 
-                          isRestricted: isRestricted,
-                          onTap: () => _toggleDevice(dev.id, dev.room, isOn),
-                          onLongPress: (isRestricted || isAnomalyLocked) ? null : () => _showQuickAutomationModal(dev, isOn),
-                        );
-                      }).toList();
-
-                  if (activeDevices.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: ZenGlassCard(
-                        width: double.infinity,
-                        borderRadius: 24,
-                        blurSigma: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                    if (_activeAnomalies.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _buildAnomalyEmergencyBanner(context),
+                    ],
+                    if (roomTabs.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
                           children: [
-                            ZenLiquidGlass(
-                              blurSigma: 0,
-                              borderRadius: 20,
-                              padding: const EdgeInsets.all(14),
-                              child: Icon(
-                                Icons.widgets_outlined,
-                                size: 36,
-                                color: context.zenColors.primary,
+                            for (final roomCode in roomTabs)
+                              RoomTabWidget(
+                                key: ValueKey('room_$roomCode'),
+                                roomCode: roomCode,
+                                isSelected: _selectedRoomCode == roomCode,
+                                onTap: () => setState(() => _selectedRoomCode = roomCode),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              context.tr('no_device'),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Theme.of(context).brightness == Brightness.dark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                    ).animate().fade(duration: 300.ms).scale(begin: const Offset(0.95, 0.95), curve: Curves.easeOutBack);
-                  }
-
-                  return RepaintBoundary(
-                    child: AnimatedOpacity(
-                      opacity: isConnected ? 1.0 : 0.5,
-                      duration: const Duration(milliseconds: 300),
-                      child: GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: 0.86,
-                        children: activeDevices.asMap().entries.map((entry) {
-                          final delayMs = (entry.key * 25).clamp(0, 150);
-                          return entry.value
-                              .animate(
-                                key: ValueKey('anim_${_selectedRoomCode}_${entry.key}'),
-                                delay: Duration(milliseconds: delayMs),
-                              )
-                              .fade(duration: 280.ms, curve: Curves.easeOutQuart)
-                              .slideY(begin: 0.08, end: 0, duration: 280.ms, curve: Curves.easeOutQuart)
-                              .scale(begin: const Offset(0.96, 0.96), end: const Offset(1.0, 1.0), duration: 280.ms, curve: Curves.easeOutQuart);
-                        }).toList(),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              sliver: roomDevices.isEmpty
+                  ? SliverToBoxAdapter(
+                      child: ZenGlassCard.lightweight(
+                        borderRadius: 18,
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.boxes, size: 22, color: context.zenColors.primary),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(context.tr('no_device'), style: theme.textTheme.bodyMedium)),
+                          ],
+                        ),
+                      ),
+                    )
+                  : SliverAnimatedOpacity(
+                      opacity: isConnected ? 1 : 0.5,
+                      duration: transition,
+                      sliver: SliverDeviceGrid(
+                        itemCount: roomDevices.length,
+                        itemBuilder: (context, index) {
+                          final dev = roomDevices[index];
+                          final isAnomalyLocked = _activeAnomalies.containsKey(dev.pin);
+                          final isRestricted = !activeConfig.canControlDevice(dev.id) || isAnomalyLocked;
+                          return Consumer(
+                            key: ValueKey('dev_${dev.id}_$_selectedRoomCode'),
+                            builder: (context, tileRef, _) {
+                              final isOn = tileRef.watch(globalDeviceStatesProvider.select((states) => states[dev.id] ?? false));
+                              final isPending = tileRef.watch(pendingDeviceOperationsProvider.select((pending) => pending.contains(dev.id)));
+                              return DeviceCard(
+                                deviceName: dev.name,
+                                roomName: context.tr(dev.room),
+                                icon: _getIconData(dev.icon),
+                                isOn: isOn,
+                                isCooldown: isPending || isAnomalyLocked,
+                                isRestricted: isRestricted,
+                                onTap: () => _toggleDevice(dev.id, dev.room, isOn),
+                                onLongPress: isRestricted ? null : () => _showQuickAutomationModal(dev, isOn),
+                              );
+                            },
+                          );
+                        },
                       ),
                     ),
-                  );
-                }
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ExcludeFocus(
+                      excluding: !isConnected,
+                      child: AbsorbPointer(
+                        absorbing: !isConnected,
+                        child: const SceneSection(compactWhenEmpty: true),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    AnimatedOpacity(
+                      opacity: isConnected ? 1 : 0.5,
+                      duration: transition,
+                      child: const WeatherCard(),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1472,7 +859,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.bolt_rounded, size: 14, color: targetColor),
+                          Icon(LucideIcons.zap, size: 14, color: targetColor),
                           const SizedBox(width: 4),
                           Text(
                             'Tự động hóa',
@@ -1495,7 +882,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                 // Section 1: Hẹn giờ nhanh
                 Row(
                   children: [
-                    Icon(Icons.timer_outlined, size: 18, color: targetColor),
+                    Icon(LucideIcons.timer, size: 18, color: targetColor),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1531,7 +918,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                   width: double.infinity,
                   child: ZenGlassButton(
                     isPrimary: false,
-                    icon: Icons.edit_calendar_rounded,
+                    icon: LucideIcons.calendarCog,
                     label: context.tr('quick_timer_custom_title'),
                     onPressed: () {
                       Navigator.pop(ctx);
@@ -1564,7 +951,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                         padding: const EdgeInsets.all(10),
                         glowColor: AppColors.purpleGlow,
                         surfaceColor: AppColors.purpleGlow.withOpacity(0.14),
-                        child: const Icon(Icons.calendar_month_rounded, color: AppColors.purpleGlow, size: 22),
+                        child: const Icon(LucideIcons.calendarDays, color: AppColors.purpleGlow, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1591,7 +978,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                         ),
                       ),
                       Icon(
-                        Icons.chevron_right_rounded,
+                        LucideIcons.chevronRightDir,
                         color: isDark ? Colors.white54 : Colors.black45,
                       ),
                     ],
@@ -1656,18 +1043,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
     String targetActionText,
     int mins,
   ) async {
-    final mqttState = ref.read(mqttConnectionStateProvider);
-    final isOnline = ref.read(espOnlineStateProvider);
-    if (mqttState != 2 || !isOnline) {
-      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait'), isError: true);
-      return;
-    }
-
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     String targetId = activeConfig.userId;
     String cmdTopic = targetAction == 'delay_off' ? '$deviceTopic/timer_off' : '$deviceTopic/timer_on';
 
-    ref.read(mqttRepositoryProvider).publishCmd(cmdTopic, mins.toString());
+    if (!await ref.read(mqttRepositoryProvider).publishCmd(cmdTopic, mins.toString())) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
 
     int targetTime = DateTime.now().millisecondsSinceEpoch + (mins * 60000);
     String timerId = DateTime.now().millisecondsSinceEpoch.toString();
@@ -1727,7 +1111,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                   padding: const EdgeInsets.all(9),
                   glowColor: accent,
                   surfaceColor: accent.withOpacity(0.16),
-                  child: Icon(Icons.timer_outlined, color: accent, size: 22),
+                  child: Icon(LucideIcons.timer, color: accent, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

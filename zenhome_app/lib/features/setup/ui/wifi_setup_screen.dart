@@ -1,13 +1,14 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_windowmanager_plus/flutter_windowmanager_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/dns_error_screen.dart';
 import 'package:zenhome_app/features/setup/logic/wifi_provisioning_service.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/features/admin/ui/device_mapping_screen.dart';
@@ -42,7 +43,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
   bool _obscureWifiPass = true;
   bool _obscureAdminPass = true;
   bool _obscureConfirmPass = true;
-  bool _showAdvancedMqtt = false;
+  bool _showAdvancedMqtt = true;
 
   bool _isCheckingEsp = false;
   String? _detectedEspMac;
@@ -84,10 +85,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
     }
     final activeConfig =
         widget.targetHome ?? ref.read(homeConfigProvider).activeConfig;
-    final defaultServer = dotenv.env['DEFAULT_MQTT_SERVER'] ??
-        'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud';
-    final defaultUser = dotenv.env['DEFAULT_MQTT_USER'] ?? 'DTC_ZenHome';
-    final defaultPass = dotenv.env['DEFAULT_MQTT_PASS'] ?? 'DTC_ZenHome2103';
+    final defaultServer = 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud';
 
     _mqttServerController.text = (activeConfig.mqttServer.isNotEmpty &&
             activeConfig.mqttServer != 'broker.emqx.io')
@@ -95,13 +93,13 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
         : defaultServer;
     _mqttUserController.text = (activeConfig.mqttUser != null &&
             activeConfig.mqttUser!.isNotEmpty &&
-            !activeConfig.mqttUser!.startsWith('user_'))
+            activeConfig.role == 'owner')
         ? activeConfig.mqttUser!
-        : defaultUser;
+        : '';
     _mqttPassController.text =
         (activeConfig.mqttPass != null && activeConfig.mqttPass!.isNotEmpty)
             ? activeConfig.mqttPass!
-            : defaultPass;
+            : '';
 
     _startWifiMonitoring();
   }
@@ -159,16 +157,6 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
 
   @override
   void dispose() {
-    // Nếu màn hình bị đóng khi chưa hoàn tất toàn bộ bước ghép nối, reset MAC để tránh liên kết ảo
-    if (_currentStep != 3) {
-      final activeConfig = ref.read(homeConfigProvider).activeConfig;
-      if (activeConfig.macAddress.isNotEmpty) {
-        activeConfig.macAddress = '';
-        ref.read(homeConfigProvider).saveConfigToStorage(activeConfig);
-        debugPrint(
-            "[SETUP-DISPOSE] 🛑 Đã dọn dẹp và reset MAC về rỗng do người dùng thoát trước khi hoàn tất.");
-      }
-    }
     _wifiMonitorTimer?.cancel();
     WifiProvisioningService.releaseWifiUsage();
     if (Platform.isAndroid) {
@@ -260,7 +248,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     border:
                         Border.all(color: AppColors.amberGlow.withOpacity(0.3)),
                   ),
-                  child: const Icon(Icons.location_off_rounded,
+                  child: const Icon(LucideIcons.mapPinOff,
                       color: AppColors.amberGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
@@ -334,7 +322,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     border:
                         Border.all(color: AppColors.roseGlow.withOpacity(0.3)),
                   ),
-                  child: const Icon(Icons.wifi_off_rounded,
+                  child: const Icon(LucideIcons.wifiOff,
                       color: AppColors.roseGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
@@ -385,8 +373,33 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
     );
   }
 
-  void _showConnectToEspModal(WiFiAccessPoint ap) {
-    final passCtrl = TextEditingController(text: '12345678');
+  Future<void> _showConnectToEspModal(WiFiAccessPoint ap) async {
+    final homeId = (widget.targetHome ?? ref.read(homeConfigProvider).activeConfig).userId;
+    try {
+      if (!await ref.read(wifiSetupWizardProvider.notifier).prepareEnrollment(homeId)) {
+        throw StateError('Không thể lấy mã ghép');
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final ssid = _currentConnectedSsid ?? '';
+      if (error is EnrollmentNetworkError &&
+          ssid != ap.ssid &&
+          !ssid.startsWith('ZenHome_Setup_') &&
+          !ssid.startsWith('ESP32_')) {
+        final host = error.backendHost;
+        final shown = await DnsErrorScreen.handle(
+          context,
+          error.cause,
+          hosts: host == null ? DnsErrorScreen.authHosts : [host],
+        );
+        if (shown || !mounted) return;
+      }
+      if (mounted) showFloatingToast(context, context.tr('error'),
+          'Cần kết nối Internet và đăng nhập tài khoản chủ nhà trước khi ghép Hub.', isError: true);
+      return;
+    }
+    if (!mounted) return;
+    final passCtrl = TextEditingController();
     bool obscure = true;
 
     showZenGlassBottomSheet<void>(
@@ -423,7 +436,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           gradient: zen.brandHero,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(Icons.wifi_tethering_rounded,
+                        child: const Icon(LucideIcons.radioTower,
                             color: Colors.white, size: 24),
                       ),
                       const SizedBox(width: 14),
@@ -480,12 +493,12 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                       ctx,
                       labelText: context.tr('wifi_esp_pass_label'),
                       hintText: context.tr('wifi_esp_pass_hint'),
-                      prefixIcon: Icons.lock_outline_rounded,
+                      prefixIcon: LucideIcons.lockKeyhole,
                       suffixIcon: IconButton(
                         icon: Icon(
                           obscure
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
+                              ? LucideIcons.eyeOff
+                              : LucideIcons.eye,
                           color: mutedColor,
                         ),
                         onPressed: () =>
@@ -498,7 +511,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     width: double.infinity,
                     child: ZenGlassButton(
                       label: context.tr('wifi_btn_connect_now'),
-                      icon: Icons.bolt_rounded,
+                      icon: LucideIcons.zap,
                       accentColor: _detectedEspMac != null
                           ? AppColors.emeraldGlow
                           : null,
@@ -506,6 +519,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           horizontal: 20, vertical: 15),
                       onPressed: () {
                         final pwd = passCtrl.text.trim();
+                        if (pwd.isEmpty) return;
                         Navigator.pop(ctx);
                         _showConnectingProgressModal(ap, pwd);
                       },
@@ -664,7 +678,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                         glowColor: AppColors.emeraldGlow,
                         child: Row(
                           children: [
-                            const Icon(Icons.check_circle_rounded,
+                            const Icon(LucideIcons.circleCheck,
                                 color: AppColors.emeraldGlow, size: 28),
                             const SizedBox(width: 12),
                             Expanded(
@@ -706,7 +720,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.cancel_rounded,
+                                const Icon(LucideIcons.circleX,
                                     color: AppColors.roseGlow, size: 24),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -838,11 +852,11 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
 
     if (isCompleted) {
       iconColor = AppColors.emeraldGlow;
-      iconWidget = const Icon(Icons.check_circle_rounded,
+      iconWidget = const Icon(LucideIcons.circleCheck,
           color: AppColors.emeraldGlow, size: 20);
     } else if (isFailed) {
       iconColor = AppColors.roseGlow;
-      iconWidget = const Icon(Icons.cancel_rounded,
+      iconWidget = const Icon(LucideIcons.circleX,
           color: AppColors.roseGlow, size: 20);
     } else if (isActive) {
       iconColor = activePrimary;
@@ -854,7 +868,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
     } else {
       iconColor = mutedColor;
       iconWidget =
-          Icon(Icons.radio_button_unchecked_rounded, color: iconColor, size: 20);
+          Icon(LucideIcons.circle, color: iconColor, size: 20);
     }
 
     return Row(
@@ -929,7 +943,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                         gradient: zen.brandHero,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.wifi_rounded,
+                      child: const Icon(LucideIcons.wifi,
                           color: Colors.white, size: 20),
                     ),
                     const SizedBox(width: 12),
@@ -981,8 +995,8 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                               ),
                               child: Icon(
                                 isStrong
-                                    ? Icons.wifi_rounded
-                                    : Icons.wifi_2_bar_rounded,
+                                    ? LucideIcons.wifi
+                                    : LucideIcons.wifiHigh,
                                 color: isStrong
                                     ? AppColors.emeraldGlow
                                     : AppColors.amberGlow,
@@ -1021,7 +1035,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                                 ],
                               ),
                             ),
-                            Icon(Icons.chevron_right_rounded,
+                            Icon(LucideIcons.chevronRightDir,
                                 size: 18, color: mutedColor),
                           ],
                         ),
@@ -1143,7 +1157,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     border:
                         Border.all(color: AppColors.amberGlow.withOpacity(0.3)),
                   ),
-                  child: const Icon(Icons.wifi_off_rounded,
+                  child: const Icon(LucideIcons.wifiOff,
                       color: AppColors.amberGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
@@ -1213,7 +1227,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                 Expanded(
                   child: ZenGlassButton(
                     label: context.tr('btn_retry_connection'),
-                    icon: Icons.refresh_rounded,
+                    icon: LucideIcons.refreshCw,
                     accentColor:
                         _detectedEspMac != null ? AppColors.emeraldGlow : null,
                     onPressed: () {
@@ -1249,18 +1263,18 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
 
     if (isEsp) {
       iconColor = AppColors.emeraldGlow;
-      iconData = Icons.wifi_tethering_rounded;
+      iconData = LucideIcons.radioTower;
       title = context.tr('wifi_current_esp_connected');
       subtitle = ssid;
     } else if (ssid != null && ssid.isNotEmpty) {
       iconColor = isDark ? zen.primaryAccent : zen.primary;
-      iconData = Icons.wifi_rounded;
+      iconData = LucideIcons.wifi;
       title = context.tr('wifi_current_status_title');
       subtitle =
           context.tr('wifi_current_connected_to').replaceAll('{ssid}', ssid);
     } else {
       iconColor = AppColors.amberGlow;
-      iconData = Icons.wifi_off_rounded;
+      iconData = LucideIcons.wifiOff;
       title = context.tr('wifi_current_status_title');
       subtitle = context.tr('wifi_current_disconnected');
     }
@@ -1333,7 +1347,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               width: double.infinity,
               child: ZenGlassButton(
                 label: context.tr('wifi_handshake_now_btn'),
-                icon: Icons.bolt_rounded,
+                icon: LucideIcons.zap,
                 isLoading: _isCheckingEsp,
                 accentColor: AppColors.emeraldGlow,
                 padding:
@@ -1381,10 +1395,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
   Future<void> _executePairingWorkflow() async {
     final activeConfig =
         widget.targetHome ?? ref.read(homeConfigProvider).activeConfig;
-    final defaultServer = dotenv.env['DEFAULT_MQTT_SERVER'] ??
-        'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud';
-    final defaultUser = dotenv.env['DEFAULT_MQTT_USER'] ?? 'DTC_ZenHome';
-    final defaultPass = dotenv.env['DEFAULT_MQTT_PASS'] ?? 'DTC_ZenHome2103';
+    final defaultServer = 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud';
 
     await ref.read(wifiSetupWizardProvider.notifier).executePairingWorkflow(
           wifiSsid: _ssidController.text.trim(),
@@ -1394,8 +1405,6 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
           mqttUser: _mqttUserController.text.trim(),
           mqttPass: _mqttPassController.text.trim(),
           defaultServer: defaultServer,
-          defaultUser: defaultUser,
-          defaultPass: defaultPass,
           targetHomeId: activeConfig.userId,
         );
 
@@ -1419,84 +1428,61 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
     final mutedColor =
         isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
-    final steps = [
-      {'title': context.tr('wifi_step_prep'), 'icon': Icons.power_rounded},
-      {'title': context.tr('wifi_step_config'), 'icon': Icons.wifi_rounded},
-      {'title': context.tr('wifi_step_pair'), 'icon': Icons.sync_rounded},
-      {
-        'title': context.tr('wifi_step_done'),
-        'icon': Icons.check_circle_rounded
-      },
+    final labels = [
+      context.tr('wifi_step_prep'),
+      context.tr('wifi_step_config'),
+      context.tr('wifi_step_pair'),
+      context.tr('wifi_step_done'),
     ];
 
-    return ZenGlassCard(
-      blurSigma: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      child: Row(
-        children: List.generate(steps.length * 2 - 1, (index) {
-          if (index.isOdd) {
-            final stepBefore = index ~/ 2;
-            final isPassed = _currentStep > stepBefore;
-            return Expanded(
-              child: Container(
-                height: 2.5,
-                margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(
-                  color: isPassed
-                      ? AppColors.emeraldGlow
-                      : (isDark
-                          ? Colors.white.withOpacity(0.14)
-                          : const Color(0xFFCBD5E1)),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            );
-          }
-
-          final stepIndex = index ~/ 2;
-          final isCurrent = _currentStep == stepIndex;
-          final isCompleted = _currentStep > stepIndex;
-
-          final Color activeGlow =
-              isCompleted ? AppColors.emeraldGlow : zen.primary;
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
+    return ZenGlassCard.lightweight(
+      padding: const EdgeInsets.all(12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const spacing = 8.0;
+          final labelWidth = 12 + MediaQuery.textScalerOf(context).scale(11) * 4.5;
+          final columns = constraints.maxWidth >= labels.length * (labelWidth + spacing) ? 4 : 2;
+          final width = (constraints.maxWidth - (columns - 1) * spacing) / columns;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: 12,
             children: [
-              ZenGlassPill(
-                blurSigma: 0,
-                borderRadius: 18,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                isSelected: isCurrent || isCompleted,
-                glowColor: activeGlow,
-                customGradient: isCurrent ? zen.brandHero : null,
-                child: isCompleted
-                    ? const Icon(Icons.check_rounded,
-                        size: 17, color: AppColors.emeraldGlow)
-                    : Text(
-                        '${stepIndex + 1}',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: isCurrent ? Colors.white : mutedColor,
+              for (var index = 0; index < labels.length; index++)
+                SizedBox(
+                  width: width,
+                  child: Semantics(
+                    selected: index == _currentStep,
+                    child: Column(
+                      children: [
+                        ZenGlassPill.lightweight(
+                          isSelected: index <= _currentStep,
+                          glowColor: index < _currentStep ? AppColors.emeraldGlow : zen.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          child: index < _currentStep
+                              ? const Icon(LucideIcons.check, size: 17, color: AppColors.emeraldGlow)
+                              : Text('${index + 1}', style: TextStyle(
+                                  color: index == _currentStep ? textColor : mutedColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                )),
                         ),
-                      ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                steps[stepIndex]['title'] as String,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w600,
-                  color: isCurrent
-                      ? textColor
-                      : (isCompleted ? AppColors.emeraldGlow : mutedColor),
+                        const SizedBox(height: 5),
+                        Text(
+                          labels[index],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: index == _currentStep ? textColor : mutedColor,
+                            fontWeight: index == _currentStep ? FontWeight.bold : FontWeight.w600,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
             ],
           );
-        }),
+        },
       ),
     );
   }
@@ -1525,7 +1511,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   gradient: zen.brandHero,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.tips_and_updates_outlined,
+                child: const Icon(LucideIcons.lightbulb,
                     color: Colors.white, size: 22),
               ),
               const SizedBox(width: 14),
@@ -1551,7 +1537,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
           stepNumber: '1',
           title: context.tr('wifi_step1_title'),
           description: context.tr('wifi_step1_desc'),
-          icon: Icons.electrical_services_rounded,
+          icon: LucideIcons.plugZap,
           isDark: isDark,
         ),
         const SizedBox(height: 12),
@@ -1560,7 +1546,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
           stepNumber: '2',
           title: context.tr('wifi_step2_title'),
           description: context.tr('wifi_step2_desc'),
-          icon: Icons.lightbulb_outline_rounded,
+          icon: LucideIcons.lightbulb,
           isDark: isDark,
         ),
         const SizedBox(height: 16),
@@ -1592,8 +1578,8 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           ),
                           child: Icon(
                             _detectedEspMac != null
-                                ? Icons.check_circle_rounded
-                                : Icons.wifi_find_rounded,
+                                ? LucideIcons.circleCheck
+                                : LucideIcons.search,
                             color: _detectedEspMac != null
                                 ? AppColors.emeraldGlow
                                 : accentColor,
@@ -1648,7 +1634,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   label: _isScanningEsp
                       ? context.tr('wifi_scanning_signal')
                       : context.tr('wifi_scan_esp_btn'),
-                  icon: Icons.sensors_rounded,
+                  icon: LucideIcons.radio,
                   isLoading: _isScanningEsp,
                   accentColor:
                       _detectedEspMac != null ? AppColors.emeraldGlow : null,
@@ -1721,8 +1707,8 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                             ),
                             child: Icon(
                               isStrong
-                                  ? Icons.wifi_rounded
-                                  : Icons.wifi_2_bar_rounded,
+                                  ? LucideIcons.wifi
+                                  : LucideIcons.wifiHigh,
                               color: isStrong
                                   ? AppColors.emeraldGlow
                                   : AppColors.amberGlow,
@@ -1793,7 +1779,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.info_outline_rounded,
+                          const Icon(LucideIcons.info,
                               color: AppColors.amberGlow, size: 22),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1834,7 +1820,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                 child: TextButton.icon(
                   onPressed: () =>
                       WifiProvisioningService.openSystemWifiSettings(),
-                  icon: Icon(Icons.settings_suggest_outlined,
+                  icon: Icon(LucideIcons.slidersHorizontal,
                       size: 16, color: accentColor),
                   label: Text(
                     context.tr('wifi_open_settings_shortcut'),
@@ -1861,8 +1847,8 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                 children: [
                   Icon(
                     _detectedEspMac != null
-                        ? Icons.check_circle_rounded
-                        : Icons.link_rounded,
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.link,
                     color: _detectedEspMac != null
                         ? AppColors.emeraldGlow
                         : accentColor,
@@ -1889,7 +1875,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   label: _isCheckingEsp
                       ? context.tr('wifi_checking_esp')
                       : context.tr('wifi_check_esp_btn'),
-                  icon: Icons.refresh_rounded,
+                  icon: LucideIcons.refreshCw,
                   isPrimary: false,
                   isLoading: _isCheckingEsp,
                   onPressed: _isCheckingEsp ? null : _checkEspConnection,
@@ -1907,7 +1893,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
             label: _detectedEspMac != null
                 ? 'Đã kết nối (${MaskingHelper.maskMac(_detectedEspMac)}) • Tiếp tục'
                 : 'Kiểm tra kết nối Hub & Tiếp tục',
-            icon: Icons.arrow_forward_rounded,
+            icon: LucideIcons.arrowRightDir,
             accentColor:
                 _detectedEspMac != null ? AppColors.emeraldGlow : null,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -2010,7 +1996,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                       color: zen.primary.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(Icons.wifi_rounded, color: accentColor, size: 20),
+                    child: Icon(LucideIcons.wifi, color: accentColor, size: 20),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2034,7 +2020,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   context,
                   labelText: context.tr('wifi_ssid'),
                   hintText: context.tr('wifi_ssid_hint'),
-                  prefixIcon: Icons.router_outlined,
+                  prefixIcon: LucideIcons.router,
                   suffixIcon: IconButton(
                     tooltip: context.tr('wifi_scan_nearby_home_btn'),
                     icon: _isScanningHomeWifi
@@ -2046,7 +2032,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                               color: accentColor,
                             ),
                           )
-                        : Icon(Icons.wifi_find_rounded, color: accentColor),
+                        : Icon(LucideIcons.search, color: accentColor),
                     onPressed:
                         _isScanningHomeWifi ? null : _openHomeWifiPicker,
                   ),
@@ -2062,12 +2048,12 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   context,
                   labelText: context.tr('wifi_pass'),
                   hintText: context.tr('wifi_pass_hint'),
-                  prefixIcon: Icons.lock_outline_rounded,
+                  prefixIcon: LucideIcons.lockKeyhole,
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureWifiPass
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
                       color: mutedColor,
                     ),
                     onPressed: () =>
@@ -2096,7 +2082,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                       color: zen.primary.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(Icons.admin_panel_settings_outlined,
+                    child: Icon(LucideIcons.shieldUser,
                         color: accentColor, size: 20),
                   ),
                   const SizedBox(width: 10),
@@ -2122,12 +2108,12 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   context,
                   labelText: context.tr('admin_pass_opt'),
                   hintText: context.tr('admin_pass_hint'),
-                  prefixIcon: Icons.vpn_key_outlined,
+                  prefixIcon: LucideIcons.keyRound,
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureAdminPass
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
                       color: mutedColor,
                     ),
                     onPressed: () =>
@@ -2145,12 +2131,12 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                   context,
                   labelText: context.tr('confirm_admin_pass'),
                   hintText: context.tr('confirm_admin_pass_hint'),
-                  prefixIcon: Icons.key_outlined,
+                  prefixIcon: LucideIcons.keyRound,
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscureConfirmPass
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? LucideIcons.eyeOff
+                          : LucideIcons.eye,
                       color: mutedColor,
                     ),
                     onPressed: () => setState(
@@ -2174,7 +2160,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               initiallyExpanded: _showAdvancedMqtt,
               onExpansionChanged: (val) =>
                   setState(() => _showAdvancedMqtt = val),
-              leading: Icon(Icons.cloud_sync_outlined, color: accentColor),
+              leading: Icon(LucideIcons.cloudSync, color: accentColor),
               title: Text(
                 context.tr('wifi_mqtt_adv_title'),
                 style: TextStyle(
@@ -2204,7 +2190,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           context,
                           labelText: context.tr('mqtt_server_address'),
                           hintText: context.tr('mqtt_server_hint'),
-                          prefixIcon: Icons.dns_outlined,
+                          prefixIcon: LucideIcons.server,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -2216,7 +2202,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           context,
                           labelText: context.tr('mqtt_user'),
                           hintText: context.tr('mqtt_user_hint'),
-                          prefixIcon: Icons.person_outline_rounded,
+                          prefixIcon: LucideIcons.userRound,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -2229,7 +2215,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                           context,
                           labelText: context.tr('mqtt_pass'),
                           hintText: context.tr('mqtt_pass_hint'),
-                          prefixIcon: Icons.lock_outline_rounded,
+                          prefixIcon: LucideIcons.lockKeyhole,
                         ),
                       ),
                     ],
@@ -2261,7 +2247,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               flex: 2,
               child: ZenGlassButton(
                 label: context.tr('wifi_btn_start_pairing'),
-                icon: Icons.flash_on_rounded,
+                icon: LucideIcons.zap,
                 accentColor:
                     _detectedEspMac != null ? AppColors.emeraldGlow : null,
                 padding:
@@ -2360,16 +2346,18 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.timer_outlined, size: 16, color: accentColor),
+                  Icon(LucideIcons.timer, size: 16, color: accentColor),
                   const SizedBox(width: 6),
-                  Text(
-                    context
-                        .tr('wifi_time_remaining')
-                        .replaceAll('{time}', timeFormatted),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
+                  Flexible(
+                    child: Text(
+                      context
+                          .tr('wifi_time_remaining')
+                          .replaceAll('{time}', timeFormatted),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                      ),
                     ),
                   ),
                 ],
@@ -2384,7 +2372,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               glowColor: zen.danger,
               surfaceColor: zen.danger.withOpacity(0.14),
               alignment: Alignment.center,
-              child: Icon(Icons.error_outline_rounded,
+              child: Icon(LucideIcons.circleAlert,
                   color: zen.danger, size: 46),
             ),
             const SizedBox(height: 20),
@@ -2456,7 +2444,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
             glowColor: AppColors.emeraldGlow,
             surfaceColor: AppColors.emeraldGlow.withOpacity(0.16),
             alignment: Alignment.center,
-            child: const Icon(Icons.check_circle_rounded,
+            child: const Icon(LucideIcons.circleCheck,
                 color: AppColors.emeraldGlow, size: 54),
           ),
           const SizedBox(height: 20),
@@ -2491,16 +2479,18 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.memory_rounded,
+                  const Icon(LucideIcons.cpu,
                       size: 17, color: AppColors.emeraldGlow),
                   const SizedBox(width: 8),
-                  Text(
-                    'MAC: $_detectedEspMac',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      fontFamily: 'monospace',
-                      color: AppColors.emeraldGlow,
+                  Flexible(
+                    child: Text(
+                      'MAC: $_detectedEspMac',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        fontFamily: 'monospace',
+                        color: AppColors.emeraldGlow,
+                      ),
                     ),
                   ),
                 ],
@@ -2513,7 +2503,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
             width: double.infinity,
             child: ZenGlassButton(
               label: context.tr('wifi_btn_device_mapping'),
-              icon: Icons.dashboard_customize_rounded,
+              icon: LucideIcons.panelsTopLeft,
               accentColor: AppColors.emeraldGlow,
               padding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -2577,28 +2567,21 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Đang cài đặt cho: ',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: mutedColor,
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        home.homeName,
+                Text.rich(
+                  TextSpan(
+                    text: 'Đang cài đặt cho: ',
+                    style: TextStyle(fontSize: 11.5, color: mutedColor),
+                    children: [
+                      TextSpan(
+                        text: home.homeName,
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
                           color: textColor,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -2608,13 +2591,11 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                     fontWeight: FontWeight.w600,
                     color: themeColor,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-          Icon(Icons.lock_outline_rounded, size: 17, color: themeColor),
+          Icon(LucideIcons.lockKeyhole, size: 17, color: themeColor),
         ],
       ),
     );
@@ -2678,7 +2659,7 @@ class _WifiSetupScreenState extends ConsumerState<WifiSetupScreen> {
                       border: Border.all(
                           color: AppColors.amberGlow.withOpacity(0.32)),
                     ),
-                    child: const Icon(Icons.warning_amber_rounded,
+                    child: const Icon(LucideIcons.triangleAlert,
                         color: AppColors.amberGlow, size: 24),
                   ),
                   const SizedBox(width: 12),

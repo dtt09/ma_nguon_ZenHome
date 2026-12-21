@@ -35,26 +35,7 @@ export function getFirmwarePrivateKeyPem(): string {
     }
   }
 
-  // Khởi tạo cặp khóa ECDSA P-256 động nếu chưa tồn tại
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', {
-    namedCurve: 'prime256v1',
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  });
-
-  try {
-    const keysDir = path.dirname(DEFAULT_PRIV_KEY_PATH);
-    if (!fs.existsSync(keysDir)) {
-      fs.mkdirSync(keysDir, { recursive: true });
-    }
-    fs.writeFileSync(DEFAULT_PRIV_KEY_PATH, privateKey, { encoding: 'utf8', mode: 0o600 });
-    fs.writeFileSync(DEFAULT_PUB_KEY_PATH, publicKey, { encoding: 'utf8', mode: 0o644 });
-    console.log('[FIRMWARE SIGNER] 🔑 Đã tự động sinh cặp khóa ECDSA P-256 mới cho Firmware Signer.');
-  } catch (_) {
-    // Không thể ghi ra đĩa trong môi trường read-only, sử dụng khóa in-memory
-  }
-
-  return privateKey.trim();
+  throw new Error('Firmware signing key must be provisioned for the public key embedded in the Hub.');
 }
 
 /**

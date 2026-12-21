@@ -25,6 +25,7 @@ export interface RealDeviceItem {
 }
 
 export interface RealCustomerUser {
+  homeKind?: 'primary' | 'secondary';
   id: string; // Document ID (e.g. 'Dtthuat')
   uid: string;
   displayName: string;

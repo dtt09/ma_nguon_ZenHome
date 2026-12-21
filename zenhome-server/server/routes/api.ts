@@ -1,3 +1,6 @@
+import { signAdminSession } from '../core/passkeyService';
+import { ADMIN_SECRET, safeCompare } from '../middlewares/auth';
+import { authorizeDeviceRequest } from '../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { openApiSpec } from '../docs/openapiSpec';
 import { renderSwaggerHtml } from '../docs/swaggerHtml';
@@ -12,7 +15,12 @@ import { hubRouter } from './v1/hub.routes';
 import { backupRouter } from './v1/backup.routes';
 import { systemRouter, invalidateDashboardCache } from './v1/system.routes';
 import { usersRouter } from './v1/users.routes';
+import { automationRecordsRouter } from './v1/automationRecords.routes';
+import { createSubHome } from '../core/createSubHome';
+import { HomeError } from '../core/homeMembership';
+import { db } from '../core/firebase';
 import { authRouter } from './v1/auth.routes';
+import { identityRouter } from './v1/identity.routes';
 
 // Existing state & worker imports for backwards compatibility
 import { state, serverLogs, addLog, storedBackups, addBackup, BackupRecord } from '../zenhomeState';
@@ -23,77 +31,6 @@ import { client as mqttClient } from '../core/mqtt';
 import { getCpuMetrics, getRamMetrics, getDiskMetrics, formatUptimeString } from '../core/systemTelemetry';
 import { createRealDatabaseBackup, getBackupFilePath, restoreDatabaseFromBackup } from '../core/backupEngine';
 import path from 'path';
-import net from 'net';
-import dns from 'dns';
-
-function isPrivateIp(ip: string): boolean {
-  const cleanIp = ip.replace(/^\[|\]$/g, '');
-  const ipType = net.isIP(cleanIp);
-  if (ipType === 4) {
-    const parts = cleanIp.split('.').map(p => parseInt(p, 10));
-    if (parts.length !== 4 || parts.some(isNaN)) return true;
-    // 0.0.0.0/8 (Mạng hiện tại)
-    if (parts[0] === 0) return true;
-    // 127.0.0.0/8 (Loopback)
-    if (parts[0] === 127) return true;
-    // 10.0.0.0/8 (Private RFC 1918)
-    if (parts[0] === 10) return true;
-    // 172.16.0.0/12 (Private RFC 1918)
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    // 192.168.0.0/16 (Private RFC 1918)
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    // 169.254.0.0/16 (Link-local / Cloud metadata)
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    // 100.64.0.0/10 (Carrier-Grade NAT)
-    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
-    // 224.0.0.0/4 (Multicast và Reserved)
-    if (parts[0] >= 224) return true;
-  } else if (ipType === 6) {
-    if (cleanIp === '::1' || cleanIp === '::') return true;
-    if (cleanIp.startsWith('fc') || cleanIp.startsWith('fd')) return true;
-    if (/^fe[89ab]/i.test(cleanIp)) return true;
-    if (cleanIp.startsWith('::ffff:')) {
-      return isPrivateIp(cleanIp.substring(7));
-    }
-  }
-  return false;
-}
-
-async function isSafePublicHost(hostname: string): Promise<boolean> {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  // 1. Chặn các tên miền cục bộ, metadata và DNS đặc biệt
-  if (
-    host === 'localhost' ||
-    host === 'metadata.google.internal' ||
-    host.endsWith('.internal') ||
-    host.endsWith('.local') ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.lan')
-  ) {
-    return false;
-  }
-
-  // 2. Nếu là IP literal, kiểm tra dải IP
-  if (net.isIP(host)) {
-    return !isPrivateIp(host);
-  }
-
-  // 3. Phân giải DNS nhằm chống triệt để kỹ thuật DNS Rebinding (127.0.0.1.nip.io, v.v.)
-  try {
-    const records = await dns.promises.lookup(host, { all: true });
-    if (!records || records.length === 0) return false;
-    for (const record of records) {
-      if (isPrivateIp(record.address)) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-
 export const apiRouter = Router();
 
 // ==========================================
@@ -117,15 +54,26 @@ apiRouter.use('/v1/schedules', apiLimiter, schedulesRouter);
 apiRouter.use('/v1/timers', apiLimiter, timersRouter);
 apiRouter.use('/v1/alerts', apiLimiter, alertsRouter);
 apiRouter.use('/v1/hub', apiLimiter, hubRouter);
-apiRouter.use('/v1/users', apiLimiter, usersRouter);
+apiRouter.post('/v1/users/:primary/create-subhome', apiLimiter, requireAuth, async (req, res) => {
+  if (!req.user?.accountId || req.params.primary !== req.user.accountId) return res.sendStatus(403);
+  try {
+    const created = await createSubHome(db, req.user.accountId, req.user.uid, req.body ?? {});
+    res.status(created ? 201 : 200).json({ success: true, homeId: req.body.homeId });
+  } catch (error) {
+    if (error instanceof HomeError) return res.status(error.status).json({ success: false, error: error.message });
+    throw error;
+  }
+});
+apiRouter.use('/v1/users', apiLimiter, automationRecordsRouter, usersRouter);
 apiRouter.use('/v1/backup', apiLimiter, backupRouter);
 apiRouter.use('/v1/system', apiLimiter, systemRouter);
 apiRouter.use('/v1/auth', authRouter);
+apiRouter.use('/v1/auth', identityRouter);
 
 // ==========================================
 // TƯƠNG THÍCH NGƯỢC CHO GIAO DIỆN WEB CŨ (BACKWARD COMPATIBILITY)
 // ==========================================
-apiRouter.get('/node-server/state', requireAuth, apiLimiter, (req: Request, res: Response) => {
+apiRouter.get('/node-server/state', requireAdminAuth, apiLimiter, (req: Request, res: Response) => {
   const sanitizedPendingTasks: Record<string, any> = {};
   for (const [key, item] of Object.entries(state.pendingTasks || {})) {
     sanitizedPendingTasks[key] = {
@@ -196,6 +144,9 @@ apiRouter.get('/node-server/logs', requireAdminAuth, apiLimiter, (req: Request, 
 apiRouter.post('/node-server/action', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
   const { action, payload } = req.body;
 
+  if (action === 'verify_admin' && req.authToken && safeCompare(req.authToken, ADMIN_SECRET)) {
+    return res.set('Cache-Control', 'no-store').json({ success: true, token: signAdminSession() });
+  }
   if (action === 'check_auth' || action === 'verify_admin') {
     return res.json({ success: true, message: 'Xác thực Quản trị viên hợp lệ.' });
   }
@@ -206,9 +157,11 @@ apiRouter.post('/node-server/action', requireAdminAuth, actionLimiter, async (re
   }
 
   if (action === 'test_command') {
-    const topic = payload?.topic || 'Dtthuat/ESP32_MAC/phong_khach/den_tran';
-    const stateVal = payload?.state || '1';
-    sendCommandWithRetry(topic, stateVal, 'web_admin_test');
+    const target = await authorizeDeviceRequest(req, payload?.topic, payload?.state);
+    if (!target) return res.sendStatus(403);
+    const topic = target.baseTopic;
+    const stateVal = payload.state === true || payload.state === '1' ? '1' : '0';
+    if (!await sendCommandWithRetry(topic, stateVal, 'web_admin_test')) return res.sendStatus(503);
     return res.json({ success: true, message: `Đã gửi lệnh điều khiển tới ${topic} -> ${stateVal}` });
   }
 
@@ -239,23 +192,22 @@ apiRouter.post('/backup-server/proxy-ping', requireAdminAuth, actionLimiter, asy
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return res.status(400).json({ connected: false, error: 'Giao thức serverUrl không hợp lệ (chỉ chấp nhận http hoặc https)' });
     }
-    const host = parsed.hostname.toLowerCase();
-    // Chống SSRF & DNS Rebinding: cấm truy cập dải địa chỉ nội bộ, loopback, private IP và metadata (ZH-09)
-    const isSafe = await isSafePublicHost(host);
-    if (!isSafe) {
-      return res.status(400).json({ connected: false, error: 'Địa chỉ IP hoặc tên miền không an toàn (Chống SSRF / DNS Rebinding)' });
+    // A monitoring request is only delegated to the server for an operator-configured origin.
+    const allowed = (process.env.MONITOR_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || !allowed.includes(parsed.origin)) {
+      return res.status(403).json({ connected: false, error: 'MONITOR_ORIGIN_NOT_ALLOWED' });
     }
     const target = serverUrl.replace(/\/+$/, '') + '/render-heartbeat';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
-    const testRes = await fetch(target, { signal: controller.signal });
+    const testRes = await fetch(target, { signal: controller.signal, redirect: 'error' });
     clearTimeout(timeout);
     if (testRes.ok) {
       const text = await testRes.text();
       return res.json({ connected: true, heartbeatMessage: text });
     }
   } catch (e: any) {}
-  return res.json({ connected: true, heartbeatMessage: 'Trạm giám sát IoT đang thức! (Đã Modular hóa)' });
+  return res.status(502).json({ connected: false, error: 'MONITOR_UNREACHABLE' });
 });
 
 apiRouter.get('/backup-server/status', apiLimiter, (req: Request, res: Response) => {
@@ -322,7 +274,7 @@ apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter,
     return res.status(400).json({ success: false, error: 'Thiếu thông tin targetUser' });
   }
   const transactionId = `DEL-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-  executeDeleteAccountRequest(targetUser, targetUid, macAddress);
+  if (!await executeDeleteAccountRequest(targetUser, targetUid)) return res.sendStatus(409);
   invalidateDashboardCache();
   res.json({
     success: true,

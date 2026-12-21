@@ -105,7 +105,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
               <span>{isMasked ? 'Hiện PII' : 'Che PII'}</span>
             </motion.button>
 
-            {onRequestDelete && (
+            {onRequestDelete && customer.homeKind !== 'secondary' && (
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onRequestDelete(customer)}

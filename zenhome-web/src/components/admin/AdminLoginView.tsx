@@ -117,6 +117,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
   // Đăng nhập bằng Secret Key (dự phòng)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     if (lockedUntil && Date.now() < lockedUntil) {
       setErrorMessage(`⛔ Cổng đăng nhập đang bị khóa do nhập sai nhiều lần. Vui lòng chờ ${countdown}s.`);
       return;
@@ -132,17 +133,23 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
     setErrorMessage(null);
 
     try {
-      const isValid = await verifyAdminSecret(trimmed);
-      if (isValid) {
+      const result = await verifyAdminSecret(trimmed);
+      if (result.status === 'error') {
+        setErrorMessage(result.message);
+        return;
+      }
+      if (result.status === 'authenticated') {
+        const sessionToken = result.token;
         setFailedAttempts(0);
         setLockedUntil(null);
         // ZH-HIGH-15: Lưu trữ an toàn trong sessionStorage, loại bỏ việc lưu Master Secret vào localStorage
-        sessionStorage.setItem('zenhome_admin_key', trimmed);
+        sessionStorage.setItem('zenhome_admin_key', sessionToken);
+        setSecretKey('');
         sessionStorage.setItem('zenhome_auth_method', 'secret');
         try {
           localStorage.removeItem('zenhome_admin_key');
         } catch (_) {}
-        onLoginSuccess(trimmed);
+        onLoginSuccess(sessionToken);
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
@@ -155,8 +162,8 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
           setErrorMessage(`Mã Khóa Bí Mật không chính xác hoặc đã bị từ chối (${nextAttempts}/5 lần thử).`);
         }
       }
-    } catch (err: any) {
-      setErrorMessage('Không thể kết nối đến Máy chủ ZenHome Server. Vui lòng kiểm tra cổng mạng 5000.');
+    } catch {
+      setErrorMessage('Không thể mở phiên quản trị. Vui lòng kiểm tra quyền lưu trữ của trình duyệt rồi thử lại.');
     } finally {
       setIsLoading(false);
     }

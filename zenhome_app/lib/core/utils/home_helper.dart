@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 
@@ -26,29 +27,29 @@ class HomeRuleDefinition {
 class HomeHelper {
   // --- BỘ ICON NGÔI NHÀ ---
   static const Map<String, IconData> iconMap = {
-    'home': Icons.home_rounded,
-    'villa': Icons.villa_rounded,
-    'apartment': Icons.apartment_rounded,
-    'cottage': Icons.cottage_rounded,
-    'business': Icons.business_rounded,
-    'nature': Icons.nature_people_rounded,
-    'beach_access': Icons.beach_access_rounded,
-    'store': Icons.storefront_rounded,
-    'castle': Icons.castle_rounded,
-    'warehouse': Icons.warehouse_rounded,
+    'home': LucideIcons.house,
+    'villa': LucideIcons.housePlus,
+    'apartment': LucideIcons.building2,
+    'cottage': LucideIcons.houseHeart,
+    'business': LucideIcons.building,
+    'nature': LucideIcons.trees,
+    'beach_access': LucideIcons.umbrella,
+    'store': LucideIcons.store,
+    'castle': LucideIcons.castle,
+    'warehouse': LucideIcons.warehouse,
   };
 
   static const List<Map<String, dynamic>> availableIcons = [
-    {'id': 'home', 'label': 'Nhà phố', 'icon': Icons.home_rounded},
-    {'id': 'villa', 'label': 'Biệt thự', 'icon': Icons.villa_rounded},
-    {'id': 'apartment', 'label': 'Căn hộ', 'icon': Icons.apartment_rounded},
-    {'id': 'cottage', 'label': 'Nhà vườn', 'icon': Icons.cottage_rounded},
-    {'id': 'business', 'label': 'Văn phòng', 'icon': Icons.business_rounded},
-    {'id': 'nature', 'label': 'Sinh thái', 'icon': Icons.nature_people_rounded},
-    {'id': 'beach_access', 'label': 'Ven biển', 'icon': Icons.beach_access_rounded},
-    {'id': 'store', 'label': 'Cửa hàng', 'icon': Icons.storefront_rounded},
-    {'id': 'castle', 'label': 'Dinh thự', 'icon': Icons.castle_rounded},
-    {'id': 'warehouse', 'label': 'Kho xưởng', 'icon': Icons.warehouse_rounded},
+    {'id': 'home', 'label': 'Nhà phố', 'icon': LucideIcons.house},
+    {'id': 'villa', 'label': 'Biệt thự', 'icon': LucideIcons.housePlus},
+    {'id': 'apartment', 'label': 'Căn hộ', 'icon': LucideIcons.building2},
+    {'id': 'cottage', 'label': 'Nhà vườn', 'icon': LucideIcons.houseHeart},
+    {'id': 'business', 'label': 'Văn phòng', 'icon': LucideIcons.building},
+    {'id': 'nature', 'label': 'Sinh thái', 'icon': LucideIcons.trees},
+    {'id': 'beach_access', 'label': 'Ven biển', 'icon': LucideIcons.umbrella},
+    {'id': 'store', 'label': 'Cửa hàng', 'icon': LucideIcons.store},
+    {'id': 'castle', 'label': 'Dinh thự', 'icon': LucideIcons.castle},
+    {'id': 'warehouse', 'label': 'Kho xưởng', 'icon': LucideIcons.warehouse},
   ];
 
   // --- BỘ MÀU CHỦ ĐẠO ---
@@ -65,12 +66,12 @@ class HomeHelper {
 
   // --- BỘ LOẠI HÌNH NGÔI NHÀ ---
   static const List<Map<String, dynamic>> availableHomeTypes = [
-    {'id': 'townhouse', 'labelKey': 'home_type_townhouse', 'defaultLabel': 'Nhà phố', 'icon': Icons.home_rounded},
-    {'id': 'apartment', 'labelKey': 'home_type_apartment', 'defaultLabel': 'Chung cư', 'icon': Icons.apartment_rounded},
-    {'id': 'villa', 'labelKey': 'home_type_villa', 'defaultLabel': 'Biệt thự', 'icon': Icons.villa_rounded},
-    {'id': 'countryside', 'labelKey': 'home_type_countryside', 'defaultLabel': 'Nhà vườn', 'icon': Icons.cottage_rounded},
-    {'id': 'office', 'labelKey': 'home_type_office', 'defaultLabel': 'Văn phòng', 'icon': Icons.business_rounded},
-    {'id': 'store', 'labelKey': 'home_type_store', 'defaultLabel': 'Cửa hàng', 'icon': Icons.storefront_rounded},
+    {'id': 'townhouse', 'labelKey': 'home_type_townhouse', 'defaultLabel': 'Nhà phố', 'icon': LucideIcons.house},
+    {'id': 'apartment', 'labelKey': 'home_type_apartment', 'defaultLabel': 'Chung cư', 'icon': LucideIcons.building2},
+    {'id': 'villa', 'labelKey': 'home_type_villa', 'defaultLabel': 'Biệt thự', 'icon': LucideIcons.housePlus},
+    {'id': 'countryside', 'labelKey': 'home_type_countryside', 'defaultLabel': 'Nhà vườn', 'icon': LucideIcons.houseHeart},
+    {'id': 'office', 'labelKey': 'home_type_office', 'defaultLabel': 'Văn phòng', 'icon': LucideIcons.building},
+    {'id': 'store', 'labelKey': 'home_type_store', 'defaultLabel': 'Cửa hàng', 'icon': LucideIcons.store},
   ];
 
   // --- BỘ QUY TẮC ĐẶC THÙ CHO THUỘC TÍNH NHÀ ---
@@ -81,7 +82,7 @@ class HomeHelper {
       defaultTitle: 'Bảo vệ an ninh ban đêm',
       descKey: 'rule_night_security_desc',
       defaultDesc: 'Tự động kích hoạt giám sát cảm biến & khóa cửa sau 23:00. Báo động tức thì nếu có xâm nhập.',
-      icon: Icons.shield_rounded,
+      icon: LucideIcons.shield,
       recommendedTypes: ['townhouse', 'villa', 'countryside', 'store'],
     ),
     HomeRuleDefinition(
@@ -90,7 +91,7 @@ class HomeHelper {
       defaultTitle: 'Tiết kiệm điện khi rời nhà',
       descKey: 'rule_energy_saving_desc',
       defaultDesc: 'Tự động ngắt điều hòa, bình nóng lạnh và thiết bị tải nặng khi chủ nhà rời khỏi khu vực.',
-      icon: Icons.eco_rounded,
+      icon: LucideIcons.leaf,
       recommendedTypes: ['townhouse', 'apartment', 'villa', 'office'],
     ),
     HomeRuleDefinition(
@@ -99,7 +100,7 @@ class HomeHelper {
       defaultTitle: 'Chiếu sáng cảnh quan tự động',
       descKey: 'rule_outdoor_lighting_desc',
       defaultDesc: 'Bật đèn sân vườn, ban công hoặc bảng hiệu từ 18:00 đến 23:00 hàng ngày.',
-      icon: Icons.wb_twilight_rounded,
+      icon: LucideIcons.sunset,
       recommendedTypes: ['villa', 'countryside', 'store'],
     ),
     HomeRuleDefinition(
@@ -108,7 +109,7 @@ class HomeHelper {
       defaultTitle: 'Ưu tiên khẩn cấp Hỏa hoạn & Khí Gas',
       descKey: 'rule_fire_gas_priority_desc',
       defaultDesc: 'Cảnh báo còi báo động tối đa và đẩy thông báo khẩn cấp ngay cả khi điện thoại bật Không làm phiền.',
-      icon: Icons.local_fire_department_rounded,
+      icon: LucideIcons.flame,
       recommendedTypes: ['townhouse', 'apartment', 'villa', 'countryside', 'office', 'store'],
     ),
     HomeRuleDefinition(
@@ -117,7 +118,7 @@ class HomeHelper {
       defaultTitle: 'Giờ làm việc tập trung (08:00 - 18:00)',
       descKey: 'rule_office_workhours_desc',
       defaultDesc: 'Tự động duy trì ánh sáng làm việc chuẩn và ổn định nhiệt độ điều hòa 25°C trong giờ hành chính.',
-      icon: Icons.work_outline_rounded,
+      icon: LucideIcons.briefcaseBusiness,
       recommendedTypes: ['office', 'store'],
     ),
     HomeRuleDefinition(
@@ -126,7 +127,7 @@ class HomeHelper {
       defaultTitle: 'Giả lập có người ở nhà khi đi vắng',
       descKey: 'rule_vacation_simulation_desc',
       defaultDesc: 'Bật/tắt ngẫu nhiên một số bóng đèn vào buổi tối để phòng chống trộm khi bạn đi du lịch hoặc công tác.',
-      icon: Icons.flight_takeoff_rounded,
+      icon: LucideIcons.planeTakeoff,
       recommendedTypes: ['townhouse', 'apartment', 'villa'],
     ),
     HomeRuleDefinition(
@@ -135,15 +136,15 @@ class HomeHelper {
       defaultTitle: 'Khung giờ yên tĩnh nghỉ ngơi (22:00 - 06:00)',
       descKey: 'rule_quiet_hours_desc',
       defaultDesc: 'Giảm độ sáng đèn đêm hành lang xuống mức 20% và tắt âm bíp phản hồi để không làm phiền giấc ngủ.',
-      icon: Icons.bedtime_rounded,
+      icon: LucideIcons.moon,
       recommendedTypes: ['townhouse', 'apartment', 'villa'],
     ),
   ];
 
   /// Lấy IconData từ iconId
   static IconData getIconData(String? iconId) {
-    if (iconId == null || iconId.isEmpty) return Icons.home_rounded;
-    return iconMap[iconId] ?? Icons.home_rounded;
+    if (iconId == null || iconId.isEmpty) return LucideIcons.house;
+    return iconMap[iconId] ?? LucideIcons.house;
   }
 
   /// Lấy Color từ hex string

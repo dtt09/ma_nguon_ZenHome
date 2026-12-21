@@ -2,7 +2,8 @@
 import path from 'path';
 import { storedBackups, BackupRecord } from '../../zenhomeState';
 import { executeDeleteAccountRequest } from '../../zenhomeWorker';
-import { requireAdminAuth, requireAuth, checkUserPermission } from '../../middlewares/auth';
+import { requireAdminAuth, requireAuth, checkOwnerOrAdminPermission } from '../../middlewares/auth';
+import { authorizeDeviceRequest, normalizeMacAddress } from '../../core/deviceAuthorization';
 import { findUser } from '../../utils/firestoreHelper';
 import { createRealDatabaseBackup, getBackupFilePath, restoreDatabaseFromBackup } from '../../core/backupEngine';
 
@@ -106,8 +107,7 @@ backupRouter.post('/delete-request', requireAdminAuth, async (req: Request, res:
 
     const transactionId = `DEL-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
-    // Gọi hàm xử lý xóa và factory reset thiết bị của worker
-    await executeDeleteAccountRequest(targetUser, targetUid, macAddress);
+    if (!await executeDeleteAccountRequest(targetUser, targetUid)) return res.sendStatus(409);
 
     res.json({
       success: true,
@@ -149,17 +149,18 @@ backupRouter.get('/device-states', requireAdminAuth, async (req: Request, res: R
 backupRouter.get('/device-states/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId } = req.params;
-    if (req.user?.role !== 'admin' && req.user?.uid !== userId) {
+    const home = await findUser(String(userId));
+    if (!home || !checkOwnerOrAdminPermission(req, home)) {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền truy cập trạng thái của tài khoản khác.' });
     }
     const { getUserDeviceBackup } = await import('../../core/deviceStateBackup');
-    const userBackup = getUserDeviceBackup(String(userId));
+    const userBackup = getUserDeviceBackup(home.id);
     if (!userBackup) {
       return res.status(404).json({ success: false, message: 'Chưa có bản ghi backup nào cho user này' });
     }
     res.json({
       success: true,
-      userId,
+      userId: home.id,
       backup: userBackup,
       timestamp: new Date().toISOString(),
     });
@@ -178,11 +179,14 @@ backupRouter.post('/device-states/sync', requireAuth, async (req: Request, res: 
     if (!userId) {
       return res.status(400).json({ success: false, error: 'Thiếu tham số userId' });
     }
-    if (req.user?.role !== 'admin' && req.user?.uid !== userId) {
+    const home = await findUser(userId);
+    if (!home || !checkOwnerOrAdminPermission(req, home)) {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền kích hoạt đồng bộ của tài khoản khác.' });
     }
     const { syncDeviceStatesToEsp } = await import('../../core/deviceStateBackup');
-    const result = await syncDeviceStatesToEsp(String(userId), String(macAddress || 'unknown'));
+    const currentMac = normalizeMacAddress(home.data.macAddress);
+    if (!currentMac || (macAddress && currentMac !== normalizeMacAddress(macAddress))) return res.sendStatus(409);
+    const result = await syncDeviceStatesToEsp(home.id, currentMac, home.data.devices);
     res.json({
       success: true,
       message: `Đã kích hoạt đồng bộ ${result.syncedCount} thiết bị xuống ESP32 thành công`,
@@ -201,21 +205,13 @@ backupRouter.post('/device-states/sync', requireAuth, async (req: Request, res: 
  */
 backupRouter.post('/device-states/save', requireAuth, async (req: Request, res: Response) => {
   try {
-    const { baseTopic, state, source } = req.body;
+    const { baseTopic, state } = req.body;
     if (!baseTopic || (state !== '0' && state !== '1')) {
       return res.status(400).json({ success: false, error: 'Cần baseTopic và state (0 hoặc 1)' });
     }
     // ZH-HIGH-10: Kiểm tra quyền sở hữu hoặc tư cách thành viên đối với baseTopic trước khi ghi đè trạng thái
-    const targetUserId = String(baseTopic).split('/')[0];
-    const user = await findUser(targetUserId);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: `Không tìm thấy tài khoản/ngôi nhà '${targetUserId}' liên quan đến baseTopic này.`,
-      });
-    }
-
-    if (!checkUserPermission(req, user)) {
+    const device = await authorizeDeviceRequest(req, baseTopic, state);
+    if (!device) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: Bạn không có quyền lưu trạng thái thiết bị của tài khoản khác.',
@@ -223,7 +219,7 @@ backupRouter.post('/device-states/save', requireAuth, async (req: Request, res: 
     }
 
     const { recordDeviceState } = await import('../../core/deviceStateBackup');
-    await recordDeviceState(String(baseTopic), state, source || 'manual_api');
+    await recordDeviceState(device.baseTopic, state, 'manual_api');
     res.json({
       success: true,
       message: `Đã lưu trạng thái thiết bị [${baseTopic}] -> ${state} vào Server Backup`,

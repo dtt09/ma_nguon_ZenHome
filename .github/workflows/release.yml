@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build-and-release:
+    if: startsWith(github.ref, 'refs/tags/v')
     name: Build & Release ESP32 & Flutter APK
     runs-on: ubuntu-latest
 
@@ -33,6 +34,24 @@ jobs:
           cp .pio/build/esp32dev/firmware.bin ../firmware.bin
           cd ..
 
+      - name: Sign and verify firmware against the hub trust key
+        env:
+          FIRMWARE_SIGNER_PRIVATE_PEM: ${{ secrets.FIRMWARE_SIGNER_PRIVATE_PEM }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const { verifyFirmwareRelease } = require('./scripts/verify_firmware_release.cjs');
+          const data = fs.readFileSync('firmware.bin');
+          const sig = crypto.sign('sha256', data, process.env.FIRMWARE_SIGNER_PRIVATE_PEM).toString('hex');
+          const sha256 = verifyFirmwareRelease(data, sig);
+          const version = fs.readFileSync('zenhome_app/pubspec.yaml','utf8').match(/^version:\s*([^+\s]+)\+(\d+)/m);
+          fs.writeFileSync('release_metadata.json', JSON.stringify({
+            version: version[1], build: Number(version[2]), tag: process.env.GITHUB_REF_NAME,
+            sha256, sig, fileSizeBytes: data.length, updatedAt: new Date().toISOString()
+          }, null, 2));
+          NODE
+
       - name: ☕ Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -42,17 +61,30 @@ jobs:
       - name: 📱 Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.x'
+          flutter-version: '3.47.5'
           channel: 'stable'
           cache: true
 
       - name: 📦 Build ZenHome Flutter APK
+        env:
+          ANDROID_RELEASE_STORE_B64: ${{ secrets.ANDROID_RELEASE_STORE_B64 }}
+          ANDROID_RELEASE_ALIAS: ${{ secrets.ANDROID_RELEASE_ALIAS }}
+          ANDROID_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          ZENHOME_SERVER_URL: ${{ vars.ZENHOME_SERVER_URL }}
         run: |
           cd zenhome_app
+          umask 077
+          export ANDROID_RELEASE_STORE_FILE="$RUNNER_TEMP/zenhome-release.keystore"
+          trap 'rm -f "$ANDROID_RELEASE_STORE_FILE"' EXIT
+          printf '%s' "${ANDROID_RELEASE_STORE_B64:?Release keystore required}" | base64 --decode > "$ANDROID_RELEASE_STORE_FILE"
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define="ZENHOME_SERVER_URL=${ZENHOME_SERVER_URL:?HTTPS server URL required}"
           cp build/app/outputs/flutter-apk/app-release.apk ../ZenHome_Release.apk || cp build/app/outputs/apk/release/app-release.apk ../ZenHome_Release.apk
           cd ..
+
+      - name: Verify Android release certificate
+        run: node scripts/verify_apk_release.cjs ZenHome_Release.apk
 
       - name: 🚀 Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -68,6 +100,7 @@ jobs:
           make_latest: true
           files: |
             firmware.bin
+            release_metadata.json
             ZenHome_Release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

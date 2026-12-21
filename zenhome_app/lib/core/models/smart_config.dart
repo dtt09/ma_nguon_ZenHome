@@ -56,7 +56,7 @@ class SmartConfig {
     this.mqttServer = 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud', 
     this.mqttUser,
     this.mqttPass,
-    this.adminPass = 'admin', 
+    this.adminPass = '',
     required this.devices,
     this.role = 'owner',
     this.homeName = 'My Home',
@@ -70,6 +70,19 @@ class SmartConfig {
     this.homeRules = const [],
     this.isDisabled = false,
   });
+
+  bool canControlDevice(String id) =>
+      !isDisabled && (role == 'owner' || allowedDevices == null || allowedDevices!.contains('*') || allowedDevices!.contains(id));
+
+  bool canControlTopic(String topic) {
+    final parts = topic.split('/');
+    if (parts.length != 4 || parts[0] != userId || !canControlDevice(parts[3])) return false;
+    String mac(String value) => value.replaceAll(RegExp('[:-]'), '').toUpperCase();
+    return isHubLinked && mac(parts[1]) == mac(macAddress) &&
+        devices.any((device) => device.room == parts[2] && device.id == parts[3]);
+  }
+
+  bool get mayEditAutomation => !isDisabled && (role == 'owner' || canEditAutomation || role == 'co_owner');
 
   String get mqttPrefix => '$userId/$macAddress';
   bool get isHubLinked => macAddress.isNotEmpty && macAddress != 'unknown_mac' && macAddress != 'unknown';
@@ -95,6 +108,13 @@ class SmartConfig {
         'devices': devices.map((e) => e.toJson()).toList(),
       };
 
+  factory SmartConfig.shared(String homeId, Map<String, dynamic> data) {
+    if (data['userId'] != homeId || !{'member', 'co_owner'}.contains(data['role'])) {
+      throw const FormatException('Quyền truy cập nhà không hợp lệ.');
+    }
+    return SmartConfig.fromJson({...data, 'ownerEmail': homeId});
+  }
+
   factory SmartConfig.fromJson(Map<String, dynamic> json) {
     final rawMac = json['macAddress']?.toString() ?? '';
     final cleanMac = (rawMac == 'unknown_mac' || rawMac == 'unknown') ? '' : rawMac;
@@ -104,13 +124,9 @@ class SmartConfig {
         mqttServer: (json['mqttServer'] != null && json['mqttServer'].toString().isNotEmpty && json['mqttServer'] != 'broker.emqx.io')
             ? json['mqttServer']
             : 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud', 
-        mqttUser: (json['mqttUser'] != null && json['mqttUser'].toString().isNotEmpty && !json['mqttUser'].toString().startsWith('user_'))
-            ? json['mqttUser']
-            : 'DTC_ZenHome',
-        mqttPass: (json['mqttPass'] != null && json['mqttPass'].toString().isNotEmpty)
-            ? json['mqttPass']
-            : 'DTC_ZenHome2103',
-        adminPass: json['adminPass'] ?? 'admin', 
+        mqttUser: json['role'] == 'owner' ? json['mqttUser'] : null,
+        mqttPass: json['role'] == 'owner' ? json['mqttPass'] : null,
+        adminPass: json['role'] == 'owner' ? json['adminPass'] ?? '' : '',
         role: json['role'] ?? 'owner',
         homeName: json['homeName'] ?? 'My Home',
         ownerEmail: json['ownerEmail'],

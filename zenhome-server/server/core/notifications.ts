@@ -1,6 +1,7 @@
 import { db, FieldValue, getMessaging } from './firebase';
 import { state } from './state';
 import { deleteScheduleFromFirebase } from './schedules';
+import { checkUserPermission, hasMemberDeviceAccess } from './accessPolicy';
 
 // ==========================================
 // HÀM GỬI PUSH THEO TOKEN THAY VÌ TOPIC
@@ -12,35 +13,36 @@ export async function sendPushToUserTokens(
     isEn: boolean = false,
     trustedOnly: boolean = false,
     category: string = 'other',
-    homeId: string | null = null
+    homeId: string | null = null,
+    audience: 'home' | 'account' = 'home',
+    deviceId?: string,
 ) {
     try {
         const actualHomeId = homeId || userId;
         const userDoc = await db.collection('users').doc(userId).get();
         if (!userDoc.exists) return;
 
-        let targetUsernames = [userId];
         const userData = userDoc.data() || {};
-        const disabledMembers = Array.isArray(userData.disabledMembers) ? userData.disabledMembers : [];
-        if (userData.sharedWith && Array.isArray(userData.sharedWith)) {
-            const activeMembers = userData.sharedWith.filter((m: string) => !disabledMembers.includes(m));
-            targetUsernames = targetUsernames.concat(activeMembers);
-        }
+        const ownerAccount = userData.isSubHome === true ? userData.ownerUsername : userId;
+        const members = audience === 'home' && Array.isArray(userData.sharedWith) ? userData.sharedWith : [];
+        const targetUsernames = new Set([ownerAccount, ...members]);
 
         const tokensVi: string[] = [];
         const tokensEn: string[] = [];
         const tokenMetaMap: Record<string, FirebaseFirestore.DocumentReference> = {};
 
         for (const targetUser of targetUsernames) {
-            let userLang = 'vi';
-            if (targetUser === userId) {
-                userLang = userData.language || 'vi';
+            if (typeof targetUser !== 'string' || !targetUser || targetUser.includes('/')) continue;
+            const account = targetUser === userId ? userData : (await db.collection('users').doc(targetUser).get()).data();
+            if (!account?.uid || account.isSubHome === true) continue;
+            if (targetUser === ownerAccount) {
+                if (account.uid !== userData.uid) continue;
             } else {
-                const tuDoc = await db.collection('users').doc(targetUser).get();
-                if (tuDoc.exists && tuDoc.data()?.language) {
-                    userLang = tuDoc.data()?.language;
-                }
+                const request = { user: { uid: account.uid, accountId: targetUser, role: 'user' as const } };
+                const home = { id: userId, ref: userDoc.ref, data: userData };
+                if (!checkUserPermission(request, home) || (deviceId && !hasMemberDeviceAccess(request, home, deviceId))) continue;
             }
+            const userLang = account.language || 'vi';
 
             let query: FirebaseFirestore.Query = db.collection('users').doc(targetUser).collection('sessions').where('isActive', '==', true);
             if (trustedOnly) {
@@ -179,7 +181,7 @@ export async function logHistoryAndNotify(userId: string, devId: string, actionT
             body: bodyEn
         };
 
-        await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, source);
+        await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, source, null, 'home', devId);
         console.log(`[FIREBASE] 📝 Đã ghi lịch sử & bắn Push cho ${deviceName}: ${actionText} (Nguồn: ${source})`);
 
     } catch (error) {
@@ -242,7 +244,7 @@ export async function notifyOffline(userId: string, devId: string) {
             Object.keys(state.activeSchedules).forEach(topic => {
                 if (topic.startsWith(`${userId}___`)) {
                     delete state.activeSchedules[topic];
-                    deleteScheduleFromFirebase(topic);
+                    void deleteScheduleFromFirebase(topic).catch(() => console.error('[FIREBASE] Schedule cleanup failed'));
                 }
             });
             Object.keys(state.pendingTasks).forEach(topic => {
@@ -272,7 +274,7 @@ export async function notifyOffline(userId: string, devId: string) {
             body: `${deviceName} is unresponsive. The device might be offline!`
         };
 
-        await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, 'important');
+        await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, 'important', null, 'home', devId);
         console.log(`[FIREBASE] ⚠️ Đã bắn Push Cảnh báo Offline cho ${deviceName}`);
 
     } catch (error) {
@@ -302,7 +304,7 @@ export async function processAlert(data: any, userEmail: string, userId: string)
                 body: `A new device (${deviceName}) just logged into your account from ${location}.`
             };
 
-            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, true, 'important');
+            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, true, 'important', null, 'account');
             console.log(`[FIREBASE] 🛡️ Đã gửi FCM Cảnh báo đăng nhập mới cho ${userId} (Chỉ thiết bị tin cậy)`);
         }
         else if (data.type === 'trust_request') {
@@ -316,7 +318,7 @@ export async function processAlert(data: any, userEmail: string, userId: string)
                 body: `Device "${deviceName}" is requesting Trusted access. Open the app to approve.`
             };
 
-            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, true, 'important');
+            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, true, 'important', null, 'account');
             console.log(`[FIREBASE] 🔑 Đã gửi FCM Yêu cầu Tin cậy cho ${userId} (Chỉ thiết bị tin cậy)`);
         }
         else if (data.type === 'automation_edit') {
@@ -345,7 +347,7 @@ export async function processAlert(data: any, userEmail: string, userId: string)
                 body: `${inviter} has invited you to join and control their home. Open the app to respond!`
             };
 
-            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, 'important');
+            await sendPushToUserTokens(userId, notificationVi, notificationEn, isEn, false, 'important', null, 'account');
             console.log(`[FIREBASE] 📩 Đã gửi FCM Lời mời vào nhà cho ${userId}`);
         }
     } catch (error) {

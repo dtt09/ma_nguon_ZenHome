@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   cloud_firestore
   firebase_auth
   firebase_core
+  flutter_blue_plus_winrt
   flutter_secure_storage_windows
   geolocator_windows
   url_launcher_windows

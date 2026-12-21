@@ -1,200 +1,105 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Hàm tiện ích: Kiểm tra xem user đã đăng nhập chưa
-    function isSignedIn() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function profile(id) { return get(/databases/$(database)/documents/users/$(id)).data; }
+    function owns(id) { return signedIn() && profile(id).uid == request.auth.uid; }
+    function username() {
+      return get(/databases/$(database)/documents/membership_identities/$(request.auth.uid)).data.username;
     }
-
-    // Kiểm tra người dùng có phải là chủ sở hữu của tài khoản userId (hỗ trợ cả UID và Username)
-    function isParentOwner(userId) {
-      return isSignedIn() && (
-        request.auth.uid == userId ||
-        (exists(/databases/$(database)/documents/users/$(userId)) &&
-         get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid)
-      );
+    function identityBound(name) {
+      return name is string && name.size() > 0 && owns(name);
     }
-
-    // Kiểm tra có phải chủ sở hữu tài khoản hoặc UID khớp
-    function isUserOwner(userId) {
-      return isSignedIn() && (
-        request.auth.uid == userId ||
-        (resource != null && resource.data.uid == request.auth.uid) ||
-        (request.resource != null && request.resource.data.uid == request.auth.uid)
-      );
+    function member(home, name) {
+      return identityBound(name) &&
+        name in home.get('sharedWith', []) &&
+        home.get('memberUids', {}).get(name, '') == request.auth.uid &&
+        !home.get('disabledMembers', []).hasAny([name, request.auth.uid]) &&
+        !home.get('disabledUids', []).hasAny([name, request.auth.uid]);
     }
-
-    // Kiểm tra xem thành viên có đang bị vô hiệu hóa / khóa quyền không (SEC-FIX: Lọc mảng disabledMembers và disabledUids)
-    function isMemberDisabled(userData) {
-      return userData != null && (
-        (userData.disabledMembers is list && (
-          userData.disabledMembers.hasAny([request.auth.token.email, request.auth.uid]) ||
-          (request.auth.token.email != null && userData.disabledMembers.hasAny([request.auth.token.email.split('@')[0]]))
-        )) ||
-        (userData.disabledUids is list && userData.disabledUids.hasAny([request.auth.uid]))
-      );
+    function automationEditor(home, name) {
+      return member(home, name) && (name in home.get('automationEditors', []) ||
+        home.get('memberRoles', {}).get(name, '') == 'co_owner');
     }
-
-    // Kiểm tra xem người dùng hiện tại có nằm trong danh sách thành viên đã chấp thuận chia sẻ không (hỗ trợ cả UID và Username)
-    function isSharedMember(userData) {
-      return isSignedIn() && userData != null &&
-        !isMemberDisabled(userData) &&
-        (
-          (userData.sharedWith is list && (
-            userData.sharedWith.hasAny([request.auth.token.email, request.auth.uid]) ||
-            (request.auth.token.email != null && userData.sharedWith.hasAny([request.auth.token.email.split('@')[0]]))
-          )) ||
-          (userData.sharedUids is list && userData.sharedUids.hasAny([request.auth.uid]))
-        );
+    function containsNoCredentials(data) {
+      return !data.keys().hasAny(['adminPass', 'mqttPass']);
     }
-
-    // Kiểm tra xem người dùng có được Chủ nhà gửi lời mời hợp lệ qua sentInvitations không
-    function isInvitedMember(userData) {
-      return isSignedIn() && userData != null &&
-        userData.sentInvitations is list && (
-          userData.sentInvitations.hasAny([request.auth.uid]) ||
-          (request.auth.token.email != null && (
-            userData.sentInvitations.hasAny([request.auth.token.email, request.auth.token.email.split('@')[0]])
-          ))
-        );
+    function managedMembershipFields() {
+      return ['sentInvitations','invitedMemberUids','pendingInvitations','sharedWith','sharedUids','memberUids','sharedHomeIds','subHomeIds'];
     }
-
-    // Hồ sơ người dùng
-    match /users/{userId} {
-      // 1. Cho phép đọc thông tin chi tiết (get) từng tài khoản:
-      // CHỈ cho phép khi người dùng đã đăng nhập và là chính chủ hoặc thành viên chia sẻ hợp lệ.
-      // Khắc phục lỗ hổng ZH-02-FIRESTORE-OPEN-GET (chặn đọc công khai không xác thực).
-      allow get: if isSignedIn() && (
-        request.auth.uid == userId ||
-        (resource != null && request.auth.uid == resource.data.uid) ||
-        isSharedMember(resource.data)
-      );
-
-      // 2. Chặn việc query / list toàn bộ collection 'users':
-      // CHỈ cho phép khi người dùng đã đăng nhập và là chính chủ hoặc thành viên chia sẻ của document đó.
-      allow list: if isSignedIn() && (
-        request.auth.uid == resource.data.uid ||
-        isSharedMember(resource.data)
-      );
-
-      // 3. Cho phép tạo tài khoản mới khi đã xác thực Firebase Auth (Google, SĐT, Email) và UID khớp
-      allow create: if isSignedIn() && request.auth.uid == request.resource.data.uid;
-
-      // 4. Cho phép cập nhật thông tin:
-      allow update: if isSignedIn() && (
-        // Chính chủ cập nhật
-        request.auth.uid == resource.data.uid ||
-        request.auth.uid == userId ||
-        // Người khác gửi lời mời tham gia nhà: chỉ được phép thêm vào pendingInvitations
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingInvitations']) ||
-        // Người nhận lời mời: CHỈ cho phép khi thực sự có trong sentInvitations của chủ nhà (chống tự cấp quyền trái phép)
-        (isInvitedMember(resource.data) &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith', 'sharedUids', 'sentInvitations'])) ||
-        // Cho phép thành viên tự rời nhà (xóa mình khỏi sharedWith, sharedUids, automationEditors, disabledMembers, disabledUids)
-        (isSharedMember(resource.data) &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-           'sharedWith', 'sharedUids', 'automationEditors', 'disabledMembers', 'disabledUids'
-         ])) ||
-        // Thành viên phụ (Shared Member) cập nhật các cài đặt không can thiệp vào bảo mật nhạy cảm
-        (isSharedMember(resource.data) &&
-         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-           'adminPass', 'macAddress', 'devices', 'sharedWith', 'sharedUids', 'memberRoles',
-           'disabledMembers', 'disabledUids', 'memberDevicePermissions', 'uid', 'email', 'phone'
-         ]))
-      );
-
-      // 5. Xóa tài khoản: Chỉ chính chủ
-      allow delete: if isSignedIn() && (
-        request.auth.uid == userId ||
-        (resource != null && resource.data.uid == request.auth.uid)
-      );
-
-      // Subcollections (history, sessions, alerts, timers, scenes, schedules):
-      match /{subcollection}/{docId} {
-        allow read: if isSignedIn() && (
-          isParentOwner(userId) ||
-          // Chặn thành viên phụ đọc sessions để chống rò rỉ tọa độ GPS và FCM Push Token của Chủ nhà
-          (subcollection != 'sessions' &&
-           exists(/databases/$(database)/documents/users/$(userId)) &&
-           isSharedMember(get(/databases/$(database)/documents/users/$(userId)).data))
-        );
-        allow write: if isSignedIn() && (
-          isParentOwner(userId) ||
-          // Thành viên phụ hợp lệ được ghi nhận vào history, alerts, timers, schedules, scenes
-          (exists(/databases/$(database)/documents/users/$(userId)) &&
-           isSharedMember(get(/databases/$(database)/documents/users/$(userId)).data) &&
-           subcollection in ['history', 'alerts', 'timers', 'schedules', 'scenes']) ||
-          // Cho phép gửi thông báo mời vào subcollection alerts của người nhận
-          (subcollection == 'alerts' && request.resource.data.type == 'new_invite')
-        );
+    function validNewHome(id, data) {
+      let actor = request.auth.uid;
+      let account = getAfter(/databases/$(database)/documents/membership_identities/$(actor)).data.username;
+      return id.matches('^[A-Za-z0-9_-]{1,96}$') && data.uid == actor && containsNoCredentials(data) &&
+        !exists(/databases/$(database)/documents/home_tombstones/$(id)) &&
+        !exists(/databases/$(database)/documents/delete_requests/$(account)) &&
+        !data.keys().hasAny(managedMembershipFields()) &&
+        !data.keys().hasAny(['hubBindingId','automationEditors','memberRoles','memberDevicePermissions','disabledMembers','disabledUids']) &&
+        data.get('macAddress','') in ['', null, 'unknown', 'unknown_mac'] &&
+        data.get('isSubHome',false) == false && id == account && !('ownerUsername' in data);
+    }
+    match /membership_identities/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.keys().hasOnly(['username']) &&
+        (resource == null || resource.data.username == request.resource.data.username) &&
+        getAfter(/databases/$(database)/documents/users/$(request.resource.data.username)).data.uid == uid &&
+        getAfter(/databases/$(database)/documents/users/$(request.resource.data.username)).data.get('isSubHome', false) == false;
+    }
+    match /users/{homeId} {
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && validNewHome(homeId, request.resource.data);
+      allow update: if signedIn() && request.auth.uid == resource.data.uid && containsNoCredentials(request.resource.data) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(managedMembershipFields()) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+          ['uid','macAddress','hubBindingId','isSubHome','ownerUsername','createdAt']);
+      // Deletes and membership changes run in server transactions.
+      match /private/credentials {
+        allow get: if owns(homeId) && (resource == null || resource.data.ownerUid == request.auth.uid);
+        allow create, update: if signedIn() &&
+          getAfter(/databases/$(database)/documents/users/$(homeId)).data.uid == request.auth.uid &&
+          request.resource.data.ownerUid == request.auth.uid &&
+          (resource == null || resource.data.ownerUid == request.auth.uid) &&
+          request.resource.data.keys().hasOnly(['ownerUid','adminPass','mqttPass']);
+        allow delete: if owns(homeId) && resource.data.ownerUid == request.auth.uid;
+      }
+      match /{section}/{id} {
+        allow read, write: if section != 'private' && owns(homeId);
+        allow get, list: if section in ['history','schedules','timers','scenes'] &&
+          signedIn() && member(profile(homeId), username());
+        allow create: if section == 'history' && signedIn() && member(profile(homeId), username());
+        allow create: if section == 'alerts' && signedIn() && automationEditor(profile(homeId), username()) &&
+          request.resource.data.type == 'automation_edit' && request.resource.data.timestamp == request.time &&
+          request.resource.data.keys().hasOnly(['type','author','actionName','timestamp']);
       }
     }
-
-    // Bảng tra cứu SĐT nhanh (Phone Lookup Index):
-    // Cho phép đọc ĐÍCH DANH khi biết số điện thoại (get) để phục vụ đăng nhập SĐT + Mật khẩu và kiểm tra trùng lặp.
-    // TUYỆT ĐỐI CHẶN duyệt quét/cào dữ liệu (list: false) để chống lộ danh bạ người dùng.
-    match /phone_lookup/{phoneNumber} {
-      allow get: if true;
-      allow list: if false;
-      allow write: if isSignedIn() && (
-        request.resource.data.uid == request.auth.uid ||
-        (resource != null && resource.data.uid == request.auth.uid)
-      );
-      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    match /phone_lookup/{number} {
+      allow get: if signedIn() && (request.auth.token.get('phone_number', '') == number || resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.auth.token.get('phone_number', '') == number &&
+        request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid && request.auth.token.get('phone_number', '') == number;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
-
-    // Cấu hình hệ thống (app_version, server_config): Chỉ đọc công khai, chỉ Backend Admin được ghi
-    match /system_config/{configId} {
-      allow read: if true;
-      allow write: if false; // Chỉ Firebase Admin SDK trên Server mới được sửa
+    match /system_config/{id} {
+      allow get: if id in ['app_version','esp32_firmware','server_config'];
     }
-
-    // Báo cáo sự cố và Nhật ký lỗi Crashlytics: Cho phép ghi nhận từ ứng dụng di động, cấm đọc tùy tiện (chỉ Server Admin SDK đọc)
-    match /crash_logs/{logId} {
-      allow create: if true;
-      allow read: if false; // Chỉ Firebase Admin SDK trên Server mới được đọc/xử lý
-      allow update, delete: if false; // Chỉ Server Admin mới được xóa/sửa
+    match /crash_logs/{id} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid &&
+        request.resource.data.isResolved == false;
     }
-
-    // Báo cáo lỗi từ người dùng: Chỉ cho phép người tạo đọc lại báo cáo của chính mình
-    match /bug_reports/{reportId} {
-      allow create: if true;
-      allow read: if isSignedIn() && (
-        resource == null ||
-        resource.data.userId == request.auth.uid ||
-        (request.auth.token.email != null && resource.data.userEmail == request.auth.token.email)
-      );
-      allow update, delete: if false; // Chỉ Server Admin mới được xóa/sửa
+    match /bug_reports/{id} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'open';
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
     }
-
-    // Yêu cầu xóa tài khoản: Chống tấn công IDOR (ZH-03)
-    // Document ID bắt buộc phải thuộc sở hữu của người gửi yêu cầu (UID hoặc Username)
-    // và UID trong payload bắt buộc phải khớp chính xác với Firebase Auth UID của người gửi.
-    match /delete_requests/{userId} {
-      allow create: if isSignedIn() &&
-        (request.auth.uid == userId || isParentOwner(userId)) &&
-        request.auth.uid == request.resource.data.uid;
-      allow read, update, delete: if false; // Chỉ Backend Worker xử lý
+    match /delete_requests/{homeId} {
+      allow create: if owns(homeId) && profile(homeId).get('isSubHome', false) == false && request.resource.data.uid == request.auth.uid;
     }
-
-    // Yêu cầu giải phóng định danh / email ảo: Chỉ user sở hữu UID mới được gửi
-    match /unlink_requests/{userId} {
-      allow create: if isSignedIn() &&
-        (request.auth.uid == userId || isParentOwner(userId)) &&
-        request.auth.uid == request.resource.data.uid;
-      allow read, update, delete: if false; // Chỉ Backend Worker xử lý
-    }
-
-    // Server-only collections: Khóa hoàn toàn khỏi client SDK di động
-    match /server_schedules/{docId} {
-      allow read, write: if false;
-    }
-    match /server_timers/{docId} {
-      allow read, write: if false;
-    }
-    match /system_backups/{docId} {
-      allow read, write: if false;
+    match /unlink_requests/{homeId} {
+      allow create: if signedIn() && homeId == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid;
     }
   }
 }

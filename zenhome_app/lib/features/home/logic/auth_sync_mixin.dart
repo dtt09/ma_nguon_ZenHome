@@ -1,3 +1,4 @@
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:zenhome_app/features/notifications/logic/notification_provider.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -39,11 +40,7 @@ mixin AuthSyncMixin on ConsumerState<MainLayout> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     
-    String? username;
-    final query = await FirebaseFirestore.instance.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return;
 
     String currentDeviceId = await SessionManager.getUniqueDeviceId();
@@ -74,11 +71,7 @@ mixin AuthSyncMixin on ConsumerState<MainLayout> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     
-    String? username;
-    final query = await FirebaseFirestore.instance.collection('users').where('uid', isEqualTo: user.uid).get();
-    if (query.docs.isNotEmpty) {
-      username = query.docs.first.id;
-    }
+    final username = (await HomeAccessService.findPrimary(user.uid))?.id;
     if (username == null) return;
 
     String currentDeviceId = await SessionManager.getUniqueDeviceId();
@@ -97,11 +90,11 @@ mixin AuthSyncMixin on ConsumerState<MainLayout> {
             if (type == 'trust_request') {
               final requesterDeviceId = data['deviceId'];
               if (requesterDeviceId != currentDeviceId) {
-                FirebaseFirestore.instance.collection('users').doc(username!).collection('sessions').doc(currentDeviceId).get().then((currentSessionDoc) {
+                FirebaseFirestore.instance.collection('users').doc(username).collection('sessions').doc(currentDeviceId).get().then((currentSessionDoc) {
                   if (currentSessionDoc.exists && (currentSessionDoc.data()?['isTrusted'] == true)) {
                     final requesterName = data['deviceName'] ?? context.tr('default_device_name');
                     if (mounted) {
-                       _showTrustRequestDialog(username!, requesterDeviceId, requesterName);
+                       _showTrustRequestDialog(username, requesterDeviceId, requesterName);
                     }
                   }
                 });

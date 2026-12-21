@@ -122,15 +122,19 @@ export async function detectActiveLocalIp(): Promise<string> {
  */
 export async function syncServerConfigToFirestore(port: number): Promise<ServerNetworkInfo> {
   const localIp = await detectActiveLocalIp();
-  if (localIp === '127.0.0.1' || !localIp) {
-    console.warn('[NETWORK] ⚠️ Bỏ qua đồng bộ IP loopback 127.0.0.1 lên Firestore để tránh lỗi kết nối thiết bị.');
+  const configured = process.env.PUBLIC_SERVER_URL?.trim();
+  if (!configured) {
+    console.warn('[NETWORK] Configure PUBLIC_SERVER_URL with the HTTPS origin for mobile and Hub.');
     return currentConfig;
   }
-
-  const serverBaseUrl = `http://${localIp}:${port}`;
-  const directApkUrl = `http://${localIp}:${port}/public/downloads/zenhome-app-release.apk`;
-  const apiBaseUrl = `http://${localIp}:${port}/api/v1`;
-  const docsUrl = `http://${localIp}:${port}/api/docs`;
+  const origin = new URL(configured);
+  if (origin.protocol !== 'https:' || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') {
+    throw new Error('PUBLIC_SERVER_URL must be an HTTPS origin');
+  }
+  const serverBaseUrl = origin.origin;
+  const directApkUrl = serverBaseUrl + '/public/downloads/zenhome-app-release.apk';
+  const apiBaseUrl = serverBaseUrl + '/api/v1';
+  const docsUrl = serverBaseUrl + '/api/docs';
   const nowIso = new Date().toISOString();
 
   currentConfig = {

@@ -8,6 +8,8 @@
 Adafruit_PCF8574 pcf;
 bool pcfFound = false;
 uint8_t activePcfAddress = 0;
+// Accessed under the I2C mutex. HIGH releases an active-low relay output.
+static uint8_t confirmedPcfLevels = 0xFF;
 DHT dht(DHTPIN, DHTTYPE);
 
 float cachedTemperature = NAN;
@@ -183,8 +185,6 @@ static uint8_t scanAndDetectI2CDevice() {
       // Ưu tiên dải PCF8574 (0x20..0x27) hoặc PCF8574A (0x38..0x3F)
       if ((addr >= 0x20 && addr <= 0x27) || (addr >= 0x38 && addr <= 0x3F)) {
         detectedAddr = addr;
-      } else if (detectedAddr == 0) {
-        detectedAddr = addr; // Gán tạm nếu không có chip chuẩn
       }
     }
   }
@@ -193,6 +193,23 @@ static uint8_t scanAndDetectI2CDevice() {
     Serial.println("[I2C-SCAN] ❌ Không phát hiện bất kỳ thiết bị I2C nào phản hồi!");
   }
   return detectedAddr;
+}
+
+static bool writeAndCheckPcf(uint8_t address, uint8_t levels) {
+  if (!pcf.digitalWriteByte(levels)) return false;
+  if (Wire.requestFrom(address, static_cast<size_t>(1)) != 1) return false;
+  return Wire.read() == levels;
+}
+
+static bool connectPcf() {
+  const uint8_t detected = scanAndDetectI2CDevice();
+  const uint8_t address = activePcfAddress ? activePcfAddress : detected;
+  pcfFound = address && pcf.begin(address, &Wire) && writeAndCheckPcf(address, confirmedPcfLevels);
+  if (pcfFound) {
+    activePcfAddress = address;
+    Serial.printf("[HARDWARE] PCF8574 0x%02X, checked port 0x%02X\n", address, confirmedPcfLevels);
+  }
+  return pcfFound;
 }
 
 void initHardware() {
@@ -205,17 +222,7 @@ void initHardware() {
   dht.begin();
 
   if (lockI2C(pdMS_TO_TICKS(1000))) {
-    uint8_t pcfAddr = scanAndDetectI2CDevice();
-    if (pcfAddr != 0 && pcf.begin(pcfAddr, &Wire)) {
-      pcfFound = true;
-      activePcfAddress = pcfAddr;
-      Serial.printf("[HARDWARE] ✅ Khởi tạo thành công PCF8574 tại địa chỉ 0x%02X!\n", pcfAddr);
-      for (int i = 0; i < 8; i++) {
-        pcf.pinMode(i, OUTPUT);
-        pcf.digitalWrite(i, HIGH); // Mặc định tắt (Active-Low)
-      }
-    } else {
-      pcfFound = false;
+    if (!connectPcf()) {
       Serial.println("[HARDWARE] ⚠️ Không tìm thấy hoặc không khởi tạo được PCF8574!");
     }
     unlockI2C();
@@ -235,18 +242,7 @@ static void recoverI2CBusInternal() {
   }
   digitalWrite(22, HIGH);
 
-  uint8_t pcfAddr = scanAndDetectI2CDevice();
-  if (pcfAddr != 0 && pcf.begin(pcfAddr, &Wire)) {
-    pcfFound = true;
-    activePcfAddress = pcfAddr;
-    Serial.printf("[HARDWARE] ✅ Phục hồi bus I2C và tái kết nối PCF8574 tại 0x%02X thành công!\n", pcfAddr);
-    for (int i = 0; i < relayCount; i++) {
-      if (myRelays[i].pin <= 7) {
-        pcf.pinMode(myRelays[i].pin, OUTPUT);
-        pcf.digitalWrite(myRelays[i].pin, (myRelays[i].state == "1") ? LOW : HIGH);
-      }
-    }
-  } else {
+  if (!connectPcf()) {
     Serial.println("[HARDWARE] ⚠️ Phục hồi bus thất bại. Sẽ thử lại ở lần thao tác kế tiếp.");
   }
 }
@@ -258,11 +254,11 @@ void recoverI2CBus() {
   }
 }
 
-void safeSetRelayPin(int pin, int level) {
+bool safeSetRelayPin(int pin, int level) {
   if (pin >= 0 && pin <= 7) {
     if (!lockI2C(pdMS_TO_TICKS(1000))) {
       Serial.println("[HARDWARE] ⚠️ Hết thời gian chờ Mutex I2C khi điều khiển relay!");
-      return;
+      return false;
     }
     if (!pcfFound) {
       recoverI2CBusInternal();
@@ -278,19 +274,32 @@ void safeSetRelayPin(int pin, int level) {
         }
         lastRelayOnTime = millis();
       }
-      pcf.digitalWrite(pin, level);
+      const uint8_t bit = 1U << pin;
+      const uint8_t levels = level == LOW ? confirmedPcfLevels & ~bit : confirmedPcfLevels | bit;
+      const bool written = writeAndCheckPcf(activePcfAddress, levels);
+      if (written) {
+        confirmedPcfLevels = levels;
+      } else {
+        // A lost acknowledgement can follow a successful write. Restore the previous port.
+        pcfFound = writeAndCheckPcf(activePcfAddress, confirmedPcfLevels);
+      }
+      unlockI2C();
+      return written;
     }
     unlockI2C();
+    return false;
   } else if (pin >= 8 && pin <= 33 && !(pin >= 6 && pin <= 11)) {
     // Hỗ trợ điều khiển trực tiếp GPIO trên ESP32 nếu pin > 7 (ví dụ GPIO 12, 13, 14, 15, 16, 17, 18, 19, 23, 25, 26, 27, 32, 33)
     pinMode(pin, OUTPUT);
     digitalWrite(pin, level);
     Serial.printf("[HARDWARE] ⚡ Điều khiển trực tiếp chân GPIO %d -> %s\n", pin, level == LOW ? "BẬT (LOW)" : "TẮT (HIGH)");
+    return true;
   }
+  return false;
 }
 
-bool applyRelayCommand(const String& devId, const String& targetState, const String& source, uint8_t priority) {
-  if (!isConfigured || !isProvisioned) {
+bool applyRelayCommand(const String& devId, const String& targetState, const String& source, uint8_t priority, const String& requestNonce) {
+  if (!isConfigured || !isProvisioned || (targetState != "1" && targetState != "0")) {
     Serial.println("[SECURITY] ⛔ ESP32 chưa liên kết tài khoản ZenHome! Từ chối điều khiển relay.");
     return false;
   }
@@ -315,8 +324,8 @@ bool applyRelayCommand(const String& devId, const String& targetState, const Str
       bool stateActuallyChanged = (myRelays[i].state != targetState);
 
       // 1. TÔN TRỌNG THAO TÁC THỦ CÔNG: Nếu lệnh phát từ Rule Engine (Priority 4), kiểm tra Holdoff
-      if (priority >= 4) {
-        if (now < myRelays[i].manualOverrideUntil) {
+      if (priority >= 4 && source != "countdown_timer") {
+        if (myRelays[i].manualOverrideUntil != 0 && (int32_t)(myRelays[i].manualOverrideUntil - now) > 0) {
           Serial.printf("[RULE-ENGINE] ⏳ %s đang trong thời gian can thiệp thủ công (%lus còn lại). Tôn trọng lệnh người dùng!\n",
                         devId.c_str(), (myRelays[i].manualOverrideUntil - now) / 1000);
           unlockRelays();
@@ -332,11 +341,12 @@ bool applyRelayCommand(const String& devId, const String& targetState, const Str
           Serial.printf("[RELAY-GUARD] 🛡️ Chặn thao tác quá nhanh trên %s (Cách lần trước %lums < %dms). Chống cháy tiếp điểm!\n",
                         devId.c_str(), now - myRelays[i].lastToggleTime, MIN_RELAY_DWELL_MS);
         }
-        // Phản hồi ngay trạng thái hiện tại về MQTT để App / Server giải phóng pending, không bị treo 3.5s
+        // Report the actual level for this request. The server can retry
+        // after the dwell interval if the last requested level still differs.
         if (WiFi.status() == WL_CONNECTED && mqttClient.connected()) {
           String rName = myRelays[i].room.length() > 0 ? myRelays[i].room : "living_room";
           String stateTopic = mqtt_prefix + "/" + rName + "/" + devId + "/state";
-          safeMqttPublish(stateTopic.c_str(), myRelays[i].state.c_str(), true);
+          publishRelayState(stateTopic, myRelays[i].state, requestNonce);
         }
         unlockRelays();
         return false;
@@ -349,6 +359,11 @@ bool applyRelayCommand(const String& devId, const String& targetState, const Str
           return false;
         }
 
+        if (!safeSetRelayPin(myRelays[i].pin, targetState == "1" ? LOW : HIGH)) {
+          myRelays[i].state = "unknown";
+          unlockRelays();
+          return false;
+        }
         myRelays[i].state = targetState;
         myRelays[i].lastToggleTime = now;
         myRelays[i].version++;
@@ -356,12 +371,6 @@ bool applyRelayCommand(const String& devId, const String& targetState, const Str
         // Khi người dùng (Priority <= 3) thao tác, kích hoạt Holdoff 30 phút khóa Rule Engine
         if (priority <= 3) {
           myRelays[i].manualOverrideUntil = now + MANUAL_OVERRIDE_MS;
-        }
-
-        if (targetState == "1") {
-          safeSetRelayPin(myRelays[i].pin, LOW); // Active-Low BẬT
-        } else {
-          safeSetRelayPin(myRelays[i].pin, HIGH); // Active-Low TẮT
         }
 
         // Cập nhật bộ đếm lùi tự ngắt (Micro Rule Engine)
@@ -381,13 +390,7 @@ bool applyRelayCommand(const String& devId, const String& targetState, const Str
         // Luôn gửi xác nhận trạng thái thực tế về MQTT để giải phóng pending trên App/Server
         String rName = myRelays[i].room.length() > 0 ? myRelays[i].room : "living_room";
         String stateTopic = mqtt_prefix + "/" + rName + "/" + devId + "/state";
-        safeMqttPublish(stateTopic.c_str(), myRelays[i].state.c_str(), true);
-        String cleanP = mqtt_prefix;
-        cleanP.replace(":", "");
-        String stateTopic2 = cleanP + "/" + rName + "/" + devId + "/state";
-        if (stateTopic2 != stateTopic) {
-          safeMqttPublish(stateTopic2.c_str(), myRelays[i].state.c_str(), true);
-        }
+        publishRelayState(stateTopic, myRelays[i].state, requestNonce);
       } else {
         if (stateActuallyChanged) {
           needsBackupToFlash = true;
@@ -566,11 +569,12 @@ void evaluateLocalRules(float currentTemp) {
     if (strcmp(localRules[i].type, "countdown") == 0 && localRules[i].isCountingDown) {
       uint32_t elapsedSec = (now - localRules[i].turnOnTime) / 1000;
       if (elapsedSec >= localRules[i].autoOffSec) {
-        localRules[i].isCountingDown = false;
         String devId(localRules[i].targetDevId);
         Serial.printf("\n[MICRO-RULES] ⏱️ Quy tắc đếm lùi '%s' hết giờ (%us)! Tự động TẮT %s (Priority 4)\n",
                       localRules[i].id, localRules[i].autoOffSec, devId.c_str());
-        applyRelayCommand(devId, "0", "countdown_timer", 4);
+        if (applyRelayCommand(devId, "0", "countdown_timer", 4)) {
+          localRules[i].isCountingDown = false;
+        }
       }
     }
   }

@@ -14,10 +14,10 @@ import { initZenHomeWorker, sendCommandWithRetry } from './server/zenhomeWorker'
 import { apiRouter } from './server/routes/api';
 import { syncServerConfigToFirestore, startNetworkSyncWatcher } from './server/core/networkSync';
 import { client as mqttClient } from './server/core/mqtt';
-import { ADMIN_SECRET, safeCompare } from './server/middlewares/auth';
-import { apiLimiter } from './server/middlewares/rateLimiter';
-import { verifyAdminJwt } from './server/core/passkeyService';
-import { getAuth } from './server/core/firebase';
+import { authenticateCredential, requireAdminAuth } from './server/middlewares/auth';
+import { apiLimiter, actionLimiter } from './server/middlewares/rateLimiter';
+import { isTokenRevoked } from './server/core/passkeyService';
+import { authorizeDeviceRequest } from './server/core/deviceAuthorization';
 
 
 const serverStartTime = new Date();
@@ -32,8 +32,11 @@ app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
@@ -90,7 +93,9 @@ const io = new Server(httpServer, {
   }
 });
 
-app.use(express.json());
+// Keep the global parser small; upload/import routes must opt into their own limits.
+app.post('/api/v1/hub/ota/upload', actionLimiter, requireAdminAuth, express.json({ limit: '6mb' }));
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT?.trim() || '256kb' }));
 app.set('trust proxy', 1);
 
 // Start ZenHome Node.js Background Worker (MQTT, Firebase, Cronjobs, Backup Observers)
@@ -231,50 +236,25 @@ export function getServerTelemetry() {
 // Bắt buộc xác thực Socket.io Handshake chống rò rỉ Logs và bắn lệnh trái phép (SEC-03)
 // ==========================================
 io.use(async (socket, next) => {
-  const token = (socket.handshake.auth?.token as string)?.trim() ||
-                (socket.handshake.headers['x-api-key'] as string)?.trim() ||
-                socket.handshake.headers['authorization']?.replace(/^Bearer\s+/i, '').trim();
-
-  if (!token) {
-    return next(new Error('Unauthorized: Vui lòng cung cấp mã xác thực cho kết nối WebSocket.'));
-  }
-
-  // 1. Chấp nhận nếu là Admin Session JWT (Cấp qua WebAuthn Passkey hoặc Admin Session)
-  const passkeyAdmin = verifyAdminJwt(token);
-  if (passkeyAdmin) {
-    socket.data.user = { uid: passkeyAdmin.sub, role: 'admin' };
-    return next();
-  }
-
-  // 2. Chấp nhận nếu là Admin Secret (So sánh hằng số thời gian safeCompare chống Timing Attack)
-  if (ADMIN_SECRET && safeCompare(token, ADMIN_SECRET)) {
-    socket.data.user = { uid: 'admin', role: 'admin' };
-    return next();
-  }
-
-  // 3. Chấp nhận nếu là Firebase ID Token hợp lệ
-  try {
-    const auth = getAuth();
-    if (auth) {
-      const decoded = await auth.verifyIdToken(token);
-      const configuredAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-      const isAdmin = (decoded.admin === true || decoded.role === 'admin' || 
-                       Boolean(configuredAdminEmail && decoded.email && decoded.email.trim().toLowerCase() === configuredAdminEmail));
-      socket.data.user = {
-        uid: decoded.uid,
-        email: decoded.email,
-        role: isAdmin ? 'admin' : 'user',
-      };
-      return next();
-    }
-  } catch (err: any) {
-    return next(new Error('Unauthorized: Token xác thực WebSocket không hợp lệ.'));
-  }
-
-  return next(new Error('Unauthorized: Kết nối WebSocket bị từ chối.'));
+  const supplied = socket.handshake.auth?.token || socket.handshake.headers['x-api-key'] ||
+    /^Bearer (\S+)$/i.exec(socket.handshake.headers.authorization || '')?.[1];
+  if (typeof supplied !== 'string') return next(new Error('Unauthorized'));
+  const token = supplied.trim();
+  const user = await authenticateCredential(token);
+  if (!user) return next(new Error('Unauthorized'));
+  socket.data.user = user;
+  socket.data.authToken = token;
+  next();
 });
 
 io.on('connection', (socket) => {
+  const expired = () => isTokenRevoked(socket.data.authToken) || Date.now() >= (socket.data.user.expiresAt ?? Infinity);
+  socket.use((_packet, next) => {
+    if (expired()) { socket.disconnect(true); return; }
+    next();
+  });
+  const sessionCheck = setInterval(() => { if (expired()) socket.disconnect(true); }, 1000);
+  socket.once('disconnect', () => clearInterval(sessionCheck));
   const isAdmin = socket.data.user && socket.data.user.role === 'admin';
 
   // PHÂN QUYỀN WEBSOCKET NÂNG CAO (SEC-SOCKET-01):
@@ -315,20 +295,14 @@ io.on('connection', (socket) => {
   });
 
   // Client gửi lệnh điều khiển thiết bị qua WebSocket siêu tốc (Kiểm tra quyền sở hữu topic)
-  socket.on('device_cmd', (data: { topic: string; state: string; source?: string }) => {
-    if (!socket.data.user) return;
-    
-    // Nếu không phải admin, chỉ được điều khiển thiết bị thuộc userId của chính mình
-    if (socket.data.user.role !== 'admin' && data && data.topic) {
-      const topicUser = data.topic.split('/')[0];
-      if (topicUser !== socket.data.user.uid) {
-        console.warn(`[SOCKET SECURITY] ⚠️ User ${socket.data.user.uid} cố tình gửi lệnh tới thiết bị của người khác (${data.topic})!`);
-        return;
-      }
-    }
-
-    if (data && data.topic && data.state !== undefined) {
-      sendCommandWithRetry(data.topic, String(data.state), data.source || 'web_socket');
+  socket.on('device_cmd', async (data) => {
+    if (!data) return;
+    try {
+      const target = await authorizeDeviceRequest({ user: socket.data.user }, data.topic, data.state);
+      if (!target || expired() || !socket.connected) return;
+      sendCommandWithRetry(target.baseTopic, data.state === true || data.state === '1' ? '1' : '0', 'web_socket');
+    } catch {
+      socket.emit('command_error', { error: 'DEVICE_UNAVAILABLE' });
     }
   });
 

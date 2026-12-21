@@ -99,7 +99,7 @@ systemRouter.get('/health', (req: Request, res: Response) => {
  * @route   GET /api/v1/system/state
  * @desc    Lấy trạng thái chi tiết của các bộ đệm RAM (pendingTasks, activeTimers, activeSchedules) (Yêu cầu Xác thực)
  */
-systemRouter.get('/state', requireAuth, (req: Request, res: Response) => {
+systemRouter.get('/state', requireAdminAuth, (req: Request, res: Response) => {
   const sanitizedPendingTasks: Record<string, any> = {};
   for (const [key, item] of Object.entries(state.pendingTasks || {})) {
     sanitizedPendingTasks[key] = {
@@ -176,7 +176,7 @@ systemRouter.post('/action', requireAdminAuth, async (req: Request, res: Respons
   if (action === 'test_command') {
     const topic = payload?.topic || 'Dtthuat/ESP32_MAC/phong_khach/den_tran';
     const stateVal = payload?.state || '1';
-    sendCommandWithRetry(topic, stateVal, 'api_test_command');
+    if (!await sendCommandWithRetry(topic, stateVal, 'api_test_command')) return res.sendStatus(503);
     return res.json({ success: true, message: `Đã gửi lệnh điều khiển thử nghiệm tới ${topic} -> ${stateVal}` });
   }
 
@@ -388,6 +388,14 @@ systemRouter.post('/crash-logs', async (req: Request, res: Response) => {
  * @route   PATCH /api/v1/system/crash-logs/:id/resolve
  * @desc    Cập nhật trạng thái giải quyết của crash log (Bắt buộc Admin Auth - ZH-CRIT-01)
  */
+function crashRef(id: string, requested?: unknown) {
+  if (requested === undefined || requested === 'crash_logs/' + id) return db.collection('crash_logs').doc(id);
+  if (typeof requested !== 'string') return null;
+  const parts = requested.split('/');
+  if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'crash_logs' || parts[3] !== id || !/^[A-Za-z0-9_@.-]+$/.test(parts[1])) return null;
+  return db.collection('users').doc(parts[1]).collection('crash_logs').doc(id);
+}
+
 systemRouter.patch('/crash-logs/:id/resolve', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id).replace(/[^a-zA-Z0-9_-]/g, '');
@@ -399,7 +407,9 @@ systemRouter.patch('/crash-logs/:id/resolve', requireAdminAuth, async (req: Requ
 
     if (db) {
       // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ update trong collection crash_logs
-      await db.collection('crash_logs').doc(id).update({
+      const ref = crashRef(id, req.body?.path);
+      if (!ref) return res.sendStatus(400);
+      await ref.update({
         isResolved: Boolean(isResolved),
         resolvedAt: new Date().toISOString(),
         resolvedBy: req.user?.uid || 'admin',
@@ -426,7 +436,9 @@ systemRouter.delete('/crash-logs/:id', requireAdminAuth, async (req: Request, re
 
     if (db) {
       // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ xóa trong collection crash_logs
-      await db.collection('crash_logs').doc(id).delete();
+      const ref = crashRef(id, req.body?.path);
+      if (!ref) return res.sendStatus(400);
+      await ref.delete();
     }
 
     addLog('[CRASH-DELETE]', `Đã xóa bản ghi lỗi ${id}`, 'info');
@@ -526,7 +538,9 @@ async function fetchFullDashboardData(): Promise<any> {
     // 1. Lấy danh sách toàn bộ người dùng
     const usersSnap = await db.collection('users').get();
     for (const uDoc of usersSnap.docs) {
-      const uData = uDoc.data();
+      const profile = uDoc.data();
+      const fields = ['uid', 'displayName', 'email', 'phoneNumber', 'macAddress', 'createdAt', 'devices', 'rooms', 'language', 'isSubHome', 'homeName'];
+      const uData: Record<string, any> = Object.fromEntries(fields.filter(key => profile[key] !== undefined).map(key => [key, profile[key]]));
       const userId = uDoc.id;
 
       rawDocsList.push({
@@ -543,7 +557,9 @@ async function fetchFullDashboardData(): Promise<any> {
       try {
         const sessSnap = await uDoc.ref.collection('sessions').get();
         sessSnap.forEach(sDoc => {
-          const sData = sDoc.data();
+          const session = sDoc.data();
+          const fields = ['deviceName', 'os', 'location', 'isActive', 'isTrusted', 'lastLogin', 'firstSeen', 'lastAccess', 'appVersion', 'buildNumber'];
+          const sData: Record<string, any> = Object.fromEntries(fields.filter(key => session[key] !== undefined).map(key => [key, session[key]]));
           totalSessionsCount++;
           rawDocsList.push({
             collection: `users/${userId}/sessions`,
@@ -611,6 +627,7 @@ async function fetchFullDashboardData(): Promise<any> {
 
       fetchedCustomers.push({
         id: userId,
+        homeKind: uData.isSubHome === true ? 'secondary' : 'primary',
         uid: uData.uid || userId,
         displayName: uData.displayName || userId,
         email: uData.email || 'Không có email',
@@ -698,7 +715,8 @@ async function fetchFullDashboardData(): Promise<any> {
   } catch (_) {}
 
   const stats = {
-    totalCustomers: fetchedCustomers.length,
+    totalCustomers: new Set(fetchedCustomers.map(home => home.rawDoc.uid).filter(Boolean)).size,
+    totalHomes: fetchedCustomers.length,
     totalSessions: totalSessionsCount,
     totalDevices: totalDevicesCount,
     totalCrashes: allCrashes.length,

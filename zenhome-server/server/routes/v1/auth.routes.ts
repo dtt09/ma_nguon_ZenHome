@@ -25,7 +25,7 @@ import {
   getEffectiveRpID,
   getEffectiveOrigins,
 } from '../../core/passkeyService';
-import { requireAdminAuth } from '../../middlewares/auth';
+import { requireAdminAuth, requireAuth } from '../../middlewares/auth';
 import { apiLimiter, actionLimiter } from '../../middlewares/rateLimiter';
 
 export const authRouter = Router();
@@ -68,7 +68,7 @@ authRouter.get('/passkey/generate-authentication-options', apiLimiter, async (re
     const options = await generateAuthenticationOptions({
       rpID,
       allowCredentials: allowCredentials.length > 0 ? allowCredentials : undefined,
-      userVerification: 'preferred',
+      userVerification: 'required',
     });
 
     const challengeId = storeChallenge(options.challenge, 'authentication');
@@ -133,7 +133,7 @@ authRouter.post('/passkey/verify-authentication', actionLimiter, async (req: Req
         counter: passkey.counter,
         transports,
       },
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
 
     if (verification.verified) {
@@ -192,7 +192,7 @@ authRouter.get('/passkey/generate-registration-options', requireAdminAuth, apiLi
       authenticatorSelection: {
         authenticatorAttachment: attachment,
         residentKey: 'preferred',
-        userVerification: 'preferred',
+        userVerification: 'required',
       },
     });
 
@@ -240,7 +240,7 @@ authRouter.post('/passkey/verify-registration', requireAdminAuth, actionLimiter,
       expectedChallenge,
       expectedOrigin: expectedOrigins,
       expectedRPID: rpID,
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
 
     if (verification.verified && verification.registrationInfo) {
@@ -343,13 +343,12 @@ authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, async (req: R
 // ==========================================
 // 9. ĐĂNG XUẤT VÀ THU HỒI TOKEN (REVOCATION)
 // ==========================================
-authRouter.post('/logout', (req: Request, res: Response) => {
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '').trim() || 
-                (req.headers['x-api-key'] as string)?.trim() ||
-                (req.body?.token as string)?.trim();
-
-  if (token) {
-    revokeToken(token, 'user_logout');
+authRouter.post('/logout', requireAuth, (req: Request, res: Response) => {
+  // Revoke only the credential that authenticated this request. Never accept an
+  // arbitrary token from the body, otherwise logout becomes a token-DoS primitive.
+  const token = req.authToken;
+  if (token && req.user?.expiresAt) {
+    revokeToken(token, 'user_logout', req.user.expiresAt);
   }
 
   res.json({

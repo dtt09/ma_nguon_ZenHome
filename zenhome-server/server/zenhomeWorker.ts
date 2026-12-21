@@ -13,7 +13,7 @@ let isWorkerRunning = false;
 
 // 1. Bridge for sendCommandWithRetry (Used by Admin Dashboard UI)
 export function sendCommandWithRetry(baseTopic: string, stateStr: string, source: string = 'action') {
-    realSendCommandWithRetry(baseTopic, stateStr, source);
+    return realSendCommandWithRetry(baseTopic, stateStr, source);
 }
 
 // 2. Bridge for cleanJunkAccounts
@@ -22,18 +22,16 @@ export async function cleanJunkAccounts() {
 }
 
 // 3. Admin manual delete request
-export async function executeDeleteAccountRequest(username: string, uid: string, macAddress: string) {
-    try {
-        addLog('[BACKEND]', `Nhận lệnh xóa tài khoản: ${username}. Chuyển giao cho Firestore Worker...`, 'info');
-        await db.collection('delete_requests').doc(username).set({
-            uid: uid || 'NO_UID',
-            username: username,
-            macAddress: macAddress || 'ESP32_MAC',
-            timestamp: new Date().toISOString()
-        });
-    } catch (e: any) {
-        addLog('[ERROR]', 'Lỗi khi tạo yêu cầu xóa: ' + e.message, 'error');
-    }
+export async function executeDeleteAccountRequest(username: string, uid: string) {
+    if (typeof username !== 'string' || !username || username.includes('/') || !uid) return false;
+    return db.runTransaction(async tx => {
+        const ref = db.collection('delete_requests').doc(username);
+        const [profile, pending] = await tx.getAll(db.collection('users').doc(username), ref);
+        if (pending.exists) return pending.get('uid') === uid;
+        if (profile.get('uid') !== uid || profile.get('isSubHome') === true) return false;
+        tx.create(ref, { uid, timestamp: new Date().toISOString() });
+        return true;
+    });
 }
 
 // 4. Initialize real backend

@@ -1,3 +1,7 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/phone_verification.dart';
+import 'package:zenhome_app/core/widgets/dns_error_screen.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -65,16 +69,17 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
       if (!mounted) return;
       setState(() => _isLoading = true);
 
-      await FirebaseAuth.instance.verifyPhoneNumber(
+      await startPhoneVerification(
         phoneNumber: phoneNumber,
         verificationCompleted: (_) {},
-        verificationFailed: (e) {
+        verificationFailed: (e) async {
           if (!mounted) return;
           setState(() => _isLoading = false);
+          if (await DnsErrorScreen.handle(context, e) || !mounted) return;
           showFloatingToast(
             context,
             context.tr('error'),
-            '${context.tr('err_send_otp')}: ${e.message}',
+            context.tr('err_send_otp'),
             isError: true,
           );
         },
@@ -86,14 +91,14 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
             _isLoading = false;
           });
         },
-        codeAutoRetrievalTimeout: (_) {},
       );
     } else {
       // Đổi Email
       if (!mounted) return;
       LoadingOverlay.show(context);
       try {
-        await user!.verifyBeforeUpdateEmail(_inputController.text.trim());
+        await user!.verifyBeforeUpdateEmail(_inputController.text.trim())
+            .timeout(DnsErrorScreen.authTimeout);
         LoadingOverlay.hide();
         if (mounted) {
           showFloatingToast(
@@ -106,6 +111,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
         }
       } on FirebaseAuthException catch (e) {
         LoadingOverlay.hide();
+        if (!mounted || await DnsErrorScreen.handle(context, e) || !mounted) return;
         if (e.code == 'email-already-in-use') {
           if (mounted) {
             showFloatingToast(
@@ -127,6 +133,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
         }
       } catch (e) {
         LoadingOverlay.hide();
+        if (!mounted || await DnsErrorScreen.handle(context, e) || !mounted) return;
         if (mounted) {
           showFloatingToast(
             context,
@@ -150,7 +157,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
       );
 
       try {
-        await user!.linkWithCredential(credential);
+        await user!.linkWithCredential(credential).timeout(DnsErrorScreen.authTimeout);
       } on FirebaseAuthException catch (e) {
         if (e.code == 'credential-already-in-use') {
           LoadingOverlay.hide();
@@ -164,7 +171,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
           }
           return;
         } else if (e.code == 'provider-already-linked') {
-          await user!.updatePhoneNumber(credential);
+        await user!.updatePhoneNumber(credential).timeout(DnsErrorScreen.authTimeout);
         } else {
           rethrow;
         }
@@ -172,13 +179,10 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
 
       String? username;
       Map<String, dynamic>? userDocData;
-      final query = await FirebaseFirestore.instance
-          .collection('users')
-          .where('uid', isEqualTo: user!.uid)
-          .get();
-      if (query.docs.isNotEmpty) {
-        username = query.docs.first.id;
-        userDocData = query.docs.first.data();
+      final primary = await HomeAccessService.findPrimary(user!.uid);
+      if (primary != null) {
+        username = primary.id;
+        userDocData = primary.data();
       }
 
       if (username != null) {
@@ -241,6 +245,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
       }
     } on FirebaseAuthException catch (e) {
       LoadingOverlay.hide();
+      if (!mounted || await DnsErrorScreen.handle(context, e) || !mounted) return;
       if (e.code == 'invalid-verification-code') {
         if (mounted) {
           showFloatingToast(
@@ -271,6 +276,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
       }
     } catch (e) {
       LoadingOverlay.hide();
+      if (!mounted || await DnsErrorScreen.handle(context, e) || !mounted) return;
       if (mounted) {
         showFloatingToast(
           context,
@@ -363,8 +369,8 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
                 alignment: Alignment.center,
                 child: Icon(
                   widget.isPhone
-                      ? Icons.phone_iphone_rounded
-                      : Icons.mark_email_unread_rounded,
+                      ? LucideIcons.smartphone
+                      : LucideIcons.mailPlus,
                   size: 46,
                   color: accentColor,
                 ),
@@ -437,8 +443,8 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
                             ? context.tr('phone_number')
                             : context.tr('email_address'),
                         prefixIcon: widget.isPhone
-                            ? Icons.phone_rounded
-                            : Icons.email_outlined,
+                            ? LucideIcons.phone
+                            : LucideIcons.mail,
                       ),
                     ).animate().fadeIn(delay: 350.ms).scale(
                           begin: const Offset(0.95, 0.95),
@@ -482,7 +488,7 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
                         width: double.infinity,
                         child: ZenGlassButton(
                           label: context.tr('btn_confirm_update'),
-                          icon: Icons.verified_rounded,
+                          icon: LucideIcons.badgeCheck,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 16),
                           onPressed: _verifyOtpAndSave,
@@ -499,8 +505,8 @@ class _UpdateEmailPhoneScreenState extends State<UpdateEmailPhoneScreen> {
                               ? context.tr('send_otp')
                               : context.tr('send_verify_email'),
                           icon: widget.isPhone
-                              ? Icons.sms_outlined
-                              : Icons.mark_email_read_outlined,
+                              ? LucideIcons.messageSquare
+                              : LucideIcons.mailOpen,
                           isLoading: _isLoading,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 16),

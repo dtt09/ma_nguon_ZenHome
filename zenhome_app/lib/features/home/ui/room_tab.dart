@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
@@ -19,120 +20,69 @@ class RoomTabWidget extends StatelessWidget {
 
   IconData _getRoomIcon(String code) {
     final lower = code.toLowerCase();
-    if (lower == 'all') {
-      return Icons.grid_view_rounded;
+    if (lower == 'all' || lower == 'room_all') {
+      return LucideIcons.grid2x2;
     }
     if (lower.contains('khach') ||
         lower.contains('living') ||
         lower.contains('room_1')) {
-      return Icons.weekend_rounded;
+      return LucideIcons.sofa;
     }
     if (lower.contains('ngu') ||
         lower.contains('bed') ||
         lower.contains('room_2')) {
-      return Icons.bed_rounded;
+      return LucideIcons.bed;
     }
     if (lower.contains('bep') ||
         lower.contains('kitchen') ||
         lower.contains('room_3')) {
-      return Icons.restaurant_rounded;
+      return LucideIcons.utensils;
     }
     if (lower.contains('cong') ||
         lower.contains('balcony') ||
         lower.contains('san') ||
         lower.contains('room_4')) {
-      return Icons.balcony_rounded;
+      return LucideIcons.fence;
     }
     if (lower.contains('lam_viec') ||
         lower.contains('work') ||
         lower.contains('office') ||
         lower.contains('room_5')) {
-      return Icons.desk_rounded;
+      return LucideIcons.lampDesk;
     }
     if (lower.contains('tam') ||
         lower.contains('bath') ||
         lower.contains('room_6')) {
-      return Icons.bathtub_rounded;
+      return LucideIcons.bath;
     }
     if (lower.contains('an') ||
         lower.contains('dining') ||
         lower.contains('room_7')) {
-      return Icons.dinner_dining_rounded;
+      return LucideIcons.utensilsCrossed;
     }
     if (lower.contains('tho') ||
         lower.contains('altar') ||
         lower.contains('room_8')) {
-      return Icons.temple_buddhist_rounded;
+      return LucideIcons.landmark;
     }
     if (lower.contains('thuong') ||
         lower.contains('terrace') ||
         lower.contains('room_9')) {
-      return Icons.roofing_rounded;
+      return LucideIcons.house;
     }
     if (lower.contains('hanh_lang') ||
         lower.contains('stairs') ||
         lower.contains('cau_thang') ||
         lower.contains('room_10')) {
-      return Icons.stairs_rounded;
+      return LucideIcons.footprints;
     }
     if (lower.contains('gara') ||
         lower.contains('garage') ||
         lower.contains('xe') ||
         lower.contains('room_11')) {
-      return Icons.garage_rounded;
+      return LucideIcons.warehouse;
     }
-    return Icons.meeting_room_rounded;
-  }
-
-  LinearGradient _getRoomGradient(BuildContext context, String code) {
-    final lower = code.toLowerCase();
-    if (lower.contains('khach') || lower.contains('living')) {
-      return const LinearGradient(
-        colors: [Color(0xFFF59E0B), Color(0xFFEA580C)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    if (lower.contains('ngu') || lower.contains('bed')) {
-      return const LinearGradient(
-        colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    if (lower.contains('bep') || lower.contains('kitchen')) {
-      return const LinearGradient(
-        colors: [Color(0xFFF97316), Color(0xFFE11D48)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    if (lower.contains('tam') || lower.contains('bath')) {
-      return const LinearGradient(
-        colors: [Color(0xFF06B6D4), Color(0xFF0284C7)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    if (lower.contains('cong') ||
-        lower.contains('balcony') ||
-        lower.contains('san')) {
-      return const LinearGradient(
-        colors: [Color(0xFF10B981), Color(0xFF059669)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    if (lower.contains('lam_viec') ||
-        lower.contains('work') ||
-        lower.contains('office')) {
-      return const LinearGradient(
-        colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
-    }
-    return context.zenColors.brandHero;
+    return LucideIcons.doorOpen;
   }
 
   Color _getRoomGlow(BuildContext context, String code) {
@@ -166,7 +116,6 @@ class RoomTabWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final IconData roomIcon = _getRoomIcon(roomCode);
-    final LinearGradient roomGradient = _getRoomGradient(context, roomCode);
     final Color roomColor = _getRoomGlow(context, roomCode);
 
     return RepaintBoundary(
@@ -175,45 +124,48 @@ class RoomTabWidget extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        scaleFactor: 0.94,
-        child: ZenGlassPill(
+        scaleFactor: 0.985,
+        child: ZenGlassPill.lightweight(
           isSelected: isSelected,
           glowColor: roomColor,
-          blurSigma: 0, // Tối ưu GPU 120 FPS: 0 blur cục bộ, giữ nguyên viền quang học 3D và gradient
-          customGradient: isSelected ? roomGradient : null,
           borderRadius: 22,
           margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedScale(
-                scale: isSelected ? 1.15 : 1.0,
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  roomIcon,
-                  size: 17,
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? roomColor.withOpacity(0.92) : roomColor),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 196),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScale(
+                  scale: isSelected ? 1.05 : 1.0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    roomIcon,
+                    size: 17,
+                    color: isDark ? roomColor : Color.lerp(roomColor, AppColors.lightText, 0.38),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                style: TextStyle(
-                  color: isSelected
-                      ? Colors.white
-                      : (isDark ? AppColors.darkText : AppColors.lightText),
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  fontSize: 13,
-                  letterSpacing: 0.2,
+                const SizedBox(width: 7),
+                Flexible(
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    style: TextStyle(
+                      color: isDark ? AppColors.darkText : AppColors.lightText,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 13,
+                      letterSpacing: 0.2,
+                    ),
+                    child: Text(
+                      context.tr(roomCode),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-                child: Text(context.tr(roomCode)),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

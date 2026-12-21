@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { findUser, FieldValue } from '../../utils/firestoreHelper';
 import { addLog } from '../../zenhomeState';
-import { requireAuth, checkUserPermission } from '../../middlewares/auth';
+import { requireAuth, checkUserPermission, checkOwnerOrAdminPermission } from '../../middlewares/auth';
 
 export const alertsRouter = Router();
 
@@ -14,7 +14,7 @@ alertsRouter.use(requireAuth);
  */
 alertsRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const limitNum = Math.min(parseInt(req.query.limit as string, 10) || 50, 100);
 
     const user = await findUser(userIdQuery);
@@ -22,7 +22,7 @@ alertsRouter.get('/', async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
     }
 
-    if (!checkUserPermission(req, user)) {
+    if (!checkOwnerOrAdminPermission(req, user)) {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền truy cập cảnh báo của tài khoản này.' });
     }
 
@@ -66,13 +66,13 @@ alertsRouter.post('/', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: "Các trường 'title' và 'message' là bắt buộc." });
     }
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
     }
 
-    if (!checkUserPermission(req, user)) {
+    if (!checkOwnerOrAdminPermission(req, user)) {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền tạo cảnh báo cho tài khoản này.' });
     }
 
@@ -110,15 +110,15 @@ alertsRouter.post('/', async (req: Request, res: Response) => {
 alertsRouter.delete('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.uid : undefined)) as string | undefined;
+    const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.accountId : undefined)) as string | undefined;
 
     const user = await findUser(userIdQuery);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
     }
 
-    if (!checkUserPermission(req, user)) {
-      return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền xóa cảnh báo của tài khoản này.' });
+    if (!checkOwnerOrAdminPermission(req, user)) {
+      return res.status(403).json({ success: false, error: 'Chỉ chủ nhà và quản trị viên có quyền xóa cảnh báo.' });
     }
 
     const docRef = user.ref.collection('alerts').doc(id);
@@ -145,7 +145,7 @@ alertsRouter.delete('/:id', async (req: Request, res: Response) => {
  */
 alertsRouter.get('/history', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const limitNum = Math.min(parseInt(req.query.limit as string, 10) || 50, 100);
 
     const user = await findUser(userIdQuery);

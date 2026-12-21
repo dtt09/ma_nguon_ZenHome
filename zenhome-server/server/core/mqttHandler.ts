@@ -1,10 +1,11 @@
+import { hubTelemetryKey, matchesHubBinding } from './hubIdentity';
+import { verifyRelayState } from './relayEnvelope';
+const latestStateTime = new Map<string, number>();
+import { normalizeMacAddress, getRegisteredDevice, parseDeviceBaseTopic } from './deviceAuthorization';
 import { db, FieldValue } from './firebase';
 import { client } from './mqtt';
 import { state } from './state';
 import { logHistoryAndNotify, sendPushToUserTokens } from './notifications';
-import { handleEspPowerRestored, handleEspNetworkRestored, sendCommandWithRetry } from './devices';
-import { saveScheduleToFirebase, deleteScheduleFromFirebase } from './schedules';
-import { setTimer } from './timers';
 import { recordDeviceState, recordEspOffline } from './deviceStateBackup';
 import { addLog, broadcastSystemAlert } from '../zenhomeState';
 
@@ -14,7 +15,8 @@ export function setupMqttHandlers() {
         state.mqttStatus.connected = true;
         state.mqttStatus.lastConnectedAt = new Date().toISOString();
         console.log(`🔌 Background Worker NodeJS đã kết nối thành công vào MQTT Broker!`);
-        client.subscribe(['+/+/+/#', '+/+/#', '+', '+/+/system/anomaly', '+/+/+/system/anomaly']);
+        client.subscribe(['+/+/+/+/state', '+/+/security/alert', '+/+/system/anomaly', '+/+/esp_status',
+          '+/+/nhiet_do_trong_nha', '+/+/heartbeat', '+/+/system/ota_progress', '+/+/system/ota_result']);
     });
 
     client.on('error', (err: any) => {
@@ -39,7 +41,13 @@ export function setupMqttHandlers() {
     });
 
     client.on('message', (topic: string, message: Buffer, packet: any) => {
+        void handleMessage(topic, message, packet).catch(() => console.error('[MQTT] Message rejected or backing store unavailable'));
+    });
+}
+
+async function handleMessage(topic: string, message: Buffer, packet: any) {
         if (state.mqttStatus) state.mqttStatus.lastMessageAt = new Date().toISOString();
+        if (message.length > 16 * 1024 || topic.length > 256) return;
         const payload = message.toString();
         
         // Bỏ qua gói tin rỗng (dùng để xóa retained messages)
@@ -47,6 +55,23 @@ export function setupMqttHandlers() {
         
         const topicParts = topic.split('/');
 
+        if (!/^[A-Za-z0-9_@.-]+$/.test(topicParts[0]) || ['.', '..'].includes(topicParts[0])) return;
+        const mac = normalizeMacAddress(topicParts[1]);
+        if (!mac || !/^[0-9A-F]{12}$/.test(mac)) return;
+        const suffix = topicParts.slice(2).join('/');
+        const deviceEvent = topicParts.length === 5 && topicParts[4] === 'state';
+        if (!deviceEvent && !['security/alert', 'system/anomaly', 'esp_status', 'nhiet_do_trong_nha',
+          'heartbeat', 'system/ota_progress', 'system/ota_result'].includes(suffix)) return;
+        // ACLs at the broker authenticate the publisher. A topic alone cannot prove sender identity.
+        const [home, binding] = await db.getAll(db.collection('users').doc(topicParts[0]), db.collection('hub_bindings').doc(mac));
+        const data = home.data();
+        if (!data || !matchesHubBinding(home.id, data, mac, binding.data())) return;
+        const telemetryKey = hubTelemetryKey(home.id, data)!;
+        const registered = { id: home.id, ref: home.ref, data };
+        if (deviceEvent && (!parseDeviceBaseTopic(topicParts.slice(0, 4).join('/')) ||
+          !getRegisteredDevice(registered, topicParts[2], topicParts[3]))) return;
+        // Retained presence has no enrollment identifier or timestamp. Live heartbeats refresh it.
+        if (packet?.retain) return;
         // 0.1 BẮT CẢNH BÁO BẪY XÂM NHẬP (INTRUSION DETECTION HONEY-TOKEN ALERT)
         if (topic.endsWith('/security/alert')) {
             const userId = topicParts[0];
@@ -82,9 +107,8 @@ export function setupMqttHandlers() {
                 alertData = { raw: payload, error: 'JSON_PARSE_ERROR' };
             }
 
-            const isZenHomePrefix = topicParts[0] === 'zenhome';
-            const homeId = isZenHomePrefix ? (topicParts[1] || 'default_home') : topicParts[0];
-            const macAddress = isZenHomePrefix ? (topicParts[2] || 'unknown') : (topicParts.length > 2 ? topicParts[1] : 'unknown');
+            const homeId = home.id;
+            const macAddress = mac;
             const anomalyType = alertData.type || 'HARDWARE_ANOMALY';
             const pin = alertData.pin !== undefined ? alertData.pin : 'N/A';
             const action = alertData.action || 'LOCKED_OFF';
@@ -142,137 +166,68 @@ export function setupMqttHandlers() {
         }
 
         // 0. BẮT SỰ KIỆN ESP32 ONLINE / OFFLINE (Có điện / Mất điện)
-        if (topicParts[topicParts.length - 1] === 'esp_status') {
-            const userId = topicParts[0];
-            const macAddress = topicParts.length > 2 ? topicParts[1] : 'unknown';
-            
-            db.collection('users').doc(userId).get().then(userDoc => {
-                if (!userDoc.exists) {
-                    console.log(`[CLEANUP] 🗑️ Đã xóa bản ghi MQTT tồn đọng của user đã xóa: ${userId}`);
-                    client.publish(topic, "", { retain: true });
-                    return;
+        if (suffix === 'esp_status') {
+            const online = ['online', 'online_power_restored', 'online_network_restored'].includes(payload);
+            if (!online && payload !== 'offline') return;
+            state.espOnlineStatus[telemetryKey] = { isOnline: online, lastSeen: new Date().toISOString() };
+            const previous = state.offlineDebounceTimers[telemetryKey];
+            if (previous) {
+                clearTimeout(previous);
+                delete state.offlineDebounceTimers[telemetryKey];
+            }
+            if (online) return;
+
+            state.offlineDebounceTimers[telemetryKey] = setTimeout(async () => {
+                delete state.offlineDebounceTimers[telemetryKey];
+                try {
+                    // Unlinking, re-enrollment or recovery during the grace period cancels the alert.
+                    const stillOffline = await db.runTransaction(async tx => {
+                        const [currentHome, currentBinding] = await tx.getAll(home.ref, binding.ref);
+                        const current = currentHome.data();
+                        if (!current || hubTelemetryKey(home.id, current) !== telemetryKey ||
+                            !matchesHubBinding(home.id, current, mac, currentBinding.data()) ||
+                            state.espOnlineStatus[telemetryKey]?.isOnline) return false;
+                        tx.set(home.ref.collection('history').doc(), {
+                            deviceName: 'Hub Trung Tâm (ESP32)',
+                            action: 'Mất kết nối (Mất điện/Mất mạng) / Disconnected',
+                            timestamp: FieldValue.serverTimestamp(),
+                        });
+                        return true;
+                    });
+                    if (stillOffline) {
+                        recordEspOffline(home.id, mac);
+                        await sendPushToUserTokens(home.id, {
+                            title: '⚠️ Cảnh báo Hệ Thống', body: 'Hub trung tâm vừa offline. Có thể nhà bạn đang mất điện hoặc rớt mạng!',
+                        }, {
+                            title: '⚠️ System Alert', body: 'Central hub just went offline. Your home might have lost power or internet connection!',
+                        }, false, false, 'important');
+                    }
+                } catch (err) {
+                    console.error('[MQTT] Could not record Hub disconnection', err);
                 }
-
-                const userData = userDoc.data() || {};
-                const expectedMac = (userData.macAddress || '').trim();
-                const cleanExpectedMac = expectedMac.replace(/[:\-]/g, '').toUpperCase();
-                const cleanMac = macAddress.replace(/[:\-]/g, '').toUpperCase();
-                const isExpectedUnlinked = (!cleanExpectedMac || cleanExpectedMac === 'UNKNOWN' || cleanExpectedMac === 'UNKNOWN_MAC');
-
-                // Nếu tài khoản đang ở trạng thái CHƯA LIÊN KẾT (chưa có Hub hoặc đang trong quá trình setup)
-                // Tuyệt đối không gửi lệnh reset phá hỏng quá trình ghép nối của người dùng!
-                if (isExpectedUnlinked) {
-                    console.log(`[BACKEND] ℹ️ Tài khoản '${userId}' đang ở trạng thái CHƯA LIÊN KẾT Hub. Bỏ qua kiểm tra đồng bộ.`);
-                    return;
-                }
-
-                // Hỗ trợ kiểm tra danh sách Hub (Đa Hub / Multi-Hub): Không tự tiện gửi lệnh reset hủy hoại Flash
-                const userMacList = Array.isArray(userData.macAddresses)
-                    ? userData.macAddresses.map((m: string) => m.replace(/[:\-]/g, '').toUpperCase())
-                    : [cleanExpectedMac];
-
-                if (!userMacList.includes(cleanMac) && cleanExpectedMac !== cleanMac) {
-                    console.warn(`[DESYNC-ALERT] ⚠️ Phát hiện ESP32 (${macAddress}) gửi trạng thái nhưng không khớp Hub chính [${expectedMac}] của user '${userId}'!`);
-                    console.log(`[DESYNC-ALERT] ℹ️ Bỏ qua xử lý tự động cho Hub lạ (Bảo vệ phần cứng, không gửi lệnh reset tùy tiện).`);
-                    return;
-                }
-
-                let isRetained = packet.retain;
-
-                if (!state.espOnlineStatus) state.espOnlineStatus = {};
-
-                if (payload === 'online' || payload === 'online_power_restored' || payload === 'online_network_restored' || payload.startsWith('online')) {
-                    state.espOnlineStatus[macAddress] = { isOnline: true, lastSeen: new Date().toISOString() };
-                    state.espOnlineStatus[userId] = { isOnline: true, lastSeen: new Date().toISOString() };
-
-                    if (isRetained) {
-                        console.log(`[ESP] ⏭️ Bỏ qua gói '${payload}' cũ (Retained) của ${macAddress} để tránh kích hoạt sai.`);
-                        return;
-                    }
-
-                    if (state.offlineDebounceTimers && state.offlineDebounceTimers[userId]) {
-                        clearTimeout(state.offlineDebounceTimers[userId]);
-                        delete state.offlineDebounceTimers[userId];
-                        if (payload !== 'online_power_restored') {
-                            console.log(`[ESP] 🔄 ESP32 ${macAddress} (user ${userId}) đã phục hồi kết nối trong thời gian ân hạn (WiFi chập chờn). Đã hủy cảnh báo giả và tiếp tục đồng bộ trạng thái!`);
-                        } else {
-                            console.log(`[ESP] ⚡ ESP32 ${macAddress} (user ${userId}) kết nối lại với tín hiệu CÓ ĐIỆN LẠI (online_power_restored). Tiếp tục quy trình an toàn điện!`);
-                        }
-                    }
-
-                    if (payload === 'online_power_restored') {
-                        // 1. TRƯỜNG HỢP MẤT ĐIỆN -> CÓ ĐIỆN LẠI: TẮT TOÀN BỘ THIẾT BỊ ĐỂ AN TOÀN ĐIỆN
-                        console.log(`[ESP] ⚡ ESP32 ${macAddress} (user ${userId}) CÓ ĐIỆN LẠI SAU KHI MẤT ĐIỆN -> TẮT TOÀN BỘ THIẾT BỊ!`);
-                        handleEspPowerRestored(userId, macAddress);
-                    } else {
-                        // 2. TRƯỜNG HỢP MẤT MẠNG -> CÓ MẠNG LẠI: CHỈ ĐỒNG BỘ TRẠNG THÁI LẦN CUỐI
-                        console.log(`[ESP] 🌐 ESP32 ${macAddress} (user ${userId}) CÓ MẠNG LẠI SAU KHI MẤT MẠNG -> ĐỒNG BỘ TRẠNG THÁI LẦN CUỐI!`);
-                        handleEspNetworkRestored(userId, macAddress);
-                    }
-                } else if (payload === 'offline') {
-                    state.espOnlineStatus[macAddress] = { isOnline: false, lastSeen: new Date().toISOString() };
-                    state.espOnlineStatus[userId] = { isOnline: false, lastSeen: new Date().toISOString() };
-
-                    if (isRetained) {
-                        console.log(`[ESP] ⏭️ Bỏ qua gói 'offline' cũ (Retained) của ${macAddress}.`);
-                        return;
-                    }
-
-                    if (!state.offlineDebounceTimers) state.offlineDebounceTimers = {};
-                    if (state.offlineDebounceTimers[userId]) {
-                        clearTimeout(state.offlineDebounceTimers[userId]);
-                    }
-
-                    console.log(`[ESP] ⏳ ESP32 ${macAddress} (user ${userId}) ngắt kết nối. Đặt thời gian ân hạn 35s trước khi báo mất điện/mạng...`);
-
-                    state.offlineDebounceTimers[userId] = setTimeout(async () => {
-                        delete state.offlineDebounceTimers[userId];
-                        console.log(`[ESP] ⚠️ ESP32 ${macAddress} của user ${userId} offline thực sự (>35s). Kích hoạt cảnh báo hệ thống.`);
-                        recordEspOffline(userId, macAddress);
-
-                        const notificationVi = {
-                            title: '⚠️ Cảnh báo Hệ Thống',
-                            body: 'Hub trung tâm vừa offline. Có thể nhà bạn đang mất điện hoặc rớt mạng!'
-                        };
-                        const notificationEn = {
-                            title: '⚠️ System Alert',
-                            body: 'Central hub just went offline. Your home might have lost power or internet connection!'
-                        };
-
-                        try {
-                            await db.collection('users').doc(userId).collection('history').add({
-                                deviceName: 'Hub Trung Tâm (ESP32)',
-                                action: 'Mất kết nối (Mất điện/Mất mạng) / Disconnected',
-                                timestamp: FieldValue.serverTimestamp(),
-                            });
-                            await sendPushToUserTokens(userId, notificationVi, notificationEn, false, false, 'important');
-                        } catch (e) {
-                            console.error(`[ESP ERROR] ❌ Lỗi ghi nhận offline hoặc gửi push cho ${userId}:`, e);
-                        }
-                    }, 35000);
-                }
-            }).catch(e => console.error(e));
+            }, 35000);
             return;
         }
 
         // 0.5 NGHE NHIỆT ĐỘ TRONG NHÀ (TÍNH NĂNG AN TOÀN CHÁY NỔ)
         if (topicParts[topicParts.length - 1] === 'nhiet_do_trong_nha') {
-            const temp = parseFloat(payload);
+            const temp = Number(payload);
+            if (!Number.isFinite(temp) || !payload.trim() || packet?.retain) return;
             const userId = topicParts[0];
 
             if (!isNaN(temp)) {
                 if (!state.latestIndoorTemp) state.latestIndoorTemp = {};
-                state.latestIndoorTemp[userId] = { temp, updatedAt: new Date().toISOString() };
+                state.latestIndoorTemp[telemetryKey] = { temp, updatedAt: new Date().toISOString() };
                 if (!state.espOnlineStatus) state.espOnlineStatus = {};
-                state.espOnlineStatus[userId] = { isOnline: true, lastSeen: new Date().toISOString() };
+                state.espOnlineStatus[telemetryKey] = { isOnline: true, lastSeen: new Date().toISOString() };
             }
 
             if (temp >= 50.0) {
                 const now = Date.now();
                 if (!state.lastTempAlert) state.lastTempAlert = {};
                 
-                if (!state.lastTempAlert[userId] || (now - state.lastTempAlert[userId] > 5 * 60 * 1000)) {
-                    state.lastTempAlert[userId] = now;
+                if (!state.lastTempAlert[telemetryKey] || (now - state.lastTempAlert[telemetryKey] > 5 * 60 * 1000)) {
+                    state.lastTempAlert[telemetryKey] = now;
                     console.log(`[ALERT] 🔥 Nhiệt độ nhà của user ${userId} quá cao: ${temp}°C`);
 
                     const notificationVi = {
@@ -290,34 +245,18 @@ export function setupMqttHandlers() {
             return;
         }
 
-        // 0.8 BẮT SỰ KIỆN HỆ THỐNG TỪ ESP32 (MẤT ĐIỆN / MẤT MẠNG)
-        if (topicParts[topicParts.length - 1] === 'event' && topicParts[topicParts.length - 2] === 'system') {
-            const userId = topicParts[0];
-            const macAddress = topicParts.length > 3 ? topicParts[1] : 'unknown';
-            try {
-                const eventData = JSON.parse(payload);
-                if (eventData.event === 'power_restored') {
-                    console.log(`[EVENT] ⚡ Nhận sự kiện CÓ ĐIỆN LẠI từ ESP32 ${macAddress} -> Tắt toàn bộ thiết bị!`);
-                    handleEspPowerRestored(userId, macAddress);
-                } else if (eventData.event === 'network_restored') {
-                    console.log(`[EVENT] 🌐 Nhận sự kiện CÓ MẠNG LẠI từ ESP32 ${macAddress} -> Đồng bộ trạng thái lần cuối!`);
-                    handleEspNetworkRestored(userId, macAddress);
-                }
-            } catch (e) {}
-            return;
-        }
-
         // 0.85 BẮT HEARTBEAT TỪ ESP32 ĐỒNG BỘ PHIÊN BẢN FIRMWARE VÀ TRẠNG THÁI SỐNG
         if (topic.endsWith('/heartbeat')) {
             const userId = topicParts[0];
             try {
                 const hb = JSON.parse(payload);
-                if (hb.version && db) {
-                    db.collection('users').doc(userId).set({
+                if (hb.online === true && typeof hb.version === 'string') {
+                    state.espOnlineStatus[telemetryKey] = { isOnline: true, lastSeen: new Date().toISOString() };
+                    home.ref.update({
                         firmwareVersion: hb.version,
                         firmwareBuild: hb.build || 0,
                         lastHeartbeat: new Date().toISOString(),
-                    }, { merge: true }).catch(() => {});
+                    }, { lastUpdateTime: home.updateTime! }).catch(() => {});
                 }
             } catch (_) {}
             return;
@@ -343,11 +282,11 @@ export function setupMqttHandlers() {
                 if (resultData.status === 'success') {
                     addLog('[OTA]', `🎉 Hub [${macAddress}] nâng cấp Firmware OTA thành công 100%! Đang khởi động lại...`, 'info');
                     if (db) {
-                        db.collection('users').doc(userId).set({
+                        home.ref.update({
                             firmwareVersion: resultData.version || '2.5.7',
                             firmwareBuild: resultData.build || 201,
                             lastFirmwareUpdate: new Date().toISOString(),
-                        }, { merge: true }).catch(() => {});
+                        }, { lastUpdateTime: home.updateTime! }).catch(() => {});
                     }
                     sendPushToUserTokens(
                         userId,
@@ -374,34 +313,20 @@ export function setupMqttHandlers() {
 
         // 1. ESP32 LÀM XONG -> GHI LỊCH SỬ & BẮN THÔNG BÁO PUSH
         if (action === 'state') {
-            let actualState = payload;
-            let ackData: any = null;
-
-            if (payload.startsWith('{') && payload.endsWith('}')) {
-                try {
-                    const parsed = JSON.parse(payload);
-                    if (parsed.state !== undefined) {
-                        actualState = String(parsed.state);
-                        ackData = parsed;
-                    }
-                } catch (e) {}
-            }
-
-            // Luôn ghi nhận trạng thái thực tế vào Server Backup Engine
-            recordDeviceState(baseTopic, actualState === '1' ? '1' : '0', 'mqtt_state');
-
-            // Chuẩn hóa khóa tra cứu pendingTasks (hỗ trợ cả topic có dấu hai chấm và không dấu)
-            const cleanTopicKey = topic.replace(/[:\-]/g, '');
-            let matchedPendingKey: string | null = null;
-            if (state.pendingTasks[topic]) {
-                matchedPendingKey = topic;
-            } else {
-                matchedPendingKey = Object.keys(state.pendingTasks).find(
-                    k => k.replace(/[:\-]/g, '') === cleanTopicKey
-                ) || null;
-            }
-
-            if (matchedPendingKey && state.pendingTasks[matchedPendingKey].targetState === actualState) {
+            if (packet?.retain) return;
+            const ackData = JSON.parse(payload);
+            const canonical = [home.id, mac, topicParts[2], topicParts[3]].join('/');
+            if (!verifyRelayState(canonical, ackData, binding.get('digest'), Date.now())) return;
+            const time = Number(ackData.ts);
+            if (time <= (latestStateTime.get(canonical) ?? 0)) return;
+            const cutoff = Date.now() - 60_000;
+            for (const [key, ts] of latestStateTime) if (ts < cutoff) latestStateTime.delete(key);
+            latestStateTime.set(canonical, time);
+            const actualState = ackData.state;
+            const matchedPendingKey = canonical + '/state';
+            await recordDeviceState(canonical, actualState, 'mqtt_state');
+            const pending = state.pendingTasks[matchedPendingKey];
+            if (pending && pending.targetState === actualState && pending.nonce === ackData.nonce) {
                 console.log(`[SUCCESS] ✅ ESP32 đã BẬT/TẮT xong: ${baseTopic} -> ${actualState === '1' ? 'BẬT' : 'TẮT'}${ackData && ackData.cmdId ? ` (ACK cmdId: ${ackData.cmdId})` : ''}`);
 
                 const userId = topicParts[0];
@@ -426,104 +351,4 @@ export function setupMqttHandlers() {
             return;
         }
 
-        // 1.5 BÁO CÁO ĐỒNG BỘ TRẠNG THÁI TỪ ESP32 KHI CÓ MẠNG LẠI (BULK SYNC REPORT)
-        if (action === 'report' && topicParts[topicParts.length - 1] === 'sync') {
-            try {
-                const reportData = JSON.parse(payload);
-                if (Array.isArray(reportData.relays)) {
-                    // Cắt bỏ phần tử 'sync' để lấy base topic chuẩn của ESP32: userId/macAddress
-                    const actualPrefix = topicParts.slice(0, -1).join('/');
-                    reportData.relays.forEach((item: any) => {
-                        if (item.id && item.state !== undefined) {
-                            const devTopic = `${actualPrefix}/${item.room || 'default'}/${item.id}`;
-                            recordDeviceState(devTopic, item.state === '1' ? '1' : '0', 'esp_sync_report');
-                        }
-                    });
-                    console.log(`[BACKUP SYNC] 📥 Đã lưu báo cáo đồng bộ trạng thái thực tế từ ESP32 (${reportData.relays.length} thiết bị).`);
-                }
-            } catch (e) {}
-            return;
-        }
-
-        // 2. NGHE HẸN GIỜ BẬT
-        if (action === 'timer_on') {
-            const mins = parseInt(payload);
-            setTimer(baseTopic, '1', mins);
-        }
-
-        // 3. NGHE HẸN GIỜ TẮT
-        else if (action === 'timer_off') {
-            const mins = parseInt(payload);
-            setTimer(baseTopic, '0', mins);
-        }
-
-        // 4. NGHE LỊCH TRÌNH
-        else if (action === 'schedule') {
-            const parts = payload.split('|');
-            if (parts.length === 5) {
-                const scheduleId = parts[0];
-                const isActive = parts[4] === '1';
-                const uniqueScheduleKey = `${baseTopic.replace(/\//g, '___')}___${scheduleId}`;
-                
-                if (!isActive) {
-                    delete state.activeSchedules[uniqueScheduleKey];
-                    deleteScheduleFromFirebase(uniqueScheduleKey);
-                    console.log(`[SCHEDULE] ✅ Đã xóa lịch trình ${scheduleId} cho ${baseTopic}`);
-                } else {
-                    const scheduleData = {
-                        baseTopic: baseTopic,
-                        timeOn: parts[1], timeOff: parts[2], days: parts[3]
-                    };
-                    state.activeSchedules[uniqueScheduleKey] = {
-                        ...scheduleData,
-                        isTriggeredOn: false, isTriggeredOff: false
-                    };
-                    saveScheduleToFirebase(uniqueScheduleKey, scheduleData);
-                    console.log(`[SCHEDULE] 📅 Đã lưu lịch trình ${scheduleId} cho ${baseTopic} (RAM + Firebase)`);
-                }
-            }
-        }
-
-        // 5. NGHE TÍN HIỆU HARDWARE RESET / UNLINK TỪ ESP32 (Kiểm tra MAC xác thực)
-        else if ((action === 'hardware_reset' || action === 'reset') && payload === '1') {
-            const userId = topicParts[0];
-            const incomingMac = topicParts.length > 1 ? topicParts[1] : 'unknown';
-            console.log(`[RESET] 🚨 Nhận tín hiệu Reset/Unlink từ ESP32 (MAC: ${incomingMac}) của user ${userId}`);
-            
-            db.collection('users').doc(userId).get().then(userDoc => {
-                if (!userDoc.exists) {
-                    console.warn(`[RESET] ⚠️ Bỏ qua: User ${userId} không tồn tại.`);
-                    return;
-                }
-                const userData = userDoc.data() || {};
-                const expectedMac = userData.macAddress || '';
-                const cleanIncoming = incomingMac.replace(/[:\-]/g, '').toUpperCase();
-                const cleanExpected = expectedMac.replace(/[:\-]/g, '').toUpperCase();
-
-                if (!expectedMac || (cleanIncoming !== cleanExpected && incomingMac !== expectedMac) || incomingMac === 'unknown') {
-                    console.warn(`[RESET BLOCKED] ⛔ Từ chối reset: MAC gửi lên (${incomingMac}) không khớp với MAC đã đăng ký (${expectedMac}) của user ${userId}`);
-                    return;
-                }
-
-                userDoc.ref.update({
-                    macAddress: FieldValue.delete(),
-                    devices: []
-                }).then(() => {
-                    console.log(`[RESET] ✅ Đã xác thực MAC hợp lệ và hủy liên kết thiết bị cho user ${userId}`);
-                    
-                    const notificationVi = {
-                        title: 'Hủy liên kết Thiết Bị',
-                        body: 'Hub trung tâm đã được khôi phục cài đặt gốc bằng phím cứng và đã bị hủy liên kết khỏi tài khoản của bạn.'
-                    };
-                    const notificationEn = {
-                        title: 'Device Unlinked',
-                        body: 'The central hub has been factory reset via hardware button and unlinked from your account.'
-                    };
-                    sendPushToUserTokens(userId, notificationVi, notificationEn, false, false, 'important').catch(e => console.error(e));
-                }).catch(e => console.error("[RESET ERROR]", e));
-            }).catch(e => console.error("[RESET FETCH ERROR]", e));
-        }
-    });
 }
-
-export default setupMqttHandlers;

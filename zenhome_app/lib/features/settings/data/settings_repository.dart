@@ -1,3 +1,4 @@
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:ui';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
@@ -55,13 +56,9 @@ class SettingsRepository {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        final query = await FirebaseFirestore.instance
-            .collection('users')
-            .where('uid', isEqualTo: user.uid)
-            .limit(1)
-            .get();
-        if (query.docs.isNotEmpty) {
-          await query.docs.first.reference.set(
+        final primary = await HomeAccessService.findPrimary(user.uid);
+        if (primary != null) {
+          await primary.reference.set(
             {'language': langCode},
             SetOptions(merge: true),
           );

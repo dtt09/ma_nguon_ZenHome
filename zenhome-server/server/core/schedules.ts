@@ -1,3 +1,4 @@
+import { parseDeviceBaseTopic, resolveRegisteredDevice } from './deviceAuthorization';
 import cron from 'node-cron';
 import { db } from './firebase';
 import { state } from './state';
@@ -64,7 +65,7 @@ const formatTime = (t?: string | null) => t ? t.split(':').map(x => x.padStart(2
 // ==========================================
 // TÍNH TOÁN LỊCH TRÌNH TIẾP THEO (COUNTDOWN)
 // ==========================================
-export function getNextUpcomingSchedule() {
+export function getNextUpcomingSchedule(schedules = state.activeSchedules) {
     const { hour, minute, appDayIndex } = getCurrentVietnamTimeInfo();
     const currentTotalMin = parseInt(hour, 10) * 60 + parseInt(minute, 10);
     const dayNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
@@ -72,7 +73,7 @@ export function getNextUpcomingSchedule() {
     let closestSchedule: any = null;
     let minDeltaMinutes = Infinity;
 
-    for (const [key, schedule] of Object.entries(state.activeSchedules || {})) {
+    for (const [key, schedule] of Object.entries(schedules || {})) {
         const timeOnFormatted = formatTime(schedule.timeOn);
         const timeOffFormatted = formatTime(schedule.timeOff);
 
@@ -124,6 +125,7 @@ export function getNextUpcomingSchedule() {
 // CƠ CHẾ HỎI - TRẢ LỜI LỊCH TRÌNH (QUESTION - ANSWER ENGINE)
 // ==========================================
 export function askScheduleStatus(options: {
+    schedules?: typeof state.activeSchedules;
     targetTime?: string;
     targetDayIndex?: number;
     execute?: boolean;
@@ -141,11 +143,12 @@ export function askScheduleStatus(options: {
     const filterTopic = options.filterTopic || null;
     const callerTag = options.callerTag || '[CRON-QA]';
 
+    const schedules = options.schedules ?? state.activeSchedules;
     const matchedSchedules: any[] = [];
 
-    for (const [scheduleKey, schedule] of Object.entries(state.activeSchedules || {})) {
+    for (const [scheduleKey, schedule] of Object.entries(schedules || {})) {
         const baseTopic = schedule.baseTopic;
-        if (filterTopic && !baseTopic.includes(filterTopic)) continue;
+        if (filterTopic && baseTopic !== filterTopic) continue;
 
         const timeOnFormatted = formatTime(schedule.timeOn);
         const timeOffFormatted = formatTime(schedule.timeOff);
@@ -200,8 +203,8 @@ export function askScheduleStatus(options: {
         }
     }
 
-    const nextUpcoming = getNextUpcomingSchedule();
-    const totalActive = Object.keys(state.activeSchedules || {}).length;
+    const nextUpcoming = getNextUpcomingSchedule(schedules);
+    const totalActive = Object.keys(schedules || {}).length;
 
     return {
         success: true,
@@ -241,7 +244,11 @@ export async function loadSchedulesFromFirebase() {
 
         for (const doc of snapshot.docs) {
             const docId = doc.id;
-            const userId = docId.split('___')[0];
+            const saved = doc.data();
+            const topic = saved.baseTopic;
+            const parsed = parseDeviceBaseTopic(topic);
+            if (!parsed || !docId.startsWith(topic.replace(/\//g, '___') + '___')) continue;
+            const userId = parsed.homeId;
 
             let userExists = false;
             if (validUsers.has(userId)) {
@@ -266,7 +273,8 @@ export async function loadSchedulesFromFirebase() {
                 continue;
             }
 
-            newSchedules[docId] = doc.data() as any;
+            if (!await resolveRegisteredDevice(topic)) continue;
+            newSchedules[docId] = saved;
             newSchedules[docId].isTriggeredOn = false;
             newSchedules[docId].isTriggeredOff = false;
             loadedCount++;
@@ -298,7 +306,7 @@ export async function saveScheduleToFirebase(baseTopic: string, scheduleData: an
         const nextText = next ? ` (Kế tiếp: ${next.targetDayName} ${next.time} - ${next.action})` : '';
         console.log(`[CRON-QA] 📋 Đã lưu cấu hình lịch trình: ${baseTopic}${nextText}`);
     } catch (error) {
-        console.error("[FIREBASE ERROR] ❌ Lỗi lưu lịch trình:", error);
+        throw error;
     }
 }
 
@@ -311,7 +319,7 @@ export async function deleteScheduleFromFirebase(baseTopic: string) {
         }
         console.log(`[CRON-QA] 🗑️ Đã xóa lịch trình: ${baseTopic} (Đã dọn sạch Firestore & RAM)`);
     } catch (error) {
-        console.error("[FIREBASE ERROR] ❌ Lỗi xóa lịch trình:", error);
+        throw error;
     }
 }
 

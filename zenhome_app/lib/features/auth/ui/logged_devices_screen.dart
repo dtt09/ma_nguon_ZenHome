@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -33,14 +35,11 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
 
   Future<void> _fetchUsername() async {
     if (user != null) {
-      final query = await FirebaseFirestore.instance
-          .collection('users')
-          .where('uid', isEqualTo: user!.uid)
-          .get();
-      if (query.docs.isNotEmpty) {
+      final primary = await HomeAccessService.findPrimary(user!.uid);
+      if (primary != null) {
         if (mounted) {
           setState(() {
-            _username = query.docs.first.id;
+            _username = primary.id;
           });
         }
       }
@@ -90,7 +89,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                         border: Border.all(
                             color: zen.danger.withOpacity(0.32)),
                       ),
-                      child: Icon(Icons.phonelink_erase_rounded,
+                      child: Icon(LucideIcons.smartphone,
                           color: zen.danger, size: 24),
                     ),
                     const SizedBox(width: 12),
@@ -127,7 +126,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                     Expanded(
                       child: ZenGlassButton(
                         label: context.tr('btn_kick_device'),
-                        icon: Icons.logout_rounded,
+                        icon: LucideIcons.logOutDir,
                         isDanger: true,
                         onPressed: () => Navigator.pop(ctx, true),
                       ),
@@ -321,7 +320,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                   ),
                 ),
                 child: Icon(
-                  isApple ? Icons.apple : Icons.phone_android_rounded,
+                  isApple ? Icons.apple : LucideIcons.smartphone,
                   size: 26,
                   color: isCurrentDevice ? Colors.white : deviceAccent,
                 ),
@@ -352,7 +351,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                           Tooltip(
                             message: 'Trusted Device',
                             child: Icon(
-                              Icons.verified_user_rounded,
+                              LucideIcons.shieldCheck,
                               color: isDark ? zen.primaryAccent : zen.primary,
                               size: 18,
                             ),
@@ -406,14 +405,14 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                   : const Color(0xFFCBD5E1).withOpacity(0.55),
             ),
           ),
-          _buildMetaRow(Icons.location_on_outlined, location, mutedColor),
+          _buildMetaRow(LucideIcons.mapPin, location, mutedColor),
           _buildMetaRow(
-            Icons.login_rounded,
+            LucideIcons.logInDir,
             '${context.tr('last_login')} $lastLoginStr',
             mutedColor,
           ),
           _buildMetaRow(
-            Icons.access_time_rounded,
+            LucideIcons.clock,
             '${context.tr('last_access')} $lastAccessStr',
             mutedColor,
           ),
@@ -481,7 +480,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.logout_rounded,
+                      Icon(LucideIcons.logOutDir,
                           size: 14, color: zen.danger),
                       const SizedBox(width: 5),
                       Text(
@@ -525,7 +524,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.shield_outlined,
+                              LucideIcons.shield,
                               size: 14,
                               color: isDark ? zen.primaryAccent : zen.primary,
                             ),
@@ -595,7 +594,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                Icons.devices_other_rounded,
+                                LucideIcons.laptopMinimal,
                                 size: 46,
                                 color: isDark ? zen.primaryAccent : zen.primary,
                               ),

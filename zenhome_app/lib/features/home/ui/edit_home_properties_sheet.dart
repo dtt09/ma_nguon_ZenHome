@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,7 +143,7 @@ class _EditHomePropertiesContentState extends ConsumerState<_EditHomePropertiesC
                       padding: const EdgeInsets.all(8),
                       glowColor: primaryThemeColor,
                       surfaceColor: primaryThemeColor.withOpacity(0.16),
-                      child: Icon(Icons.palette_rounded, color: primaryThemeColor, size: 20),
+                      child: Icon(LucideIcons.palette, color: primaryThemeColor, size: 20),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -162,7 +163,7 @@ class _EditHomePropertiesContentState extends ConsumerState<_EditHomePropertiesC
               ),
               const SizedBox(width: 8),
               ZenGlassIconButton(
-                icon: Icons.close_rounded,
+                icon: LucideIcons.x,
                 size: 34,
                 iconSize: 18,
                 borderRadius: 11,
@@ -271,7 +272,7 @@ class _EditHomePropertiesContentState extends ConsumerState<_EditHomePropertiesC
                     decoration: zenGlassInputDecoration(
                       context,
                       hintText: context.tr('hint_home_name') ?? 'Ví dụ: Căn hộ Times City, Biệt thự...',
-                      prefixIcon: Icons.home_rounded,
+                      prefixIcon: LucideIcons.house,
                       accentColor: primaryThemeColor,
                       borderRadius: 16,
                     ),
@@ -421,7 +422,7 @@ class _EditHomePropertiesContentState extends ConsumerState<_EditHomePropertiesC
                               ],
                             ),
                             child: isSelected
-                                ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
+                                ? const Icon(LucideIcons.check, color: Colors.white, size: 22)
                                 : null,
                           ),
                         );
@@ -584,7 +585,7 @@ class _EditHomePropertiesContentState extends ConsumerState<_EditHomePropertiesC
               child: ZenGlassButton(
                 isLoading: _isSaving,
                 accentColor: primaryThemeColor,
-                icon: Icons.check_circle_rounded,
+                icon: LucideIcons.circleCheck,
                 label: context.tr('btn_save_changes') ?? 'Lưu thay đổi',
                 onPressed: _handleSave,
               ),

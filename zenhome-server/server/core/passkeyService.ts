@@ -13,19 +13,17 @@ import type {
 } from '@simplewebauthn/server';
 import { dbAll, dbGet, dbRun } from './database';
 
-let ephemeralJwtSecret: string | null = null;
 function getJwtSecret(): string {
-  const secret = process.env.JWT_ADMIN_SECRET?.trim() || process.env.ADMIN_API_SECRET?.trim();
-  if (secret && secret.length >= 32) {
-    return secret;
+  const secret = process.env.JWT_ADMIN_SECRET?.trim();
+  if (!secret || secret.length < 32) {
+    throw new Error('JWT_ADMIN_SECRET must be configured with at least 32 characters.');
   }
-  // ZH-CRIT-07: Loại bỏ hoàn toàn fallback tĩnh cố định trong code
-  if (!ephemeralJwtSecret) {
-    console.warn('[SECURITY WARNING] ⚠️ Không tìm thấy JWT_ADMIN_SECRET hoặc ADMIN_API_SECRET an toàn (>= 32 ký tự) trong .env! Tự động sinh khóa ngẫu nhiên tạm thời (256-bit CSPRNG).');
-    ephemeralJwtSecret = crypto.randomBytes(32).toString('hex');
-  }
-  return ephemeralJwtSecret;
+  return secret;
 }
+
+const JWT_ISSUER = 'zenhome-server';
+const JWT_AUDIENCE = 'zenhome-admin';
+const JWT_EXPIRES_IN = '15m';
 
 export interface AdminPasskeyRecord {
   id: string;
@@ -42,7 +40,8 @@ export interface AdminPasskeyRecord {
 export interface AdminTokenPayload {
   sub: string;
   role: 'admin';
-  authMethod: 'passkey';
+  authMethod: 'passkey' | 'master_session';
+  exp?: number;
   credentialId?: string;
   deviceName?: string;
 }
@@ -167,6 +166,8 @@ export async function countPasskeys(): Promise<number> {
 // CẤP PHÁT & KIỂM TRA ADMIN JWT (PASSKEY TOKEN)
 // ==========================================
 export function signAdminJwt(payload: { credentialId: string; deviceName: string }): string {
+  // Short-lived access tokens limit exposure; credential state is checked again
+  // during verification so deleting a passkey invalidates future sessions.
   return jwt.sign(
     {
       sub: 'admin',
@@ -176,19 +177,35 @@ export function signAdminJwt(payload: { credentialId: string; deviceName: string
       deviceName: payload.deviceName,
     },
     getJwtSecret(),
-    { expiresIn: '30d' } // Phiên đăng nhập Passkey an toàn 30 ngày
+    {
+      expiresIn: JWT_EXPIRES_IN,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    }
   );
 }
 
-export function verifyAdminJwt(token: string): AdminTokenPayload | null {
+export function signAdminSession(): string {
+  return jwt.sign({ sub: 'admin', role: 'admin', authMethod: 'master_session' }, getJwtSecret(), {
+    expiresIn: JWT_EXPIRES_IN, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, jwtid: crypto.randomUUID(),
+  });
+}
+
+export async function verifyAdminJwt(token: string): Promise<AdminTokenPayload | null> {
   try {
     if (isTokenRevoked(token)) {
       console.warn('[AUTH] ⛔ Từ chối Admin JWT: Token đã nằm trong Revocation List.');
       return null;
     }
-    const decoded = jwt.verify(token, getJwtSecret()) as any;
-    if (decoded && decoded.role === 'admin') {
-      return decoded as AdminTokenPayload;
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: ['HS256'],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    }) as AdminTokenPayload & { credentialId?: string };
+    if (decoded?.role === 'admin' && decoded.sub === 'admin' && decoded.authMethod === 'master_session') return decoded;
+    if (decoded && decoded.role === 'admin' && decoded.authMethod === 'passkey' && decoded.sub === 'admin' && decoded.credentialId) {
+      const credential = await getPasskeyById(decoded.credentialId);
+      if (credential) return decoded;
     }
   } catch {
     // Token không hợp lệ hoặc hết hạn
@@ -199,12 +216,12 @@ export function verifyAdminJwt(token: string): AdminTokenPayload | null {
 // ==========================================
 // XÁC ĐỊNH RP ID VÀ ORIGIN PHÙ HỢP
 // ==========================================
-export function getEffectiveRpID(hostHeader?: string): string {
-  if (!hostHeader) return 'localhost';
-  const hostname = hostHeader.split(':')[0].toLowerCase();
-  if (hostname === '127.0.0.1') return '127.0.0.1';
-  if (hostname === 'localhost') return 'localhost';
-  return hostname;
+export function getEffectiveRpID(_hostHeader?: string): string {
+  // Never reflect the request Host header into WebAuthn verification. Host is
+  // attacker-controlled behind misconfigured proxies and would create a new RP.
+  const configured = process.env.WEBAUTHN_RP_ID?.trim().toLowerCase();
+  if (configured && /^[a-z0-9.-]+$/.test(configured)) return configured;
+  return 'localhost';
 }
 
 // ZH-CRIT-08: Danh sách Whitelist cứng và từ cấu hình môi trường, cấm tự động phản chiếu reqOrigin
@@ -217,18 +234,14 @@ const ALLOWED_WEBAUTHN_ORIGINS = new Set<string>([
   'https://localhost:5000',
 ]);
 
-export function getEffectiveOrigins(reqOrigin?: string): string[] {
-  const origins = new Set<string>(ALLOWED_WEBAUTHN_ORIGINS);
-  const appOrigin = process.env.APP_ORIGIN?.trim() || process.env.CORS_ORIGIN?.trim();
-  if (appOrigin && appOrigin !== '*') {
-    appOrigin.split(',').forEach(o => {
-      const clean = o.trim();
-      if (clean) origins.add(clean);
-    });
+export function getEffectiveOrigins(_reqOrigin?: string): string[] {
+  const origins = new Set<string>();
+  const configured = process.env.WEBAUTHN_ORIGINS?.trim() || process.env.APP_ORIGIN?.trim();
+  if (configured && configured !== '*') {
+    configured.split(',').map((origin) => origin.trim()).filter(Boolean).forEach((origin) => origins.add(origin));
   }
-  // Chỉ chấp nhận reqOrigin nếu nó nằm trong danh sách whitelist
-  if (reqOrigin && origins.has(reqOrigin)) {
-    return [reqOrigin];
+  if (origins.size === 0) {
+    ALLOWED_WEBAUTHN_ORIGINS.forEach((origin) => origins.add(origin));
   }
   return Array.from(origins);
 }
@@ -236,33 +249,46 @@ export function getEffectiveOrigins(reqOrigin?: string): string[] {
 // ==========================================
 // CƠ CHẾ THU HỒI TOKEN & XOAY VÒNG API KEY (KEY ROTATION & REVOCATION LIST)
 // ==========================================
-const revokedTokensRegistry = new Set<string>();
+interface RevokedToken {
+  hash: string;
+  expiresAt: number;
+}
 
-/**
- * Thu hồi một Token JWT hoặc API Key (Đưa vào Revocation List)
- */
-export function revokeToken(tokenOrId: string, reason: string = 'logout_or_rotation'): void {
-  if (!tokenOrId) return;
-  const clean = tokenOrId.trim();
-  const hash = crypto.createHash('sha256').update(clean).digest('hex');
-  revokedTokensRegistry.add(clean);
-  revokedTokensRegistry.add(hash);
+const revokedTokensRegistry = new Map<string, RevokedToken>();
+const MAX_REVOKED_TOKENS = 10000;
+
+function tokenHash(tokenOrId: string): string {
+  return crypto.createHash('sha256').update(tokenOrId.trim()).digest('hex');
+}
+
+function cleanupRevokedTokens(now = Date.now()): void {
+  for (const [hash, item] of revokedTokensRegistry) {
+    if (item.expiresAt <= now) revokedTokensRegistry.delete(hash);
+  }
+  while (revokedTokensRegistry.size > MAX_REVOKED_TOKENS) {
+    const oldest = revokedTokensRegistry.keys().next().value as string | undefined;
+    if (!oldest) break;
+    revokedTokensRegistry.delete(oldest);
+  }
+}
+
+/** Store only a digest and bound its lifetime to the access-token lifetime. */
+export function revokeToken(tokenOrId: string, reason: string = 'logout_or_rotation', expiresAt = Date.now() + 60 * 60_000): void {
+  if (!tokenOrId?.trim()) return;
+  cleanupRevokedTokens();
+  const hash = tokenHash(tokenOrId);
+  revokedTokensRegistry.set(hash, { hash, expiresAt });
   console.log(`[AUTH REVOCATION] 🔒 Đã thu hồi token/key (Lý do: ${reason}, Hash: ${hash.slice(0, 12)}...)`);
 }
 
-/**
- * Kiểm tra xem Token hoặc API Key đã bị thu hồi chưa
- */
 export function isTokenRevoked(tokenOrId?: string): boolean {
-  if (!tokenOrId) return false;
-  const clean = tokenOrId.trim();
-  const hash = crypto.createHash('sha256').update(clean).digest('hex');
-  return revokedTokensRegistry.has(clean) || revokedTokensRegistry.has(hash);
+  if (!tokenOrId?.trim()) return false;
+  cleanupRevokedTokens();
+  const hash = tokenHash(tokenOrId);
+  return revokedTokensRegistry.has(hash);
 }
 
-/**
- * Lấy số lượng token đã bị thu hồi trong RAM
- */
 export function getRevokedTokensCount(): number {
+  cleanupRevokedTokens();
   return revokedTokensRegistry.size;
 }

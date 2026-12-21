@@ -1,17 +1,19 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:convert';
+import 'package:zenhome_app/core/services/backend_http.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/providers/theme_provider.dart';
 import 'package:zenhome_app/core/widgets/animations/telegram_theme_transition.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:flutter/material.dart';
+import 'appearance_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:zenhome_app/core/services/session_manager.dart';
 import 'package:zenhome_app/core/utils/helpers.dart';
@@ -57,7 +59,7 @@ class SettingsScreen extends ConsumerWidget {
       confirmText: context.tr('btn_logout'),
       cancelText: context.tr('btn_cancel'),
       isDanger: true,
-      icon: Icons.logout_rounded,
+      icon: LucideIcons.logOutDir,
       onConfirm: () async {
         final localNet = ref.read(localNetworkServiceProvider);
         final homeConfig = ref.read(homeConfigProvider);
@@ -72,7 +74,7 @@ class SettingsScreen extends ConsumerWidget {
 
         // Xóa sạch toàn bộ khóa bảo mật Zero-Knowledge khỏi Secure Storage
         try {
-          const FlutterSecureStorage().deleteAll();
+          await const FlutterSecureStorage().deleteAll();
         } catch (_) {}
 
         await FirebaseAuth.instance.signOut();
@@ -94,8 +96,8 @@ class SettingsScreen extends ConsumerWidget {
 
 
   // Hàm xử lý rời khỏi nhà
-  void _handleLeaveHome(BuildContext context, WidgetRef ref, String? ownerUsername, String? ownerId) {
-    if (ownerUsername == null || ownerUsername.isEmpty) return;
+  void _handleLeaveHome(BuildContext context, WidgetRef ref, String ownerId) {
+    if (ownerId.isEmpty) return;
     
     showPremiumConfirmDialog(
       context: context,
@@ -104,40 +106,13 @@ class SettingsScreen extends ConsumerWidget {
       confirmText: context.tr('btn_leave_home') ?? 'Rời khỏi',
       cancelText: context.tr('btn_cancel') ?? 'Hủy',
       isDanger: true,
-      icon: Icons.exit_to_app,
+      icon: LucideIcons.logOutDir,
       onConfirm: () async {
         try {
           final currentUser = FirebaseAuth.instance.currentUser;
           if (currentUser == null) return;
           
-          String? currentUsername;
-          final userQuery = await FirebaseFirestore.instance.collection('users').where('uid', isEqualTo: currentUser.uid).get();
-          if (userQuery.docs.isNotEmpty) {
-            currentUsername = userQuery.docs.first.id;
-          }
-          if (currentUsername == null) return;
-
-          // Xóa mình khỏi danh sách của chủ nhà
-          try {
-            final Map<String, dynamic> leaveUpdates = {
-              'sharedWith': FieldValue.arrayRemove([currentUsername]),
-              'automationEditors': FieldValue.arrayRemove([currentUsername]),
-              'disabledMembers': FieldValue.arrayRemove([currentUsername]),
-            };
-            if (currentUser.uid.isNotEmpty) {
-              leaveUpdates['sharedUids'] = FieldValue.arrayRemove([currentUser.uid]);
-              leaveUpdates['disabledUids'] = FieldValue.arrayRemove([currentUser.uid]);
-            }
-            await FirebaseFirestore.instance.collection('users').doc(ownerUsername).update(leaveUpdates);
-          } catch (e) {
-            debugPrint('Error leaving owner document: $e');
-          }
-          
-          // Xóa liên kết chủ nhà ở bản thân
-          await FirebaseFirestore.instance.collection('users').doc(currentUsername).update({
-            'ownerUsername': FieldValue.delete(),
-            'ownerEmail': FieldValue.delete()
-          });
+          await HomeAccessService.membership(ownerId, 'leave');
 
           // Hủy đăng ký FCM Topic
           try {
@@ -151,10 +126,6 @@ class SettingsScreen extends ConsumerWidget {
           // Ngắt kết nối và giải phóng mạng cục bộ & Bluetooth Low Energy
           ref.read(localNetworkServiceProvider).stopMonitoring();
           BleLocalService().stop();
-          try {
-            const FlutterSecureStorage().deleteAll();
-          } catch (_) {}
-
           // Xóa nhà này khỏi danh sách và quay về MainLayout
           final provider = ref.read(homeConfigProvider);
           final remainingHomes = provider.availableHomes.where((h) => h.userId != ownerId).toList();
@@ -284,7 +255,8 @@ class SettingsScreen extends ConsumerWidget {
                       Text(
                         context.tr('setting_title'),
                         style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-                      ).animate().slideY(begin: -0.2, end: 0),
+                      ),
+
                       const SizedBox(height: 22),
 
                       // --- GROUP 1: TÀI KHOẢN (PROFILE HERO GLASS CARD 2.0) ---
@@ -313,7 +285,7 @@ class SettingsScreen extends ConsumerWidget {
                                 gradient: zen.brandHero,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: zen.primary.withOpacity(isDark ? 0.42 : 0.25),
+                                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
                                     blurRadius: 14,
                                     offset: const Offset(0, 4),
                                   ),
@@ -357,8 +329,8 @@ class SettingsScreen extends ConsumerWidget {
                                       children: [
                                         Icon(
                                           activeConfig.role == 'owner'
-                                              ? Icons.verified_user_rounded
-                                              : Icons.home_rounded,
+                                              ? LucideIcons.shieldCheck
+                                              : LucideIcons.house,
                                           size: 12.5,
                                           color: isDark ? zen.primaryAccent : zen.primary,
                                         ),
@@ -392,14 +364,15 @@ class SettingsScreen extends ConsumerWidget {
                                   ? Colors.white.withOpacity(0.08)
                                   : Colors.white.withOpacity(0.68),
                               child: Icon(
-                                Icons.arrow_forward_ios_rounded,
+                                LucideIcons.chevronRightDir,
                                 size: 14,
                                 color: isDark ? zen.primaryAccent : zen.primary,
                               ),
                             ),
                           ],
                         ),
-                      ).animate(delay: 100.ms).fade(duration: 400.ms).slideX(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuart),
+                      ),
+
                       const SizedBox(height: 25),
 
                       // --- GROUP 2: CÀI ĐẶT CHUNG ---
@@ -411,7 +384,8 @@ class SettingsScreen extends ConsumerWidget {
                           letterSpacing: 0.3,
                           color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                         ),
-                      ).animate(delay: 200.ms).fade(duration: 400.ms),
+                      ),
+
                       const SizedBox(height: 10),
                       ZenGlassCard(
                         borderRadius: 24,
@@ -428,7 +402,7 @@ class SettingsScreen extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(
-                                  Icons.home_work_rounded,
+                                  LucideIcons.building2,
                                   color: isDark ? zen.primaryAccent : zen.primary,
                                   size: 22,
                                 ),
@@ -441,7 +415,7 @@ class SettingsScreen extends ConsumerWidget {
                                 '${activeConfig.homeName} • ${context.l10n.homes_count(ref.watch(homeConfigProvider).availableHomes.length)}',
                                 style: TextStyle(fontSize: 12.5, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                               onTap: () => showHomeSwitcherBottomSheet(context, ref),
                             ),
                             Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
@@ -454,449 +428,72 @@ class SettingsScreen extends ConsumerWidget {
                                     color: Colors.orange.withOpacity(0.14),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: const Icon(Icons.group_add_rounded, color: Colors.orange, size: 22),
+                                  child: const Icon(LucideIcons.userRoundPlus, color: Colors.orange, size: 22),
                                 ),
                                 title: Text(context.tr('family_members'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MemberScreen())),
                               ),
                               Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
                             ],
 
                             // --- NÚT CHỌN THEME 3 NẤC (FROSTED GLASS CAPSULE 2.0) ---
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: zen.primary.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(
-                                  currentThemeMode == ThemeMode.light
-                                      ? Icons.light_mode_rounded
-                                      : (currentThemeMode == ThemeMode.dark
-                                          ? Icons.dark_mode_rounded
-                                          : Icons.brightness_auto_rounded),
-                                  color: isDark ? zen.primaryAccent : zen.primary,
-                                  size: 22,
-                                ),
+                            AppearancePreferences(
+                              mode: currentThemeMode,
+                              language: currentLang,
+                              onThemeChanged: (mode, center) => _changeThemeWithTelegramTransition(
+                                context, mode, currentThemeMode, ref, center,
                               ),
-                              title: Text(context.tr('theme_mode'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                              trailing: ZenLiquidGlass(
-                                width: 144,
-                                height: 40,
-                                borderRadius: 22,
-                                blurSigma: 0,
-                                rimWidth: 1.1,
-                                surfaceColor: isDark
-                                    ? Colors.white.withOpacity(0.06)
-                                    : Colors.white.withOpacity(0.58),
-                                customShadows: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(isDark ? 0.24 : 0.04),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                                child: Stack(
-                                  children: [
-                                    // Glowing Active Droplet Pill Đồng Bộ Menu Chính
-                                    AnimatedAlign(
-                                      duration: const Duration(milliseconds: 340),
-                                      curve: Curves.easeOutBack,
-                                      alignment: currentThemeMode == ThemeMode.light
-                                          ? Alignment.centerLeft
-                                          : (currentThemeMode == ThemeMode.system
-                                              ? Alignment.center
-                                              : Alignment.centerRight),
-                                      child: FractionallySizedBox(
-                                        widthFactor: 1 / 3,
-                                        child: Container(
-                                          margin: const EdgeInsets.all(3.0),
-                                          decoration: BoxDecoration(
-                                            gradient: zen.navPillGradient,
-                                            borderRadius: BorderRadius.circular(18),
-                                            border: Border.all(
-                                              color: Colors.white.withOpacity(isDark ? 0.45 : 0.65),
-                                              width: 1.1,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: zen.primary.withOpacity(isDark ? 0.42 : 0.25),
-                                                blurRadius: 12,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    // Action Options
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTapDown: (details) {
-                                              _changeThemeWithTelegramTransition(
-                                                context,
-                                                ThemeMode.light,
-                                                currentThemeMode,
-                                                ref,
-                                                details.globalPosition,
-                                              );
-                                            },
-                                            child: Center(
-                                              child: AnimatedScale(
-                                                scale: currentThemeMode == ThemeMode.light ? 1.15 : 0.92,
-                                                duration: const Duration(milliseconds: 240),
-                                                curve: Curves.easeOutBack,
-                                                child: Icon(
-                                                  Icons.light_mode_rounded,
-                                                  size: 18,
-                                                  color: currentThemeMode == ThemeMode.light
-                                                      ? Colors.white
-                                                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTapDown: (details) {
-                                              _changeThemeWithTelegramTransition(
-                                                context,
-                                                ThemeMode.system,
-                                                currentThemeMode,
-                                                ref,
-                                                details.globalPosition,
-                                              );
-                                            },
-                                            child: Center(
-                                              child: AnimatedScale(
-                                                scale: currentThemeMode == ThemeMode.system ? 1.15 : 0.92,
-                                                duration: const Duration(milliseconds: 240),
-                                                curve: Curves.easeOutBack,
-                                                child: Icon(
-                                                  Icons.brightness_auto_rounded,
-                                                  size: 18,
-                                                  color: currentThemeMode == ThemeMode.system
-                                                      ? Colors.white
-                                                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTapDown: (details) {
-                                              _changeThemeWithTelegramTransition(
-                                                context,
-                                                ThemeMode.dark,
-                                                currentThemeMode,
-                                                ref,
-                                                details.globalPosition,
-                                              );
-                                            },
-                                            child: Center(
-                                              child: AnimatedScale(
-                                                scale: currentThemeMode == ThemeMode.dark ? 1.15 : 0.92,
-                                                duration: const Duration(milliseconds: 240),
-                                                curve: Curves.easeOutBack,
-                                                child: Icon(
-                                                  Icons.dark_mode_rounded,
-                                                  size: 18,
-                                                  color: currentThemeMode == ThemeMode.dark
-                                                      ? Colors.white
-                                                      : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              onLanguageChanged: (language) {
+                                if (currentLang == language) return;
+                                HapticFeedback.selectionClick();
+                                ref.read(localeNotifierProvider.notifier).setLocale(language);
+                              },
                             ),
-
                             Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
 
-                            // --- NÚT ĐỔI NGÔN NGỮ (FROSTED GLASS CAPSULE 2.0) ---
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: AppColors.cyanGlow.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(Icons.translate_rounded, color: AppColors.cyanGlow, size: 22),
-                              ),
-                              title: Text(context.tr('language'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                              trailing: ZenLiquidGlass(
-                                width: 126,
-                                height: 40,
-                                borderRadius: 22,
-                                blurSigma: 0,
-                                rimWidth: 1.1,
-                                surfaceColor: isDark
-                                    ? Colors.white.withOpacity(0.06)
-                                    : Colors.white.withOpacity(0.58),
-                                customShadows: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(isDark ? 0.24 : 0.04),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                                child: Stack(
+                            ExpansionTile(
+                              key: const PageStorageKey('settings-color-palette'),
+                              shape: const Border(),
+                              collapsedShape: const Border(),
+                              expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+                                  ? AnimationStyle.noAnimation
+                                  : const AnimationStyle(duration: Duration(milliseconds: 180)),
+                              leading: Icon(currentPresetConfig.icon, color: currentPresetConfig.primaryLight),
+                              title: Text(context.tr('theme_preset_title')),
+                              subtitle: Text(isEng ? currentPresetConfig.titleEn : currentPresetConfig.titleVi),
+                              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              expandedAlignment: AlignmentDirectional.centerStart,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
                                   children: [
-                                    // Glowing Active Droplet Pill Đồng Bộ Menu Chính
-                                    AnimatedAlign(
-                                      duration: const Duration(milliseconds: 340),
-                                      curve: Curves.easeOutBack,
-                                      alignment: !isEng ? Alignment.centerLeft : Alignment.centerRight,
-                                      child: FractionallySizedBox(
-                                        widthFactor: 0.5,
-                                        child: Container(
-                                          margin: const EdgeInsets.all(3.0),
+                                    for (final preset in ThemePresetConfig.presets)
+                                      ChoiceChip(
+                                        avatar: DecoratedBox(
                                           decoration: BoxDecoration(
-                                            gradient: zen.navPillGradient,
-                                            borderRadius: BorderRadius.circular(18),
-                                            border: Border.all(
-                                              color: Colors.white.withOpacity(isDark ? 0.45 : 0.65),
-                                              width: 1.1,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: zen.primary.withOpacity(isDark ? 0.42 : 0.25),
-                                                blurRadius: 12,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
+                                            shape: BoxShape.circle,
+                                            gradient: preset.brandHero,
                                           ),
+                                          child: const SizedBox.square(dimension: 18),
                                         ),
+                                        selected: preset.preset == currentPreset,
+                                        label: Text(isEng ? preset.titleEn : preset.titleVi),
+                                        onSelected: (selected) {
+                                          if (!selected || preset.preset == currentPreset) return;
+                                          HapticFeedback.selectionClick();
+                                          ref.read(themePresetNotifierProvider.notifier).setThemePreset(preset.preset);
+                                        },
                                       ),
-                                    ),
-                                    // Action Options
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap: () async {
-                                              if (!isEng) return;
-                                              HapticFeedback.selectionClick();
-                                              await ref.read(localeNotifierProvider.notifier).setLocale('vi');
-                                            },
-                                            child: Center(
-                                              child: AnimatedScale(
-                                                scale: !isEng ? 1.08 : 0.94,
-                                                duration: const Duration(milliseconds: 240),
-                                                curve: Curves.easeOutBack,
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    const Text('🇻🇳', style: TextStyle(fontSize: 13)),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      'VN',
-                                                      style: TextStyle(
-                                                        fontSize: 12.5,
-                                                        fontWeight: !isEng ? FontWeight.w800 : FontWeight.w600,
-                                                        color: !isEng
-                                                            ? Colors.white
-                                                            : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap: () async {
-                                              if (isEng) return;
-                                              HapticFeedback.selectionClick();
-                                              await ref.read(localeNotifierProvider.notifier).setLocale('en');
-                                            },
-                                            child: Center(
-                                              child: AnimatedScale(
-                                                scale: isEng ? 1.08 : 0.94,
-                                                duration: const Duration(milliseconds: 240),
-                                                curve: Curves.easeOutBack,
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    const Text('🇬🇧', style: TextStyle(fontSize: 13)),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      'EN',
-                                                      style: TextStyle(
-                                                        fontSize: 12.5,
-                                                        fontWeight: isEng ? FontWeight.w800 : FontWeight.w600,
-                                                        color: isEng
-                                                            ? Colors.white
-                                                            : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
                                   ],
                                 ),
-                              ),
-                            ),
-
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-                            
-                            // --- CÁ NHÂN HÓA BẢNG MÀU CHỦ ĐỀ (THEME PRESETS) ---
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(9),
-                                          decoration: BoxDecoration(
-                                            gradient: currentPresetConfig.brandHero,
-                                            borderRadius: BorderRadius.circular(14),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: currentPresetConfig.primary.withOpacity(0.35),
-                                                blurRadius: 8,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Icon(currentPresetConfig.icon, color: Colors.white, size: 22),
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                context.tr('theme_preset_title'),
-                                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                isEng ? currentPresetConfig.titleEn : currentPresetConfig.titleVi,
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: currentPresetConfig.primaryLight,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  // Danh sách các viên ngọc màu Liquid Glass Chủ đề
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const BouncingScrollPhysics(),
-                                    padding: const EdgeInsets.only(left: 16, right: 24, top: 4, bottom: 6),
-                                    clipBehavior: Clip.none,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.start,
-                                      children: ThemePresetConfig.presets.map((cfg) {
-                                        final isSelected = cfg.preset == currentPreset;
-                                        return GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            if (isSelected) return;
-                                            HapticFeedback.mediumImpact();
-                                            ref.read(themePresetNotifierProvider.notifier).setThemePreset(cfg.preset);
-                                          },
-                                          child: Container(
-                                            width: 58,
-                                            margin: const EdgeInsets.only(right: 10),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                AnimatedContainer(
-                                                  duration: const Duration(milliseconds: 250),
-                                                  curve: Curves.easeOutCubic,
-                                                  width: 44,
-                                                  height: 44,
-                                                  decoration: BoxDecoration(
-                                                    gradient: cfg.brandHero,
-                                                    borderRadius: BorderRadius.circular(14),
-                                                    border: Border.all(
-                                                      color: isSelected ? Colors.white : Colors.white.withOpacity(0.2),
-                                                      width: isSelected ? 2.5 : 1,
-                                                    ),
-                                                    boxShadow: [
-                                                      if (isSelected)
-                                                        BoxShadow(
-                                                          color: cfg.primary.withOpacity(0.6),
-                                                          blurRadius: 12,
-                                                          spreadRadius: 1,
-                                                          offset: const Offset(0, 3),
-                                                        )
-                                                      else
-                                                        BoxShadow(
-                                                          color: Colors.black.withOpacity(isDark ? 0.3 : 0.08),
-                                                          blurRadius: 4,
-                                                          offset: const Offset(0, 2),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                  child: isSelected
-                                                      ? const Center(
-                                                          child: Icon(Icons.check_rounded, color: Colors.white, size: 22),
-                                                        )
-                                                      : null,
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  isEng ? cfg.titleEn.split(' ').first : cfg.titleVi.split(' ').first,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.visible,
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                                    color: isSelected
-                                                        ? (isDark ? Colors.white : AppColors.lightText)
-                                                        : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              ],
                             ),
                           ],
                         ),
-                    ).animate(delay: 250.ms).fade(duration: 400.ms).slideX(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuart),
+                    ),
+
                   const SizedBox(height: 25),
                   
                   // --- GROUP 3: HỆ THỐNG ESP32 ---
@@ -909,7 +506,8 @@ class SettingsScreen extends ConsumerWidget {
                         letterSpacing: 0.3,
                         color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                       ),
-                    ).animate(delay: 300.ms).fade(duration: 400.ms),
+                    ),
+
                     const SizedBox(height: 10),
                     ZenGlassCard(
                       borderRadius: 24,
@@ -925,7 +523,7 @@ class SettingsScreen extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Icon(
-                                    Icons.wifi_find_rounded,
+                                    LucideIcons.search,
                                     size: 22,
                                     color: isDark ? zen.primaryAccent : zen.primary,
                                   ),
@@ -943,7 +541,7 @@ class SettingsScreen extends ConsumerWidget {
                                     color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                   ),
                                 ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                                 onTap: () async {
                                   final isLinked = activeConfig.macAddress.isNotEmpty && activeConfig.macAddress != 'unknown_mac';
                                   if (isLinked) {
@@ -970,7 +568,7 @@ class SettingsScreen extends ConsumerWidget {
                                                   ],
                                                 ),
                                                 child: const Icon(
-                                                  Icons.settings_suggest_rounded,
+                                                  LucideIcons.slidersHorizontal,
                                                   color: Colors.white,
                                                   size: 22,
                                                 ),
@@ -998,7 +596,7 @@ class SettingsScreen extends ConsumerWidget {
                                             child: Row(
                                               children: [
                                                 Icon(
-                                                  Icons.memory_rounded,
+                                                  LucideIcons.cpu,
                                                   size: 20,
                                                   color: isDark ? zen.primaryAccent : zen.primary,
                                                 ),
@@ -1027,14 +625,14 @@ class SettingsScreen extends ConsumerWidget {
                                           const SizedBox(height: 20),
                                           ZenGlassButton(
                                             label: context.tr('reconfig_wifi_mqtt'),
-                                            icon: Icons.settings_suggest_rounded,
+                                            icon: LucideIcons.slidersHorizontal,
                                             isPrimary: true,
                                             onPressed: () => Navigator.pop(ctx, 'setup'),
                                           ),
                                           const SizedBox(height: 10),
                                           ZenGlassButton(
                                             label: context.tr('unlink_hub_menu_title'),
-                                            icon: Icons.link_off_rounded,
+                                            icon: LucideIcons.unlink,
                                             isPrimary: false,
                                             isDanger: true,
                                             onPressed: () => Navigator.pop(ctx, 'unlink'),
@@ -1114,34 +712,32 @@ class SettingsScreen extends ConsumerWidget {
                                       );
                                       if (!confirmed) return;
 
-                                      // 4. Bắn tín hiệu boot lại và reset ESP32 từ xa qua MQTT
+                                      final previousMac = activeConfig.macAddress;
                                       LoadingOverlay.show(context);
                                       try {
+                                        final base = await AppUpdateService.getLiveServerBaseUrl();
+                                        final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+                                        if (!AppUpdateService.isSecureUrl(base) || token == null) {
+                                          throw StateError('Không thể xác thực kết nối tới máy chủ.');
+                                        }
+                                        final headers = {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
+                                        final body = jsonEncode({'userId': activeConfig.userId, 'macAddress': previousMac});
                                         if (isEspOnline) {
-                                          final resetPayload = jsonEncode({
-                                            'action': 'factory_reset',
-                                            'admin_pass': activeConfig.adminPass ?? 'admin',
-                                            'timestamp': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                                          });
-                                          ref.read(mqttRepositoryProvider).publishCmd('${activeConfig.mqttPrefix}/system/reset', resetPayload);
-                                          await Future.delayed(const Duration(milliseconds: 600));
+                                          final reset = await backendHttp.post(Uri.parse('$base/api/v1/hub/reset'), headers: headers, body: body)
+                                              .timeout(const Duration(seconds: 10));
+                                          if (reset.statusCode != 202) throw StateError('Máy chủ chưa gửi được lệnh reset cho Hub.');
                                         }
+                                        final unlink = await backendHttp.post(Uri.parse('$base/api/v1/hub/unlink'), headers: headers, body: body)
+                                            .timeout(const Duration(seconds: 10));
+                                        if (unlink.statusCode != 200) throw StateError('Máy chủ chưa xác nhận hủy liên kết Hub.');
+                                        activeConfig.macAddress = '';
+                                        await ref.read(homeConfigProvider).saveConfigToStorage(activeConfig);
                                       } catch (e) {
-                                        debugPrint('Lỗi publish reset mqtt: $e');
-                                      }
-
-                                      // 5. Cập nhật gỡ MAC trong Local và Firestore
-                                      String previousMac = activeConfig.macAddress;
-                                      activeConfig.macAddress = '';
-                                      await ref.read(homeConfigProvider).saveConfigToStorage(activeConfig);
-                                      try {
-                                        if (activeConfig.userId != 'guest' && activeConfig.userId.isNotEmpty) {
-                                          await FirebaseFirestore.instance.collection('users').doc(activeConfig.userId).set({
-                                            'macAddress': '',
-                                          }, SetOptions(merge: true));
+                                        if (context.mounted) {
+                                          LoadingOverlay.hide();
+                                          await showZaloPayWarningDialog(context, title: 'Hủy liên kết chưa hoàn tất', message: e.toString());
                                         }
-                                      } catch (e) {
-                                        debugPrint('Lỗi cập nhật Firestore macAddress: $e');
+                                        return;
                                       }
                                       LoadingOverlay.hide();
 
@@ -1203,7 +799,7 @@ class SettingsScreen extends ConsumerWidget {
                                     color: Colors.amber.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: const Icon(Icons.restart_alt_rounded, color: Colors.amber, size: 22),
+                                  child: const Icon(LucideIcons.rotateCcw, color: Colors.amber, size: 22),
                                 ),
                                 title: Text(context.tr('restart_hub_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                                 subtitle: Text(
@@ -1213,7 +809,7 @@ class SettingsScreen extends ConsumerWidget {
                                     color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                   ),
                                 ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                                 onTap: () async {
                                   final isLinked = activeConfig.macAddress.isNotEmpty && activeConfig.macAddress != 'unknown_mac';
                                   if (!isLinked) {
@@ -1287,7 +883,7 @@ class SettingsScreen extends ConsumerWidget {
                                     color: const Color(0xFF0284C7).withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: const Icon(Icons.system_update_alt_rounded, color: Color(0xFF0284C7), size: 22),
+                                  child: const Icon(LucideIcons.download, color: Color(0xFF0284C7), size: 22),
                                 ),
                                 title: Text(context.tr('hub_ota_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                                 subtitle: Text(
@@ -1297,7 +893,7 @@ class SettingsScreen extends ConsumerWidget {
                                     color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                   ),
                                 ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                                 onTap: () => EspOtaDialog.startOtaProcess(context, ref, activeConfig),
                               ),
                               Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
@@ -1310,10 +906,10 @@ class SettingsScreen extends ConsumerWidget {
                                     color: Colors.redAccent.withOpacity(0.12),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.redAccent, size: 22),
+                                  child: const Icon(LucideIcons.shieldUser, color: Colors.redAccent, size: 22),
                                 ),
                                 title: Text(context.tr('tech_area'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                                 onTap: () {
                                   if (activeConfig.macAddress == 'unknown_mac' || activeConfig.macAddress.isEmpty) {
                                     Navigator.push(context, MaterialPageRoute(builder: (context) => const DeviceMappingScreen()));
@@ -1324,7 +920,8 @@ class SettingsScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
-                    ).animate(delay: 350.ms).fade(duration: 400.ms).slideX(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuart),
+                    ),
+
                   ],
                   
                   // --- GROUP 4: THÀNH VIÊN RỜI NHÀ ---
@@ -1337,7 +934,8 @@ class SettingsScreen extends ConsumerWidget {
                         letterSpacing: 0.3,
                         color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                       ),
-                    ).animate(delay: 400.ms).fade(duration: 400.ms),
+                    ),
+
                     const SizedBox(height: 10),
                     ZenGlassCard(
                       borderRadius: 24,
@@ -1352,16 +950,17 @@ class SettingsScreen extends ConsumerWidget {
                             color: zen.danger.withOpacity(0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: Icon(Icons.exit_to_app_rounded, color: zen.danger, size: 22),
+                          child: Icon(LucideIcons.logOutDir, color: zen.danger, size: 22),
                         ),
                         title: Text(
                           context.tr('btn_leave_home') ?? 'Rời khỏi nhà này',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: zen.danger),
                         ),
-                        trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: zen.danger),
-                        onTap: () => _handleLeaveHome(context, ref, activeConfig.ownerEmail, activeConfig.userId),
+                        trailing: Icon(LucideIcons.chevronRightDir, size: 14, color: zen.danger),
+                        onTap: () => _handleLeaveHome(context, ref, activeConfig.userId),
                       ),
-                    ).animate().slideX(begin: 0.1, end: 0),
+                    ),
+
                   ],
 
                   // --- GROUP: XÓA NGÔI NHÀ PHỤ HIỆN TẠI (CHO CHỦ SỞ HỮU) ---
@@ -1375,7 +974,8 @@ class SettingsScreen extends ConsumerWidget {
                         letterSpacing: 0.3,
                         color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                       ),
-                    ).animate(delay: 400.ms).fade(duration: 400.ms),
+                    ),
+
                     const SizedBox(height: 10),
                     ZenGlassCard(
                       borderRadius: 24,
@@ -1390,7 +990,7 @@ class SettingsScreen extends ConsumerWidget {
                             color: zen.danger.withOpacity(0.14),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: Icon(Icons.delete_forever_rounded, color: zen.danger, size: 22),
+                          child: Icon(LucideIcons.trash2, color: zen.danger, size: 22),
                         ),
                         title: Text(
                           context.tr('delete_this_sub_home') ?? 'Xóa ngôi nhà phụ này',
@@ -1400,10 +1000,11 @@ class SettingsScreen extends ConsumerWidget {
                           'Xóa vĩnh viễn ${activeConfig.homeName} và trở về nhà chính',
                           style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
                         ),
-                        trailing: Icon(Icons.arrow_forward_ios_rounded, size: 14, color: zen.danger),
+                        trailing: Icon(LucideIcons.chevronRightDir, size: 14, color: zen.danger),
                         onTap: () => _handleDeleteCurrentSubHome(context, ref, activeConfig),
                       ),
-                    ).animate().slideX(begin: 0.1, end: 0),
+                    ),
+
                   ],
 
                   // --- GROUP: CẬP NHẬT & PHIÊN BẢN ỨNG DỤNG ---
@@ -1416,7 +1017,8 @@ class SettingsScreen extends ConsumerWidget {
                       letterSpacing: 0.3,
                       color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                     ),
-                  ).animate(delay: 420.ms).fade(duration: 400.ms),
+                  ),
+
                   const SizedBox(height: 10),
                   ZenGlassCard(
                     borderRadius: 24,
@@ -1432,7 +1034,7 @@ class SettingsScreen extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(
-                                  Icons.system_update_rounded,
+                                  LucideIcons.smartphone,
                                   color: isDark ? zen.primaryAccent : zen.primary,
                                   size: 22,
                                 ),
@@ -1494,7 +1096,7 @@ class SettingsScreen extends ConsumerWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.refresh_rounded, size: 14, color: isDark ? zen.primaryAccent : zen.primary),
+                                    Icon(LucideIcons.refreshCw, size: 14, color: isDark ? zen.primaryAccent : zen.primary),
                                     const SizedBox(width: 4),
                                     Text(
                                       context.tr('btn_check'),
@@ -1519,7 +1121,7 @@ class SettingsScreen extends ConsumerWidget {
                                   color: AppColors.purpleGlow.withOpacity(0.14),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: const Icon(Icons.article_rounded, color: AppColors.purpleGlow, size: 22),
+                                child: const Icon(LucideIcons.fileText, color: AppColors.purpleGlow, size: 22),
                               ),
                               title: Text(
                                 context.tr('version_changelog_title'),
@@ -1529,7 +1131,7 @@ class SettingsScreen extends ConsumerWidget {
                                 context.tr('version_changelog_desc'),
                                 style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                               onTap: () {
                                 Navigator.push(
                                   context,
@@ -1545,7 +1147,7 @@ class SettingsScreen extends ConsumerWidget {
                                   color: AppColors.amberGlow.withOpacity(0.14),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: const Icon(Icons.bug_report_rounded, color: AppColors.amberGlow, size: 22),
+                                child: const Icon(LucideIcons.bug, color: AppColors.amberGlow, size: 22),
                               ),
                               title: Text(
                                 context.tr('report_bug_title') ?? 'Báo cáo sự cố & Góp ý',
@@ -1555,7 +1157,7 @@ class SettingsScreen extends ConsumerWidget {
                                 context.tr('report_bug_desc') ?? 'Gửi phản hồi trực tiếp tới đội ngũ phát triển',
                                 style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
                               ),
-                              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
                               onTap: () => BugReportDialog.show(context),
                             ),
                             Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
@@ -1566,7 +1168,7 @@ class SettingsScreen extends ConsumerWidget {
                                   color: zen.danger.withOpacity(0.14),
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: Icon(Icons.flourescent_rounded, color: zen.danger, size: 22),
+                                child: Icon(LucideIcons.lightbulb, color: zen.danger, size: 22),
                               ),
                               title: const Text(
                                 'Kiểm tra Crashlytics Realtime',
@@ -1584,7 +1186,7 @@ class SettingsScreen extends ConsumerWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.send_rounded, size: 14, color: zen.danger),
+                                    Icon(LucideIcons.send, size: 14, color: zen.danger),
                                     const SizedBox(width: 4),
                                     Text(
                                       context.tr('btn_send_test'),
@@ -1606,7 +1208,7 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                    ).animate(delay: 450.ms).fade(duration: 400.ms).slideX(begin: 0.1, end: 0, duration: 400.ms, curve: Curves.easeOutQuart),
+                    ),
 
                   const SizedBox(height: 32),
                   // --- ĐĂNG XUẤT ---
@@ -1622,7 +1224,7 @@ class SettingsScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.logout_rounded, color: zen.danger, size: 21),
+                          Icon(LucideIcons.logOutDir, color: zen.danger, size: 21),
                           const SizedBox(width: 9),
                           Text(
                             context.tr('btn_logout'),
@@ -1635,8 +1237,9 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  ).animate(delay: 500.ms).fade(duration: 400.ms).scaleXY(begin: 0.9, end: 1, duration: 400.ms, curve: Curves.easeOutBack),
-                  const SizedBox(height: 130),
+                  ),
+
+                  const SizedBox(height: 24),
                     ],
                   ),
                 ),

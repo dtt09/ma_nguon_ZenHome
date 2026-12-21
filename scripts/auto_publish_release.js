@@ -18,7 +18,9 @@ const https = require('https');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 const readline = require('readline');
-const { signFirmwareBinary, ensureKeysExist } = require('./generate_firmware_keys');
+const { verifyApkRelease } = require('./verify_apk_release.cjs');
+const { verifyFirmwareRelease } = require('./verify_firmware_release.cjs');
+const { signFirmwareBinary } = require('./generate_firmware_keys');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const REPO_OWNER = 'dtt09';
@@ -29,6 +31,7 @@ process.env.PATH = 'C:\\Users\\dinht\\AppData\\Local\\Programs\\flutter\\bin;C:\
 
 // Đọc token từ .env nếu có, hoặc lấy từ Windows Credential Helper
 function loadEnvToken() {
+  if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
   const envPaths = [
     path.join(ROOT_DIR, 'zenhome-server', '.env'),
     path.join(ROOT_DIR, '.env')
@@ -63,18 +66,6 @@ function loadEnvToken() {
   } catch (_) {}
 
   return '';
-}
-
-function saveTokenToEnv(token) {
-  const envPath = path.join(ROOT_DIR, 'zenhome-server', '.env');
-  let content = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
-  if (/^GITHUB_TOKEN\s*=/m.test(content)) {
-    content = content.replace(/^GITHUB_TOKEN\s*=.*$/m, `GITHUB_TOKEN=${token}`);
-  } else {
-    content += `\nGITHUB_TOKEN=${token}\n`;
-  }
-  fs.writeFileSync(envPath, content, 'utf8');
-  console.log(`💾 Đã lưu GITHUB_TOKEN vào ${envPath}`);
 }
 
 function ask(question, defaultVal = '') {
@@ -188,21 +179,9 @@ async function main() {
   const onlyApk = args.includes('--only-apk');
 
   // 1. Kiểm tra Token GitHub
-  let token = loadEnvToken();
-  if (!token) {
-    console.log('⚠️  Chưa tìm thấy GitHub Personal Access Token (PAT).');
-    console.log('👉 Hướng dẫn tạo Token trong 30s:');
-    console.log('   1. Mở: https://github.com/settings/tokens/new');
-    console.log('   2. Chọn Note: "ZenHome Auto Release"');
-    console.log('   3. Tích chọn quyền: [x] repo (Full control of private repositories)');
-    console.log('   4. Nhấn Generate token và dán vào đây:\n');
-    token = await ask('Nhập GitHub Personal Access Token (ghp_...)');
-    if (!token) {
-      console.error('❌ Cần có GitHub Token để tải file lên Releases! Hủy tiến trình.');
-      process.exit(1);
-    }
-    saveTokenToEnv(token);
-  }
+  if (onlyApk && onlyEsp) throw new Error('Select one artifact or build both.');
+  const token = loadEnvToken();
+  if (!token) throw new Error('Set GITHUB_TOKEN with release write access to this repository.');
 
   // 2. Xác định phiên bản
   let pubspecVersion = '1.8.12';
@@ -238,24 +217,23 @@ async function main() {
     tagVersion = await ask('Phiên bản tag Release phát hành', `v${pubspecVersion}`);
   }
 
-  const releaseTitle = `ZenHome ${tagVersion} - Liquid Glass UI/UX & Tối Ưu Hiệu Năng 60/120 FPS`;
+  const releaseTitle = `ZenHome ${tagVersion} - Enterprise Security, SPKI Pinning & Edge Anomaly Watchdog`;
   const releaseNotes = `## 🌟 Điểm nổi bật trong bản phát hành ${tagVersion} (App Build ${pubspecBuild} / ESP32 v${espVersion} Build ${espBuild})
 
-### 💎 Nâng Cấp Giao Diện Kính Lỏng Siêu Thực (Liquid Glass Optical Upgrade):
-- ✨ **Viền Bắt Sáng Quang Học (Specular Border)**: Viền siêu mảnh 0.9px với LinearGradient vát sáng tự nhiên (góc trên-trái bắt sáng 0.28-0.34, mờ dần về góc dưới-phải 0.03-0.05), mô phỏng khúc xạ ánh sáng chân thực.
-- 🚫 **Loại Bỏ Hoàn Toàn Neon Glow & Nền Đục**: Triệt tiêu các hiệu ứng phát sáng chói lắt và nền bệt tím; chuyển sang bề mặt kính đen đá phiến bán trong suốt sạch sẽ ở Dark Mode và trắng sáng tinh khiết ở Light Mode.
-- ☀️ **Thẻ Thời Tiết Tương Phản Vượt Trội**: Nâng cấp màu sắc đạt chuẩn WCAG AAA trên nền sáng, kết hợp icon thời tiết rực rỡ và sắc nét.
+### 🔐 Bảo Mật Cấp Doanh Nghiệp (Enterprise-Grade Mobile Security):
+- 🛡️ **SPKI Certificate Pinning**: Khóa cứng vân tay SHA-256 Public Key của HiveMQ Cloud Root CA trên kết nối TLS cổng 8883, vô hiệu hóa hoàn toàn proxy nghe lén MITM (Burp Suite, Charles).
+- 📱 **Mobile RASP (Runtime Application Self-Protection)**: Giám sát toàn vẹn thiết bị theo thời gian thực (phát hiện Root, Jailbreak, máy ảo Android Emulator / iOS Simulator, và chế độ Developer Debug Mode).
+- 🔒 **Bảo Vệ Bộ Nhớ & Dữ Liệu**: Che giấu toàn bộ thông tin nhạy cảm in-memory (mật khẩu Wi-Fi, MQTT password), nâng cấp mã hóa AES-256 an toàn.
 
-### ⚡ Kiến Trúc Kính Lai (Hybrid Glass) & Đột Phá Hiệu Năng 60/120 FPS:
-- 🚀 **Lightweight Glass Cho Danh Sách Cuộn**: Thẻ thiết bị và thẻ cài đặt không lồng \`BackdropFilter\`, giảm tải triệt để cho GPU khi cuộn trang.
-- 🛡️ **Cô Lập Vẽ Lại (\`RepaintBoundary\`)**: Bọc riêng biệt cho từng thẻ thiết bị, ngăn chặn render lan tỏa khi điều khiển công tắc hoặc quạt.
-- 🎛️ **Kính Mờ Quang Học Chỉ Cho Thành Phần Nổi**: Duy trì \`BackdropFilter\` (sigma 14.0) cho thanh điều hướng đáy kính nổi và các dialog/sheet.
+### ⚡ Trí Tuệ Cạnh & Bảo Vệ Rơ-le (Edge Anomaly Watchdog):
+- 🚨 **Phát Hiện Dị Thường Rơ-le (Relay Chattering)**: Theo dõi tần suất chuyển mạch; nếu rơ-le kích hoạt > 6 lần / 2 giây sẽ tự động cưỡng bức về **Safe OFF** (Active-Low HIGH), khóa an toàn 30 giây và phát cảnh báo khẩn cấp lên ứng dụng.
+- 🎛️ **Khóa Công Tắc Khẩn Cấp Trên UI**: Ứng dụng di động tự động hiển thị Emergency Banner và khóa nút bấm phòng vệ để tránh người dùng bấm đè lệnh.
 
-### 🛠️ Khắc Phục Triệt Để Lỗi Tràn Khung & Bug Hiển Thị:
-- 📱 **Sửa Lỗi Header Lời Chào**: Tái cấu trúc thành 2 tầng phân cấp hiển thị đầy đủ tên người dùng và vai trò, không còn bị cắt cụt dấu ba chấm.
-- 🏷️ **Sửa Lỗi Chuỗi {count} Ngôi Nhà**: Hiển thị chính xác số lượng thực tế ("Nhà của Tôi • 1 ngôi nhà") theo đúng ngữ cảnh ngôn ngữ.
-- 🎨 **Sửa Lỗi Cắt Cụt Chữ "Titanium"**: Căn chỉnh lề cuộn ngang rộng rãi và loại bỏ clipping ở danh mục chủ đề màu sắc.
-- 📐 **Đệm Đáy An Toàn (130px)**: Toàn bộ danh sách cuộn được bổ sung khoảng trống lớn, không bao giờ bị thanh điều hướng đáy che khuất.
+### 🚀 Firmware ESP32 v${espVersion} (Build ${espBuild}):
+- 🔑 **Software Mutual TLS (mTLS)**: Bắt tay 2 chiều Zero Trust với Broker qua cặp tệp chứng chỉ \`/client_cert.pem\` và khóa riêng \`/client_key.pem\` trên Flash LittleFS mã hóa.
+- 💾 **Ghi Flash Chống Sụt Áp 3 Cấp (Brownout-Proof)**: Cơ chế sao lưu \`.bak\` và chuỗi \`.tmp\` đảm bảo thiết bị không bao giờ mất trắng cấu hình khi mất nguồn đột ngột.
+- 🔢 **Monotonic Sequence Version (\`ver\`)**: Loại bỏ triệt để các lệnh điều khiển cũ do trễ mạng hoặc xung đột đồng thời giữa App và Web Admin.
+- 🔏 **Chữ Ký Số Mật Mã ECDSA NIST P-256**: Xác thực tính toàn vẹn và chống giả mạo firmware trước khi nạp OTA.
 
 ---
 *Phát hành chính thức bởi ZenHome Automation Release Engine*`;
@@ -271,7 +249,8 @@ async function main() {
         const pioCmd = `C:\\Users\\dinht\\.platformio\\penv\\Scripts\\pio.exe run -d "${path.join(ROOT_DIR, 'esp32_1')}"`;
         execSync(pioCmd, { stdio: 'inherit' });
         const compiledBin = path.join(ROOT_DIR, 'esp32_1', '.pio', 'build', 'esp32dev', 'firmware.bin');
-        if (fs.existsSync(compiledBin)) {
+        if (!fs.existsSync(compiledBin)) throw new Error('Missing newly compiled firmware');
+        {
           fs.copyFileSync(compiledBin, espBin);
           const srvEspPath = path.join(ROOT_DIR, 'zenhome-server', 'public', 'firmware', 'esp32', 'firmware.bin');
           fs.mkdirSync(path.dirname(srvEspPath), { recursive: true });
@@ -287,11 +266,16 @@ async function main() {
     if (!onlyEsp) {
       console.log('\n[2/2] 📱 Đang biên dịch ZenHome Android App qua Flutter Release...');
       try {
-        execSync(`flutter build apk --release`, { cwd: path.join(ROOT_DIR, 'zenhome_app'), stdio: 'inherit' });
+        const base = new URL(process.env.ZENHOME_SERVER_URL || process.env.PUBLIC_SERVER_URL || '');
+        if (base.protocol !== 'https:' || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
+          throw new Error('ZENHOME_SERVER_URL must be an HTTPS origin');
+        }
+        execSync(`flutter build apk --release --dart-define=ZENHOME_SERVER_URL=${base.origin}`, { cwd: path.join(ROOT_DIR, 'zenhome_app'), stdio: 'inherit' });
         const compiledApk = path.join(ROOT_DIR, 'zenhome_app', 'build', 'app', 'outputs', 'flutter-apk', 'app-release.apk');
         const altApk = path.join(ROOT_DIR, 'zenhome_app', 'build', 'app', 'outputs', 'apk', 'release', 'app-release.apk');
         const srcApk = fs.existsSync(compiledApk) ? compiledApk : altApk;
-        if (fs.existsSync(srcApk)) {
+        if (!fs.existsSync(srcApk)) throw new Error('Missing newly compiled APK');
+        {
           fs.copyFileSync(srcApk, apkBin);
           const rootAltApk = path.join(ROOT_DIR, 'zenhome-app-release.apk');
           fs.copyFileSync(srcApk, rootAltApk);
@@ -321,17 +305,13 @@ async function main() {
     process.exit(1);
   }
 
+  if (!onlyEsp) verifyApkRelease(apkBin);
   const espSha = fs.existsSync(espBin) ? computeSha256(espBin) : '';
   const apkSha = fs.existsSync(apkBin) ? computeSha256(apkBin) : '';
   let espSig = '';
-  if (fs.existsSync(espBin)) {
-    try {
-      ensureKeysExist();
-      const signed = signFirmwareBinary(espBin);
-      espSig = signed.sigHex;
-    } catch (e) {
-      console.warn('   ⚠️ Không thể tạo chữ ký số ECDSA:', e.message);
-    }
+  if (!onlyApk) {
+    espSig = signFirmwareBinary(espBin).sigHex;
+    verifyFirmwareRelease(fs.readFileSync(espBin), espSig);
   }
 
   console.log('\n📋 THÔNG TIN GÓI PHÁT HÀNH:');
@@ -360,7 +340,7 @@ async function main() {
 
   // 6. Ghi release_metadata.json & dọn dẹp asset cũ trùng tên nếu có
   const metaPath = path.join(ROOT_DIR, 'release_metadata.json');
-  fs.writeFileSync(metaPath, JSON.stringify({
+  if (!onlyApk) fs.writeFileSync(metaPath, JSON.stringify({
     version: pubspecVersion,
     build: pubspecBuild,
     tag: tagVersion,
@@ -374,7 +354,7 @@ async function main() {
     for (const asset of release.assets) {
       const isTarget = (!onlyApk && asset.name === 'firmware.bin') || 
                        (!onlyEsp && asset.name === 'ZenHome_Release.apk') ||
-                       (asset.name === 'release_metadata.json');
+                       (!onlyApk && asset.name === 'release_metadata.json');
       if (isTarget) {
         console.log(`   🗑️  Xóa asset cũ [${asset.name}] (ID: ${asset.id}) để tải lên bản mới...`);
         try {
@@ -390,7 +370,7 @@ async function main() {
     await uploadReleaseAsset(release.upload_url, token, espBin, 'firmware.bin');
     console.log(`   🎉 Đã đẩy thành công firmware.bin lên GitHub Releases!`);
   }
-  if (fs.existsSync(metaPath)) {
+  if (!onlyApk) {
     await uploadReleaseAsset(release.upload_url, token, metaPath, 'release_metadata.json');
     console.log(`   🎉 Đã đẩy thành công release_metadata.json lên GitHub Releases!`);
   }
@@ -402,10 +382,10 @@ async function main() {
   // 8. Cập nhật Cloud Firestore & Server Metadata
   console.log('\n🔥 ĐANG ĐỒNG BỘ PHIÊN BẢN LÊN CLOUD FIRESTORE & SERVER...');
   try {
-    execSync('npx tsx update_firestore_release.ts', { cwd: path.join(ROOT_DIR, 'zenhome-server'), stdio: 'inherit' });
+    execSync('npx --no-install tsx update_firestore_release.ts' + (onlyApk ? ' --only-apk' : onlyEsp ? ' --only-esp' : ''), { cwd: path.join(ROOT_DIR, 'zenhome-server'), stdio: 'inherit' });
     console.log('   ✅ Đã cập nhật thành công Metadata lên Cloud Firestore & Server!');
   } catch (err) {
-    console.warn('   ⚠️ Lỗi khi chạy update_firestore_release.ts:', err.message);
+    throw new Error('Artifacts uploaded; metadata sync failed: ' + err.message);
   }
 
   console.log('\n=================================================================');

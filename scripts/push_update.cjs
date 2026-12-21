@@ -10,7 +10,8 @@
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const os = require('os');
+const crypto = require('node:crypto');
+const { verifyApkRelease } = require('./verify_apk_release.cjs');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBSPEC_PATH = path.join(ROOT_DIR, 'zenhome_app', 'pubspec.yaml');
@@ -23,47 +24,6 @@ try {
   }
 } catch (e) {}
 
-async function getLocalIp() {
-  const net = require('net');
-  try {
-    const ip = await new Promise((resolve, reject) => {
-      const socket = net.createConnection({ host: '8.8.8.8', port: 53 });
-      socket.setTimeout(1200);
-      socket.on('connect', () => {
-        const addr = socket.localAddress;
-        socket.destroy();
-        if (addr && addr !== '127.0.0.1' && !addr.startsWith('169.254')) resolve(addr);
-        else reject(new Error('Invalid IP'));
-      });
-      socket.on('timeout', () => { socket.destroy(); reject(new Error('Timeout')); });
-      socket.on('error', (err) => { socket.destroy(); reject(err); });
-    });
-    if (ip) return ip;
-  } catch (e) {}
-
-  const interfaces = os.networkInterfaces();
-  const candidates = [];
-  for (const [name, addrs] of Object.entries(interfaces)) {
-    if (!addrs) continue;
-    const lower = name.toLowerCase();
-    const isVirtual = /vethernet|virtualbox|vmware|hyper-v|wsl|loopback|teredo|bluetooth|local area connection/i.test(lower);
-    const isPreferred = /wi-?fi|wlan|wireless|ethernet|lan/i.test(lower);
-    for (const iface of addrs) {
-      if (iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254')) {
-        let score = 0;
-        if (isPreferred) score += 60;
-        if (isVirtual) score -= 40;
-        if (iface.address.startsWith('192.168.137.')) score -= 30;
-        if (iface.address.startsWith('192.168.') || iface.address.startsWith('10.')) score += 25;
-        candidates.push({ address: iface.address, score });
-      }
-    }
-  }
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates.length > 0 ? candidates[0].address : '127.0.0.1';
-}
-
-// Đọc phiên bản từ pubspec.yaml
 function getAppVersionFromPubspec() {
   try {
     if (fs.existsSync(PUBSPEC_PATH)) {
@@ -113,16 +73,16 @@ async function main() {
   let buildNumber = parseInt(getArg('build') || detected.buildNumber.toString(), 10);
   let isForce = getArg('force') === 'true';
   let notesVi = getArg('notes-vi');
-  let downloadUrl = getArg('url') || 'https://github.com/dtthuat/zenhome/releases/latest';
+  let downloadUrl = getArg('url') || 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest';
 
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
 
-  const localIp = await getLocalIp();
-  const customBase = (process.env.SERVER_BASE_URL || process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-  const defaultDirectUrl = customBase ? `${customBase}/public/downloads/zenhome-app-release.apk` : `http://${localIp}:5000/public/downloads/zenhome-app-release.apk`;
+  const customBase = (process.env.PUBLIC_SERVER_URL || '').trim().replace(/\/+$/, '');
+  const defaultDirectUrl = customBase ? `${customBase}/public/downloads/zenhome-app-release.apk` :
+    'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/ZenHome_Release.apk';
   let directApkUrl = getArg('direct-url') || defaultDirectUrl;
 
   if (!isSilent) {
@@ -144,7 +104,15 @@ async function main() {
 
   rl.close();
 
+  for (const link of [downloadUrl, directApkUrl]) {
+    const url = new URL(link);
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Expected HTTPS release URL');
+  }
+  const apk = path.join(ROOT_DIR, 'ZenHome_Release.apk');
+  verifyApkRelease(apk);
   const updateData = {
+    sha256: crypto.createHash('sha256').update(fs.readFileSync(apk)).digest('hex').toUpperCase(),
+    fileSizeBytes: fs.statSync(apk).size,
     latestVersion: version,
     latestBuildNumber: buildNumber,
     minVersion: '1.3.0',

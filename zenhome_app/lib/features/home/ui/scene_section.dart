@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -13,12 +15,15 @@ import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
+import 'package:zenhome_app/features/home/ui/components/adaptive_home_header.dart';
 import 'package:zenhome_app/core/widgets/bouncing_button.dart';
 import 'package:zenhome_app/core/providers/local_network_provider.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
 
 class SceneSection extends ConsumerStatefulWidget {
-  const SceneSection({super.key});
+  const SceneSection({super.key, this.compactWhenEmpty = false});
+
+  final bool compactWhenEmpty;
 
   @override
   ConsumerState<SceneSection> createState() => _SceneSectionState();
@@ -26,9 +31,9 @@ class SceneSection extends ConsumerStatefulWidget {
 
 class _SceneSectionState extends ConsumerState<SceneSection> {
   final List<IconData> _availableIcons = [
-    Icons.auto_awesome, Icons.movie, Icons.dinner_dining, Icons.sports_esports,
-    Icons.nights_stay, Icons.work, Icons.music_note, Icons.fitness_center,
-    Icons.coffee, Icons.local_bar, Icons.directions_run, Icons.home_filled,
+    LucideIcons.sparkles, LucideIcons.clapperboard, LucideIcons.utensilsCrossed, LucideIcons.gamepad2,
+    LucideIcons.moonStar, LucideIcons.briefcaseBusiness, LucideIcons.music2, LucideIcons.dumbbell,
+    LucideIcons.coffee, LucideIcons.martini, LucideIcons.footprints, LucideIcons.house,
   ];
 
   final List<Color> _availableColors = [
@@ -111,47 +116,47 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
   IconData _iconFromName(String name) {
     switch (name) {
       case 'auto_awesome':
-        return Icons.auto_awesome;
+        return LucideIcons.sparkles;
       case 'movie':
-        return Icons.movie;
+        return LucideIcons.clapperboard;
       case 'dinner_dining':
-        return Icons.dinner_dining;
+        return LucideIcons.utensilsCrossed;
       case 'sports_esports':
-        return Icons.sports_esports;
+        return LucideIcons.gamepad2;
       case 'nights_stay':
-        return Icons.nights_stay;
+        return LucideIcons.moonStar;
       case 'work':
-        return Icons.work;
+        return LucideIcons.briefcaseBusiness;
       case 'music_note':
-        return Icons.music_note;
+        return LucideIcons.music2;
       case 'fitness_center':
-        return Icons.fitness_center;
+        return LucideIcons.dumbbell;
       case 'coffee':
-        return Icons.coffee;
+        return LucideIcons.coffee;
       case 'local_bar':
-        return Icons.local_bar;
+        return LucideIcons.martini;
       case 'directions_run':
-        return Icons.directions_run;
+        return LucideIcons.footprints;
       case 'home_filled':
-        return Icons.home_filled;
+        return LucideIcons.house;
       default:
-        return Icons.auto_awesome;
+        return LucideIcons.sparkles;
     }
   }
 
   String _iconName(IconData icon) {
-    if (icon == Icons.auto_awesome) return 'auto_awesome';
-    if (icon == Icons.movie) return 'movie';
-    if (icon == Icons.dinner_dining) return 'dinner_dining';
-    if (icon == Icons.sports_esports) return 'sports_esports';
-    if (icon == Icons.nights_stay) return 'nights_stay';
-    if (icon == Icons.work) return 'work';
-    if (icon == Icons.music_note) return 'music_note';
-    if (icon == Icons.fitness_center) return 'fitness_center';
-    if (icon == Icons.coffee) return 'coffee';
-    if (icon == Icons.local_bar) return 'local_bar';
-    if (icon == Icons.directions_run) return 'directions_run';
-    if (icon == Icons.home_filled) return 'home_filled';
+    if (icon == LucideIcons.sparkles) return 'auto_awesome';
+    if (icon == LucideIcons.clapperboard) return 'movie';
+    if (icon == LucideIcons.utensilsCrossed) return 'dinner_dining';
+    if (icon == LucideIcons.gamepad2) return 'sports_esports';
+    if (icon == LucideIcons.moonStar) return 'nights_stay';
+    if (icon == LucideIcons.briefcaseBusiness) return 'work';
+    if (icon == LucideIcons.music2) return 'music_note';
+    if (icon == LucideIcons.dumbbell) return 'fitness_center';
+    if (icon == LucideIcons.coffee) return 'coffee';
+    if (icon == LucideIcons.martini) return 'local_bar';
+    if (icon == LucideIcons.footprints) return 'directions_run';
+    if (icon == LucideIcons.house) return 'home_filled';
     return 'auto_awesome';
   }
 
@@ -267,22 +272,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
       return authorUid.isEmpty || authorUid == currentUid;
     }
 
-    // Chủ nhà & Phó chủ nhà: toàn quyền
-    if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner') {
-      return true;
-    }
-
-    // Thành viên có quyền tự động hóa
-    if (activeConfig.canEditAutomation) {
-      return true;
-    }
-
-    // Tác giả tự tạo ngữ cảnh chia sẻ
-    if (authorUid.isNotEmpty && authorUid == currentUid) {
-      return true;
-    }
-
-    return false;
+    final topics = (scene['actions'] as Map?)?.keys.whereType<String>() ?? <String>[];
+    return activeConfig.mayEditAutomation && topics.every(activeConfig.canControlTopic);
   }
 
   bool _isSceneOnCooldown = false;
@@ -307,25 +298,18 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     }
 
     final localService = ref.read(localNetworkServiceProvider);
-    final isLocalAvailable = localService.isLocalAvailable;
+    final isLocalAvailable = activeConfig.role == 'owner' && localService.isLocalAvailable;
     final mqttState = ref.read(mqttConnectionStateProvider);
     final isOnline = ref.read(espOnlineStateProvider);
 
-    if (!isLocalAvailable && (mqttState != 2 || !isOnline)) {
+    if (activeConfig.role == 'owner' && !isLocalAvailable && (mqttState != 2 || !isOnline)) {
       showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...', isError: true);
       return;
     }
 
     // Lọc các thiết bị mà thành viên được phép điều khiển
     Map<String, String> actions = Map<String, String>.from(scene['actions'] ?? {});
-    if (activeConfig.role != 'owner' && activeConfig.role != 'co_owner' && activeConfig.allowedDevices != null) {
-      actions.removeWhere((topic, _) {
-        String devId = topic.split('/').last;
-        return !activeConfig.allowedDevices!.contains(devId);
-      });
-    }
-
-    if (actions.isEmpty) {
+    if (actions.isEmpty || !actions.keys.every(activeConfig.canControlTopic)) {
       showFloatingToast(
         context,
         context.tr('error'),
@@ -341,7 +325,6 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
 
     // Thực thi các hành động với độ trễ xen kẽ (Staggered Execution: 60ms) chống sụt áp nguồn (Brownout Protection)
     final mqttPrefix = activeConfig.mqttPrefix;
-    final cleanPrefix = mqttPrefix.replaceAll(':', '');
 
     final user = FirebaseAuth.instance.currentUser;
     String currentUsername = activeConfig.userId;
@@ -366,6 +349,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
       final mqttPayload = jsonEncode(payloadMap);
 
       Future.delayed(Duration(milliseconds: delayMs), () {
+        if (!mounted || !ref.read(homeConfigProvider).activeConfig.canControlTopic(topic)) return;
         ref.read(pendingDeviceOperationsProvider.notifier).setPending(devId, true);
 
         if (isLocalAvailable) {
@@ -378,9 +362,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
         } else {
           final targetTopic = '$mqttPrefix/$roomId/$devId/cmd';
           ref.read(mqttRepositoryProvider).publishCmd(targetTopic, mqttPayload);
-          if (cleanPrefix != mqttPrefix) {
-            ref.read(mqttRepositoryProvider).publishCmd('$cleanPrefix/$roomId/$devId/cmd', mqttPayload);
-          }
+
         }
       });
       delayMs += 60; // Xen kẽ 60ms giữa các cuộn hút rơ-le
@@ -414,7 +396,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     }
 
     // Kiểm tra quyền chỉnh sửa tự động hóa
-    if (activeConfig.role != 'owner' && activeConfig.role != 'co_owner' && !activeConfig.canEditAutomation) {
+    if (!activeConfig.mayEditAutomation) {
       showFloatingToast(
         context,
         context.tr('error'),
@@ -427,7 +409,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     final zenInit = context.zenColors;
     bool isEdit = editScene != null;
     String newSceneName = isEdit ? editScene['name'] : '';
-    IconData selectedIcon = isEdit ? editScene['icon'] : Icons.auto_awesome;
+    IconData selectedIcon = isEdit ? editScene['icon'] : LucideIcons.sparkles;
     Color selectedColor = isEdit ? editScene['color'] : zenInit.primary;
     bool _shareWithAll = isEdit ? (editScene['isShared'] ?? false) : false;
 
@@ -441,11 +423,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
 
     final allTopics = getSortedDeviceTopicsList(context, activeConfig);
     final dynamicDeviceTopicsList = allTopics.where((topic) {
-      if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner' || activeConfig.allowedDevices == null) {
-        return true;
-      }
-      final devId = topic.split('/').last;
-      return activeConfig.allowedDevices!.contains(devId);
+      return activeConfig.canControlTopic(topic);
     }).toList();
 
     if (dynamicDeviceTopicsList.isEmpty) {
@@ -486,76 +464,59 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header Row (showZenGlassBottomSheet already renders top drag handle)
-                    Row(
-                      children: [
-                        ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 18,
-                          padding: const EdgeInsets.all(11),
-                          glowColor: selectedColor,
-                          rimWidth: 1.35,
-                          surfaceColor: selectedColor.withOpacity(isDark ? 0.22 : 0.14),
-                          customGradient: LinearGradient(
-                            colors: [
-                              selectedColor.withOpacity(isDark ? 0.30 : 0.20),
-                              selectedColor.withOpacity(isDark ? 0.10 : 0.06),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          customShadows: [
-                            BoxShadow(
-                              color: selectedColor.withOpacity(isDark ? 0.32 : 0.20),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                          child: Icon(selectedIcon, color: selectedColor, size: 24),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isEdit ? context.tr('scene_edit') : context.tr('scene_create'),
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Kịch bản thông minh đồng bộ chỉ với 1 chạm',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: subTextColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ZenGlassIconButton(
-                          icon: Icons.close_rounded,
-                          size: 36,
-                          iconSize: 19,
-                          blurSigma: 0,
-                          onTap: () => Navigator.pop(ctx),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Nội dung cuộn chính
                     Flexible(
                       child: ListView(
                         shrinkWrap: true,
                         physics: const BouncingScrollPhysics(),
                         children: [
+                          Row(
+                            children: [
+                              ZenLiquidGlass(
+                                blurSigma: 0,
+                                borderRadius: 18,
+                                padding: const EdgeInsets.all(11),
+                                glowColor: selectedColor,
+                                rimWidth: 1.35,
+                                surfaceColor: selectedColor.withOpacity(isDark ? 0.22 : 0.14),
+                                customGradient: LinearGradient(
+                                  colors: [
+                                    selectedColor.withOpacity(isDark ? 0.30 : 0.20),
+                                    selectedColor.withOpacity(isDark ? 0.10 : 0.06),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                customShadows: [
+                                  BoxShadow(
+                                    color: selectedColor.withOpacity(isDark ? 0.32 : 0.20),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                                child: Icon(selectedIcon, color: selectedColor, size: 24),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Text(
+                                  isEdit ? context.tr('scene_edit') : context.tr('scene_create'),
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ),
+                              ZenGlassIconButton(
+                                icon: LucideIcons.x,
+                                size: 36,
+                                iconSize: 19,
+                                blurSigma: 0,
+                                onTap: () => Navigator.pop(ctx),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+
                           // 1. Tên Ngữ cảnh (Zen Glass Input)
                           TextFormField(
                             initialValue: newSceneName,
@@ -571,7 +532,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               borderRadius: 18,
                               accentColor: selectedColor,
                             ).copyWith(
-                              prefixIcon: Icon(Icons.edit_note_rounded, color: selectedColor, size: 22),
+                              prefixIcon: Icon(LucideIcons.notebookPen, color: selectedColor, size: 22),
                               floatingLabelStyle: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
@@ -583,8 +544,11 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           const SizedBox(height: 20),
 
                           // 2. Chọn Icon
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 context.tr('select_icon'),
@@ -672,8 +636,11 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           const SizedBox(height: 20),
 
                           // 3. Chọn Màu Sắc Thần Thái
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 context.tr('choose_color'),
@@ -749,7 +716,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                     child: isSelected
                                         ? const Center(
                                             child: Icon(
-                                              Icons.check_rounded,
+                                              LucideIcons.check,
                                               color: Colors.white,
                                               size: 21,
                                             ),
@@ -763,8 +730,11 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           const SizedBox(height: 22),
 
                           // 4. Thiết lập hành động thiết bị
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               Text(
                                 context.tr('set_actions'),
@@ -795,33 +765,33 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                             final name = getDeviceNameHelper(context, topic, activeConfig);
                             final devId = topic.split('/').last;
                             String roomName = '';
-                            IconData devIcon = Icons.devices_other_rounded;
+                            IconData devIcon = LucideIcons.laptopMinimal;
                             try {
                               final dev = activeConfig.devices.firstWhere((d) => d.id == devId);
                               roomName = dev.room;
                               switch (dev.icon) {
                                 case 'light':
                                 case 'lightbulb':
-                                  devIcon = Icons.lightbulb_rounded;
+                                  devIcon = LucideIcons.lightbulb;
                                   break;
                                 case 'fan':
-                                  devIcon = Icons.mode_fan_off;
+                                  devIcon = LucideIcons.fan;
                                   break;
                                 case 'ac':
-                                  devIcon = Icons.air_rounded;
+                                  devIcon = LucideIcons.wind;
                                   break;
                                 case 'socket':
-                                  devIcon = Icons.power_rounded;
+                                  devIcon = LucideIcons.plugZap;
                                   break;
                                 case 'tv':
-                                  devIcon = Icons.tv_rounded;
+                                  devIcon = LucideIcons.tv;
                                   break;
                                 case 'pump':
                                 case 'water':
-                                  devIcon = Icons.water_drop_rounded;
+                                  devIcon = LucideIcons.droplet;
                                   break;
                                 default:
-                                  devIcon = Icons.bolt_rounded;
+                                  devIcon = LucideIcons.zap;
                                   break;
                               }
                             } catch (_) {}
@@ -994,13 +964,14 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                                     : null,
                                               ),
                                               child: Center(
-                                                child: Row(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                child: Wrap(
+                                                  alignment: WrapAlignment.center,
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
                                                   children: [
                                                     if (currentAction == '1')
                                                       const Padding(
                                                         padding: EdgeInsets.only(right: 4),
-                                                        child: Icon(Icons.bolt_rounded, size: 14, color: Colors.white),
+                                                        child: Icon(LucideIcons.zap, size: 14, color: Colors.white),
                                                       ),
                                                     Text(
                                                       context.tr('action_on'),
@@ -1054,13 +1025,14 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                                     : null,
                                               ),
                                               child: Center(
-                                                child: Row(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                child: Wrap(
+                                                  alignment: WrapAlignment.center,
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
                                                   children: [
                                                     if (currentAction == '0')
                                                       const Padding(
                                                         padding: EdgeInsets.only(right: 4),
-                                                        child: Icon(Icons.power_settings_new_rounded, size: 13, color: Colors.white),
+                                                        child: Icon(LucideIcons.power, size: 13, color: Colors.white),
                                                       ),
                                                     Text(
                                                       context.tr('action_off'),
@@ -1107,7 +1079,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                   surfaceColor: selectedColor.withOpacity(isDark ? 0.18 : 0.12),
                                   customShadows: const [],
                                   child: Icon(
-                                    Icons.group_work_rounded,
+                                    LucideIcons.network,
                                     color: selectedColor,
                                     size: 20,
                                   ),
@@ -1170,10 +1142,10 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           flex: 2,
                           child: ZenGlassButton(
                             label: context.tr('btn_save'),
-                            icon: Icons.check_circle_rounded,
+                            icon: LucideIcons.circleCheck,
                             isPrimary: true,
                             accentColor: selectedColor,
-                            onPressed: () {
+                            onPressed: () async {
                               if (newSceneName.trim().isEmpty) {
                                 ScaffoldMessenger.of(ctx).showSnackBar(
                                   SnackBar(
@@ -1235,19 +1207,10 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               };
 
                               if (!mounted) return;
-                              setState(() {
-                                if (isEdit) {
-                                  int idx = _customScenes.indexWhere((s) => s['id'] == editScene['id']);
-                                  _customScenes[idx] = newScene;
-                                } else {
-                                  _customScenes.add(newScene);
-                                }
-                              });
-
                               final activeConfig = ref.read(homeConfigProvider).activeConfig;
                               String targetId = activeConfig.userId;
                               if (_shareWithAll && targetId.isNotEmpty && targetId != 'guest') {
-                                FirebaseFirestore.instance.collection('users').doc(targetId).collection('scenes').doc(newId).set(firebaseScene);
+                                if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', newId, 'set', firebaseScene)) return;
 
                                 if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
                                   String name = FirebaseAuth.instance.currentUser!.displayName ??
@@ -1263,9 +1226,19 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                     'timestamp': FieldValue.serverTimestamp(),
                                   });
                                 }
-                              } else if (targetId.isNotEmpty && targetId != 'guest') {
-                                FirebaseFirestore.instance.collection('users').doc(targetId).collection('scenes').doc(newId).delete();
+                              } else if (isEdit && editScene['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+                                if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', newId, 'delete')) return;
                               }
+                              if (!mounted) return;
+                              setState(() {
+                                if (isEdit) {
+                                  int idx = _customScenes.indexWhere((s) => s['id'] == editScene['id']);
+                                  if (idx >= 0) _customScenes[idx] = newScene;
+                                } else if (!_customScenes.any((entry) => entry['id'] == newId)) {
+                                  _customScenes.add(newScene);
+                                }
+                              });
+
                               _saveScenesToDisk();
 
                               Navigator.pop(ctx);
@@ -1357,7 +1330,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
             ),
           ),
           Icon(
-            Icons.chevron_right_rounded,
+            LucideIcons.chevronRightDir,
             size: 20,
             color: isDanger
                 ? AppColors.roseGlow.withOpacity(0.75)
@@ -1436,7 +1409,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                       ),
                     ),
                     ZenGlassIconButton(
-                      icon: Icons.close_rounded,
+                      icon: LucideIcons.x,
                       size: 36,
                       iconSize: 18,
                       blurSigma: 0,
@@ -1449,7 +1422,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                 // Option 1: Run Scene Immediately
                 _buildSceneOptionTile(
                   ctx: ctx,
-                  icon: Icons.play_arrow_rounded,
+                  icon: LucideIcons.play,
                   label: isEn ? 'Run Scene Now' : 'Kích hoạt ngữ cảnh ngay',
                   subtitle: isEn
                       ? 'Execute $actionCount configured device actions'
@@ -1465,7 +1438,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   // Option 2: Edit Scene
                   _buildSceneOptionTile(
                     ctx: ctx,
-                    icon: Icons.edit_rounded,
+                    icon: LucideIcons.pencil,
                     label: context.tr('scene_edit'),
                     subtitle: isEn
                         ? 'Customize icon, color & device actions'
@@ -1480,7 +1453,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   // Option 3: Delete Scene (AppColors.roseGlow)
                   _buildSceneOptionTile(
                     ctx: ctx,
-                    icon: Icons.delete_outline_rounded,
+                    icon: LucideIcons.trash2,
                     label: context.tr('scene_delete'),
                     subtitle: isEn
                         ? 'Permanently remove this smart scene'
@@ -1497,13 +1470,12 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                         confirmText: context.tr('btn_delete'),
                         cancelText: context.tr('btn_cancel'),
                         isDanger: true,
-                        icon: Icons.delete_forever,
-                        onConfirm: () {
-                          setState(() => _customScenes.removeAt(index));
+                        icon: LucideIcons.trash2,
+                        onConfirm: () async {
                           final activeConfig = ref.read(homeConfigProvider).activeConfig;
                           String targetId = activeConfig.userId;
                           if (scene['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-                            FirebaseFirestore.instance.collection('users').doc(targetId).collection('scenes').doc(scene['id']).delete();
+                            if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', scene['id'], 'delete')) return;
 
                             if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
                               String name = FirebaseAuth.instance.currentUser!.displayName ??
@@ -1518,6 +1490,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               });
                             }
                           }
+                          if (!mounted) return;
+                          setState(() => _customScenes.removeWhere((item) => item['id'] == scene['id']));
                           _saveScenesToDisk();
                           showFloatingToast(
                             context,
@@ -1548,7 +1522,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           surfaceColor: zen.primary.withOpacity(isDark ? 0.22 : 0.14),
                           customShadows: const [],
                           child: Icon(
-                            Icons.info_outline_rounded,
+                            LucideIcons.info,
                             color: isDark ? zen.primaryAccent : zen.primary,
                             size: 19,
                           ),
@@ -1609,19 +1583,41 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final zen = context.zenColors;
 
+    if (widget.compactWhenEmpty && _customScenes.isEmpty) {
+      return ZenGlassCard.lightweight(
+        borderRadius: 18,
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 6, 4),
+        child: Row(
+          children: [
+            Icon(LucideIcons.sparkles, size: 20, color: zen.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                context.tr('scene_empty'),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: context.tr('scene_create'),
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+              icon: const Icon(LucideIcons.plus),
+              onPressed: () => _showAddSceneBottomSheet(),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Section Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Row(
+        AdaptiveHomeHeader(
+              heading: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ZenLiquidGlass(
-                    blurSigma: 8,
+                    blurSigma: 0,
                     borderRadius: 11,
                     padding: const EdgeInsets.all(7),
                     glowColor: zen.primary,
@@ -1633,7 +1629,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                       ],
                     ),
                     child: Icon(
-                      Icons.auto_awesome_rounded,
+                      LucideIcons.sparkles,
                       color: isDark ? zen.primaryAccent : zen.primary,
                       size: 18,
                     ),
@@ -1647,14 +1643,12 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                         fontWeight: FontWeight.bold,
                         color: isDark ? AppColors.darkText : AppColors.lightText,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (_customScenes.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     ZenGlassPill(
-                      blurSigma: 8,
+                      blurSigma: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                       child: Text(
                         '${_customScenes.length}',
@@ -1668,12 +1662,10 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   ],
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            BouncingButton(
+              trailing: BouncingButton(
               onTap: () => _showAddSceneBottomSheet(),
               child: ZenLiquidGlass(
-                blurSigma: 10,
+                blurSigma: 0,
                 borderRadius: 20,
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                 glowColor: zen.primary,
@@ -1681,15 +1673,15 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                 customGradient: zen.navPillGradient,
                 customShadows: [
                   BoxShadow(
-                    color: zen.primary.withOpacity(isDark ? 0.38 : 0.24),
-                    blurRadius: 10,
+                    color: Colors.black.withOpacity(isDark ? 0.12 : 0.05),
+                    blurRadius: 6,
                     offset: const Offset(0, 3),
                   ),
                 ],
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.add_rounded, color: Colors.white, size: 16),
+                    const Icon(LucideIcons.plus, color: Colors.white, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       context.tr('btn_add') ?? 'Add',
@@ -1699,7 +1691,6 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                 ),
               ),
             ),
-          ],
         ),
         const SizedBox(height: 14),
 
@@ -1707,13 +1698,13 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
           ZenGlassCard(
             borderRadius: 22,
             padding: const EdgeInsets.all(24),
-            blurSigma: 12,
+            blurSigma: 0,
             glowColor: zen.primary,
             child: Center(
               child: Column(
                 children: [
                   Icon(
-                    Icons.auto_awesome_outlined,
+                    LucideIcons.sparkles,
                     size: 36,
                     color: (isDark ? Colors.white : Colors.black).withOpacity(0.28),
                   ),
@@ -1731,7 +1722,9 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
           )
         else
           SizedBox(
-            height: 152,
+            // Space for icon, insets, two name lines, and two action-count lines.
+            height: 100 + MediaQuery.textScalerOf(context).scale(14) * 2.7 +
+                MediaQuery.textScalerOf(context).scale(11) * 2.7,
             child: ReorderableListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: _customScenes.length,
@@ -1755,7 +1748,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   child: child,
                 );
               },
-              onReorder: (int oldIndex, int newIndex) {
+              onReorder: (int oldIndex, int newIndex) async {
                 if (!mounted) return;
                 setState(() {
                   if (oldIndex < newIndex) {
@@ -1769,16 +1762,17 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                   }
                   _saveScenesToDisk();
 
+                });
                   final activeConfig = ref.read(homeConfigProvider).activeConfig;
                   String targetId = activeConfig.userId;
                   if (targetId.isNotEmpty && targetId != 'guest') {
                     for (var s in _customScenes) {
-                      if (s['isShared'] == true) {
-                        FirebaseFirestore.instance.collection('users').doc(targetId).collection('scenes').doc(s['id']).update({'order': s['order']});
+                      if (s['isShared'] == true && _canManageScene(s)) {
+                        if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', s['id'], 'update', {'order': s['order']})) return;
                       }
                     }
                   }
-                });
+
               },
               itemBuilder: (context, index) {
                 final scene = _customScenes[index];
@@ -1792,13 +1786,13 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                     _executeCustomScene(scene);
                   },
                   child: ZenGlassCard(
-                    width: 136,
+                    width: 84 + MediaQuery.textScalerOf(context).scale(14) * 5.5,
                     margin: const EdgeInsets.only(right: 14, bottom: 4),
                     padding: const EdgeInsets.all(14),
                     borderRadius: 22,
                     glowColor: sceneColor,
                     isActive: true,
-                    blurSigma: 12,
+                    blurSigma: 0,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1815,7 +1809,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               surfaceColor: sceneColor.withOpacity(isDark ? 0.24 : 0.15),
                               customShadows: [
                                 BoxShadow(
-                                  color: sceneColor.withOpacity(0.22),
+                                  color: sceneColor.withOpacity(0.06),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -1826,7 +1820,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  scene['isShared'] == true ? Icons.public : Icons.lock_outline,
+                                  scene['isShared'] == true ? LucideIcons.globe : LucideIcons.lockKeyhole,
                                   size: 13.5,
                                   color: (isDark ? Colors.white : Colors.black).withOpacity(0.45),
                                 ),
@@ -1840,7 +1834,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
                                     child: Icon(
-                                      Icons.more_vert_rounded,
+                                      LucideIcons.ellipsisVertical,
                                       size: 18,
                                       color: (isDark ? Colors.white : Colors.black).withOpacity(0.58),
                                     ),
@@ -1851,26 +1845,25 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        // Bottom info: Scene Name and Action Count (FittedBox chống tràn chữ)
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
+                        Text(
                             _getSceneName(scene),
                             style: TextStyle(
                               fontSize: 14,
+                              height: 1.25,
                               fontWeight: FontWeight.bold,
                               color: isDark ? AppColors.darkText : AppColors.lightText,
                             ),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '$actionCount ${context.tr('action')}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
+                            height: 1.25,
                             fontWeight: FontWeight.w500,
                             color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                           ),

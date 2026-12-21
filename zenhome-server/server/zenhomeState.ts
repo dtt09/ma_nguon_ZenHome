@@ -10,6 +10,7 @@ export interface LogEntry {
 export interface ZenHomeServerState {
   pendingTasks: Record<string, {
     targetState: string;
+    nonce?: string;
     intervalId?: any;
     source: string;
     retryCount: number;

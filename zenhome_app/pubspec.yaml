@@ -3,7 +3,7 @@ description: "A new Flutter project."
 
 publish_to: 'none'
 
-version: 1.9.0+210
+version: 1.9.2+217
 
 environment:
   sdk: ^3.12.2
@@ -46,10 +46,12 @@ dependencies:
   flutter_blue_plus: ^2.3.14
   crypto: ^3.0.3
   encrypt: ^5.0.3
+  lucide_icons_flutter: ^4.0.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  google_sign_in_platform_interface: ^2.5.0
   flutter_lints: ^6.0.0
   build_runner: ^2.4.13
   riverpod_generator: ^2.6.3
@@ -59,9 +61,8 @@ flutter:
   uses-material-design: true
   generate: true
 
-  # KHAI BÁO FILE .env ĐỂ ĐỌC BIẾN MÔI TRƯỜNG Ở ĐÂY
   assets:
-    - .env
+    - public/lucide-license.txt
     - public/zenhome_logo_real.png
     - public/zenhome_logo_padded.png
     - public/zenhome_logo_transparent.png

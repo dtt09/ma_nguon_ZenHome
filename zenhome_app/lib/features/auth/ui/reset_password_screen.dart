@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,8 +62,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         children: [
           Icon(
             isMet
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
+                ? LucideIcons.circleCheck
+                : LucideIcons.circle,
             color: isMet ? AppColors.emeraldGlow : mutedColor.withOpacity(0.65),
             size: 16,
           ),
@@ -228,7 +229,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                 child: ZenGlassIconButton(
-                  icon: Icons.arrow_back_ios_new_rounded,
+                  icon: LucideIcons.chevronLeftDir,
                   size: 40,
                   iconSize: 18,
                   borderRadius: 14,
@@ -338,14 +339,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               decoration: zenGlassInputDecoration(
                                 context,
                                 labelText: context.tr('new_password'),
-                                prefixIcon: Icons.lock_outline_rounded,
+                                prefixIcon: LucideIcons.lockKeyhole,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscurePassword
-                                        ? Icons.visibility_off_rounded
-                                        : Icons.visibility_rounded,
+                                        ? LucideIcons.eyeOff
+                                        : LucideIcons.eye,
                                     size: 20,
                                     color: _passwordFocus.hasFocus
                                         ? primaryColor
@@ -429,14 +430,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               decoration: zenGlassInputDecoration(
                                 context,
                                 labelText: context.tr('confirm_new_password'),
-                                prefixIcon: Icons.verified_user_outlined,
+                                prefixIcon: LucideIcons.shieldCheck,
                                 borderRadius: 16,
                                 accentColor: primaryColor,
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _obscureConfirmPassword
-                                        ? Icons.visibility_off_rounded
-                                        : Icons.visibility_rounded,
+                                        ? LucideIcons.eyeOff
+                                        : LucideIcons.eye,
                                     size: 20,
                                     color: _confirmPasswordFocus.hasFocus
                                         ? primaryColor
@@ -459,7 +460,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               height: 54,
                               child: ZenGlassButton(
                                 label: context.tr('update_password'),
-                                icon: Icons.check_circle_outline_rounded,
+                                icon: LucideIcons.circleCheck,
                                 borderRadius: 16,
                                 onPressed: () {
                                   HapticFeedback.lightImpact();

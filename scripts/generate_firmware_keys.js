@@ -18,6 +18,8 @@ function ensureKeysExist() {
     return;
   }
 
+  if (fs.existsSync(PRIV_KEY_PATH) || fs.existsSync(PUB_KEY_PATH)) throw new Error('Incomplete key pair; restore the matching key from backup.');
+
   console.log('⚙️  Đang khởi tạo cặp khóa mật mã phi đối xứng ECDSA P-256 (NIST P-256 / prime256v1)...');
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', {
     namedCurve: 'prime256v1',

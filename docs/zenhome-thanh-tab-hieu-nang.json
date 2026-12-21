@@ -1,0 +1,73 @@
+{
+  "measuredAt": "2026-11-26",
+  "device": "REDMI Note 15 5G, Android 17",
+  "baseline": {
+    "version": "1.9.1+211",
+    "tabs": ["Trang chủ", "Tiện ích", "Cài đặt"],
+    "surfaceViewWindowMs": 750,
+    "surfaceViewSamples": [
+      {"round": 1, "action": "drag-0-1", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [16.65, 16.707865, 16.628489, 16.599375, 16.64573, 16.642916, 16.647657, 16.649322, 16.641615, 16.64474, 16.643489, 16.650156, 16.646771, 16.651979, 16.642865, 16.735469, 16.545573, 16.648229, 16.644166, 16.642657, 16.643906, 16.650573, 16.642917, 16.64802, 632.52849, 33.28026, 16.654479, 33.285313, 16.646666, 33.292657, 16.680937, 16.602917, 16.653802, 16.642135, 16.640157, 16.652187, 16.637813, 16.646041, 16.647031, 16.646719, 16.656927, 16.636927, 16.644271, 16.658281, 16.644896, 16.635625, 16.692813, 16.599427, 16.640521, 16.661145, 16.63849]},
+      {"round": 1, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": []},
+      {"round": 1, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.306927, 16.632813, 16.664322, 16.62698, 16.638125, 16.641302, 16.663906, 16.659167, 16.618281, 16.652344, 16.645572, 16.673698, 16.611563, 16.650781, 16.662761, 16.624375, 16.655677, 16.654843, 16.636511, 16.642031, 16.639531, 16.646511, 16.676302, 16.610885, 16.659427, 16.640156, 16.680209, 16.5925]},
+      {"round": 1, "action": "tap-0-2", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.292291, 33.27375, 16.655156, 16.639375, 16.639688, 16.647292, 16.647135, 16.634479, 16.670781, 16.65948, 16.660468, 16.603854, 16.652136, 16.641198, 16.653646, 16.660208, 16.623906, 16.630625, 16.654167]},
+      {"round": 1, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [16.504114, 33.388021, 16.538177, 16.650313, 16.639166, 16.649584, 16.644635, 16.710521, 16.848177, 16.377865, 16.738489, 16.792292, 16.406042, 16.638541, 16.658959, 16.64177, 16.632657, 16.644114]},
+      {"round": 2, "action": "drag-0-1", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": []},
+      {"round": 2, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": []},
+      {"round": 2, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.286927, 16.644271, 33.321927, 16.603958, 16.63698, 16.6475, 16.650625, 16.651822, 16.685782, 16.600677, 16.637864, 16.656355, 16.639895, 16.644375, 16.643438, 16.639531, 16.643385, 16.647969, 16.645521, 16.640781, 16.653854, 16.644115, 16.643021, 16.665417, 16.654895, 16.625886, 16.633229, 16.645052, 16.636458]},
+      {"round": 2, "action": "tap-0-2", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.286093, 16.652969, 16.632708, 16.653386, 16.636042, 16.625468, 16.667448, 16.644531, 16.63474, 16.646823, 16.649948, 16.641302, 16.650677, 16.63776, 16.645157, 16.649479, 16.643646, 16.636041, 16.647865]},
+      {"round": 2, "action": "tap-2-0", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [1581.312291, 16.644844, 33.298958, 16.636302, 16.653958, 16.670313, 16.608698, 16.640989, 16.656407, 16.64, 16.654583, 16.648385, 16.632865, 16.699531, 16.604219, 16.65776, 16.625886, 16.646979, 16.641198, 16.64, 16.637344]},
+      {"round": 3, "action": "drag-0-1", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": []},
+      {"round": 3, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": []},
+      {"round": 3, "action": "tap-2-0", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [1664.651197, 33.179167, 33.297031, 16.6375, 16.666823, 16.609063, 16.650833, 16.639375, 16.65776, 16.645469, 16.646354, 16.644844, 16.644011, 16.647604, 16.650729, 16.658906, 16.627448, 16.63849, 16.642968]},
+      {"round": 3, "action": "tap-0-2", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.271094, 16.642396, 16.646614, 16.651771, 16.615104, 16.644375, 16.642813, 16.645625, 16.640781, 16.65625, 16.64651, 16.644636, 16.645781, 16.654583, 16.656354, 16.621355, 16.641718, 16.658282, 16.632708, 16.652708, 16.652969, 16.635729, 16.642552, 16.647448, 16.64375, 16.650625, 16.667969, 16.613437, 16.65099, 16.653021]},
+      {"round": 3, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.250312, 16.641146, 33.307344, 16.650208, 16.630573, 16.645625, 16.64901, 16.635365, 16.653854, 16.649167, 16.641458, 16.655521, 16.629062, 16.64125, 16.668959, 16.622448, 16.698541, 16.589115]}
+    ],
+    "navigationChecks": [
+      {"action": "r1_drag01", "destinationSelected": true},
+      {"action": "r1_drag12", "destinationSelected": true},
+      {"action": "r1_tap20", "destinationSelected": true},
+      {"action": "r1_tap02", "destinationSelected": true},
+      {"action": "r1_page21", "destinationSelected": true},
+      {"action": "r1_page10", "destinationSelected": true},
+      {"action": "r2_drag01", "destinationSelected": true},
+      {"action": "r2_drag12", "destinationSelected": true},
+      {"action": "r2_tap20", "destinationSelected": true},
+      {"action": "r2_tap02", "destinationSelected": true},
+      {"action": "r2_page21", "destinationSelected": true},
+      {"action": "r2_page10", "destinationSelected": true},
+      {"action": "r3_drag01", "destinationSelected": true},
+      {"action": "r3_drag12", "destinationSelected": true},
+      {"action": "r3_tap20", "destinationSelected": true},
+      {"action": "r3_tap02", "destinationSelected": true},
+      {"action": "r3_page21", "destinationSelected": true},
+      {"action": "r3_page10", "destinationSelected": true},
+      {"action": "r4_drag01", "destinationSelected": true},
+      {"action": "r4_drag12", "destinationSelected": true},
+      {"action": "r4_tap20", "destinationSelected": true},
+      {"action": "r4_tap02", "destinationSelected": true},
+      {"action": "r4_page21", "destinationSelected": true},
+      {"action": "r4_page10", "destinationSelected": true}
+    ]
+  },
+  "updatedBuild": {
+    "version": "1.9.2+212",
+    "surfaceViewWindowMs": 750,
+    "surfaceViewSamples": [
+      {"round": 1, "action": "drag-0-1", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [16.656354, 33.291979, 16.644844, 16.640104, 16.638073, 16.649479, 16.637396, 16.64, 16.653906, 16.644011, 16.649791, 16.650261, 16.733333, 16.555365, 16.673437, 16.615625, 16.644948, 16.647761, 16.637708, 16.643489, 16.64724, 16.705104], "destinationVerified": true},
+      {"round": 1, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": [], "destinationVerified": true},
+      {"round": 1, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [16.63, 33.298854, 33.298385, 16.641511, 16.639375, 16.644166, 16.635886, 16.644739, 16.700782, 16.598645, 16.637136], "destinationVerified": true},
+      {"round": 1, "action": "tap-0-2", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.314218, 33.280625, 16.627709, 16.666302, 16.625989, 16.65099, 16.648646, 16.671093, 16.613594, 16.646979, 16.63349], "destinationVerified": true},
+      {"round": 1, "action": "tap-2-0", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [2197.189322, 33.293229, 16.651094, 16.641354, 16.645781, 16.643177, 16.644896, 16.6475, 16.63099, 16.650781, 16.648646, 16.63776], "destinationVerified": true},
+      {"round": 2, "action": "drag-0-1", "status": "insufficient", "reportedDisplayHz": [], "intervalsMs": [], "destinationVerified": true},
+      {"round": 2, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": [], "destinationVerified": true},
+      {"round": 2, "action": "tap-2-0", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [2363.654947, 33.283385, 16.645573, 16.636511, 16.656614, 16.645469, 16.629635, 16.649688, 16.644896, 16.643073, 16.647812, 16.647031, 16.64599, 16.63849, 16.634635], "destinationVerified": true},
+      {"round": 2, "action": "tap-0-2", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [16.620937, 2330.363541, 33.27526, 16.645417, 16.661302, 16.646354, 16.636667, 16.658541, 16.621771, 16.637552, 16.637552], "destinationVerified": true},
+      {"round": 2, "action": "tap-2-0", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": [], "destinationVerified": true},
+      {"round": 3, "action": "drag-0-1", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.278698, 16.657187, 16.636875, 16.633907, 16.650833, 16.666354, 16.608177, 16.643698, 16.648906, 16.643646, 16.743386, 16.57375, 16.628698, 16.749427, 16.538698, 16.648489, 16.646875, 16.63474, 16.645052, 16.636406], "destinationVerified": true},
+      {"round": 3, "action": "drag-1-2", "status": "insufficient", "reportedDisplayHz": [60], "intervalsMs": [], "destinationVerified": true},
+      {"round": 3, "action": "tap-2-0", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [16.642813, 33.290052, 33.294271, 16.683125, 16.592604, 16.643802, 16.650989, 16.6425, 16.63849, 16.651927, 16.643021, 16.657864, 16.639323, 16.637396, 16.643854, 16.653229, 16.64198, 16.651927, 16.635156, 16.638542], "destinationVerified": true},
+      {"round": 3, "action": "tap-0-2", "status": "ok", "reportedDisplayHz": [60], "intervalsMs": [33.275468, 16.654219, 16.650781, 16.638959, 16.645364, 16.641927, 16.62573, 16.651041, 16.642761, 16.657187, 16.678802, 16.615469, 16.644739, 16.630261, 16.660156, 16.633281, 16.647813, 16.662083, 16.67349, 16.604479, 16.656875, 16.62901, 16.643021], "destinationVerified": true},
+      {"round": 3, "action": "tap-2-0", "status": "history-gap", "reportedDisplayHz": [60], "intervalsMs": [2030.733385, 33.296875, 16.665208, 16.628125, 16.636094, 16.737552, 16.534896, 16.647916, 16.638021, 16.685417], "destinationVerified": true}
+    ]
+  }
+}

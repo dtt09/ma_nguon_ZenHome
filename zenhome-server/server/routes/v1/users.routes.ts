@@ -1,9 +1,69 @@
 import { Router, Request, Response } from 'express';
 import { db, findUser } from '../../utils/firestoreHelper';
 import { addLog } from '../../zenhomeState';
-import { requireAdminAuth, requireAuth } from '../../middlewares/auth';
+import { requireAdminAuth, requireAuth, checkOwnerOrAdminPermission, checkUserPermission } from '../../middlewares/auth';
+import { HomeError, changeMembership, deleteSubHome, sharedHomeConfig, validHomeDocumentId } from '../../core/homeMembership';
 
 export const usersRouter = Router();
+
+function homeFailure(res: Response, error: unknown) {
+  if (error instanceof HomeError) return res.status(error.status).json({ success: false, error: error.message });
+  console.error('[HOME]', error);
+  return res.status(503).json({ success: false, error: 'Chưa thể đồng bộ với máy chủ. Vui lòng thử lại.' });
+}
+
+usersRouter.get('/:homeId/membership', requireAuth, async (req, res) => {
+  try {
+    const actor = req.user!;
+    const homeId = String(req.params.homeId);
+    if (!validHomeDocumentId(homeId)) throw new HomeError(400, 'Mã nhà không hợp lệ.');
+    if (!actor.accountId) throw new HomeError(403, 'Không xác định được tài khoản chính.');
+    const users = db.collection('users');
+    const profileRead = users.doc(actor.accountId).get();
+    const [profile, home] = await Promise.all([profileRead,
+      actor.accountId === homeId ? profileRead : users.doc(homeId).get()]);
+    const p = profile.data();
+    const h = home.data();
+    if (!p || p.uid !== actor.uid || p.isSubHome === true) throw new HomeError(403, 'Tài khoản đã thay đổi.');
+    if (!h) throw new HomeError(404, 'Không tìm thấy ngôi nhà.');
+    const owner = h.uid === actor.uid;
+    if (!owner && !checkUserPermission({ user: { ...actor, role: 'user' } }, { id: home.id, data: h })) {
+      throw new HomeError(403, 'Không có quyền truy cập nhà.');
+    }
+    const roster: Record<string, unknown> = {};
+    if (owner) {
+      for (const key of ['sentInvitations', 'sharedWith', 'disabledMembers', 'memberRoles', 'automationEditors', 'memberDevicePermissions']) {
+        if (h[key] !== undefined) roster[key] = h[key];
+      }
+    }
+    res.json({ username: profile.id, owner, pendingInvitations: p.pendingInvitations ?? [], roster });
+  } catch (error) { homeFailure(res, error); }
+});
+
+usersRouter.post('/:homeId/membership', requireAuth, async (req, res) => {
+  try {
+    await changeMembership(db, String(req.params.homeId), req.user!.uid, req.body?.action, req.body?.username, req.user!.accountId);
+    res.json({ success: true });
+  } catch (error) { homeFailure(res, error); }
+});
+
+usersRouter.post('/:homeId/delete-subhome', requireAuth, async (req, res) => {
+  try {
+    await deleteSubHome(db, String(req.params.homeId), req.user!.uid);
+    res.json({ success: true });
+  } catch (error) { homeFailure(res, error); }
+});
+
+usersRouter.get('/:homeId/shared-config', requireAuth, async (req, res) => {
+  try {
+    const id = String(req.params.homeId);
+    if (!validHomeDocumentId(id)) throw new HomeError(400, 'Mã nhà không hợp lệ.');
+    const snapshot = await db.collection('users').doc(id).get();
+    if (!snapshot.exists) throw new HomeError(404, 'Không tìm thấy nhà.');
+    res.set('Cache-Control', 'no-store').json({ success: true,
+      data: sharedHomeConfig(req.user!, { id, ref: snapshot.ref, data: snapshot.data() }) });
+  } catch (error) { homeFailure(res, error); }
+});
 
 /**
  * @route   GET /api/v1/users
@@ -17,6 +77,7 @@ usersRouter.get('/', requireAdminAuth, async (req: Request, res: Response) => {
       const devices = Array.isArray(data.devices) ? data.devices : [];
       return {
         id: doc.id,
+        homeKind: data.isSubHome === true ? 'secondary' : 'primary',
         uid: data.uid || null,
         displayName: data.displayName || doc.id,
         email: data.email || null,
@@ -32,6 +93,8 @@ usersRouter.get('/', requireAdminAuth, async (req: Request, res: Response) => {
     res.json({
       success: true,
       totalUsers: users.length,
+      totalAccounts: new Set(users.map(home => home.uid).filter(Boolean)).size,
+      totalHomes: users.length,
       users,
       timestamp: new Date().toISOString(),
     });
@@ -57,7 +120,7 @@ usersRouter.get('/:userId', requireAuth, async (req: Request, res: Response) => 
     }
 
     // Kiểm tra quyền sở hữu (Chống lỗ hổng IDOR/BOLA)
-    if (req.user?.role !== 'admin' && req.user?.uid !== user.id && req.user?.uid !== user.data.uid) {
+    if (!checkOwnerOrAdminPermission(req, user)) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: Bạn không có quyền truy cập thông tin của tài khoản người dùng khác.',
@@ -83,6 +146,7 @@ usersRouter.get('/:userId', requireAuth, async (req: Request, res: Response) => 
       success: true,
       data: {
         id: user.id,
+        homeKind: userData.isSubHome === true ? 'secondary' : 'primary',
         uid: userData.uid || null,
         displayName: userData.displayName || user.id,
         email: userData.email || null,
@@ -109,7 +173,10 @@ usersRouter.get('/:userId', requireAuth, async (req: Request, res: Response) => 
 usersRouter.put('/:userId', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = String(req.params.userId);
-    const { displayName, phoneNumber, macAddress, birthday, language } = req.body;
+    const { displayName, phoneNumber, birthday, language } = req.body;
+    if ('macAddress' in req.body || 'hubBindingId' in req.body) {
+      return res.status(400).json({ success: false, error: 'Sử dụng chức năng ghép nối Hub để thay đổi liên kết phần cứng.' });
+    }
 
     const user = await findUser(userId);
 
@@ -121,7 +188,7 @@ usersRouter.put('/:userId', requireAuth, async (req: Request, res: Response) => 
     }
 
     // Kiểm tra quyền sở hữu (Chống lỗ hổng IDOR/BOLA)
-    if (req.user?.role !== 'admin' && req.user?.uid !== user.id && req.user?.uid !== user.data.uid) {
+    if (!checkOwnerOrAdminPermission(req, user)) {
       return res.status(403).json({
         success: false,
         error: 'Forbidden: Bạn không có quyền chỉnh sửa hồ sơ của người dùng khác.',
@@ -131,7 +198,6 @@ usersRouter.put('/:userId', requireAuth, async (req: Request, res: Response) => 
     const updates: any = { updatedAt: new Date().toISOString() };
     if (displayName !== undefined) updates.displayName = displayName.trim();
     if (phoneNumber !== undefined) updates.phoneNumber = phoneNumber.trim();
-    if (macAddress !== undefined) updates.macAddress = macAddress.trim();
     if (birthday !== undefined) updates.birthday = birthday.trim();
     if (language !== undefined) {
       const normalizedLang = String(language).trim().toLowerCase();

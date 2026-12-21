@@ -9,12 +9,20 @@ import {
   getNextUpcomingSchedule,
 } from '../../core/schedules';
 import { requireAuth, checkUserPermission } from '../../middlewares/auth';
-import { findUser } from '../../utils/firestoreHelper';
+import { allowsHomeTopic, canEditAutomation } from '../../core/deviceAuthorization';
+import { findUser, type UserLookupResult } from '../../utils/firestoreHelper';
+import { db } from '../../core/firebase';
 
 export const schedulesRouter = Router();
 
 // Bắt buộc xác thực người dùng cho toàn bộ phân hệ Lịch Trình (Zero-Trust Security)
 schedulesRouter.use(requireAuth);
+
+function schedulesFor(req: Request, user: UserLookupResult | null) {
+  if (!user && req.user?.role === 'admin') return state.activeSchedules;
+  return Object.fromEntries(Object.entries(state.activeSchedules).filter(([, schedule]) =>
+    user && allowsHomeTopic(req, user, schedule.baseTopic)));
+}
 
 /**
  * @route   GET /api/v1/schedules
@@ -22,7 +30,7 @@ schedulesRouter.use(requireAuth);
  */
 schedulesRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.uid : undefined))?.trim();
+    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.accountId : undefined))?.trim();
 
     if (!homeId && req.user?.role !== 'admin') {
       return res.status(400).json({
@@ -48,7 +56,8 @@ schedulesRouter.get('/', async (req: Request, res: Response) => {
       }
     }
 
-    const allSchedules = Object.entries(state.activeSchedules).map(([key, item]) => ({
+    const schedules = schedulesFor(req, user);
+    const list = Object.entries(schedules).map(([key, item]) => ({
       id: key,
       baseTopic: item.baseTopic,
       timeOn: item.timeOn || null,
@@ -58,15 +67,7 @@ schedulesRouter.get('/', async (req: Request, res: Response) => {
       isTriggeredOff: item.isTriggeredOff || false,
     }));
 
-    // Lọc theo người dùng/ngôi nhà đã xác thực (Admin không truyền home_id sẽ xem tất cả)
-    const list = user
-      ? allSchedules.filter(s => {
-          const topicPrefix = s.baseTopic?.split('/')[0];
-          return topicPrefix === user.id || topicPrefix === user.data?.uid || s.id.startsWith(user.id) || (user.data?.macAddress && s.baseTopic?.includes(user.data.macAddress));
-        })
-      : allSchedules;
-
-    const nextUpcoming = getNextUpcomingSchedule();
+    const nextUpcoming = getNextUpcomingSchedule(schedules);
 
     res.json({
       success: true,
@@ -89,7 +90,7 @@ schedulesRouter.get('/query', async (req: Request, res: Response) => {
     const timeParam = req.query.time as string;
     const dayParam = req.query.day !== undefined ? parseInt(req.query.day as string, 10) : undefined;
     const topicParam = req.query.topic as string;
-    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.uid : undefined))?.trim();
+    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.accountId : undefined))?.trim();
 
     if (!homeId && !topicParam && req.user?.role !== 'admin') {
       return res.status(400).json({
@@ -99,8 +100,8 @@ schedulesRouter.get('/query', async (req: Request, res: Response) => {
     }
 
     const targetHome = homeId || (topicParam ? topicParam.split('/')[0] : undefined);
+    const user = targetHome ? await findUser(targetHome) : null;
     if (targetHome) {
-      const user = await findUser(targetHome);
       if (!user) {
         return res.status(404).json({ success: false, error: `Không tìm thấy ngôi nhà/người dùng '${targetHome}'.` });
       }
@@ -110,6 +111,7 @@ schedulesRouter.get('/query', async (req: Request, res: Response) => {
     }
 
     const result = askScheduleStatus({
+      schedules: schedulesFor(req, user),
       targetTime: timeParam,
       targetDayIndex: dayParam,
       filterTopic: topicParam,
@@ -130,7 +132,7 @@ schedulesRouter.get('/query', async (req: Request, res: Response) => {
 schedulesRouter.post('/query-check', async (req: Request, res: Response) => {
   try {
     const { time, day, topic, home_id, homeId, userId, execute = false } = req.body;
-    const targetHome = (home_id || homeId || userId || (topic ? topic.split('/')[0] : (req.user?.role === 'user' ? req.user.uid : undefined)))?.trim();
+    const targetHome = (home_id || homeId || userId || (topic ? topic.split('/')[0] : (req.user?.role === 'user' ? req.user.accountId : undefined)))?.trim();
 
     if (!targetHome && req.user?.role !== 'admin') {
       return res.status(400).json({
@@ -139,8 +141,8 @@ schedulesRouter.post('/query-check', async (req: Request, res: Response) => {
       });
     }
 
+    const user = targetHome ? await findUser(targetHome) : null;
     if (targetHome) {
-      const user = await findUser(targetHome);
       if (!user) {
         return res.status(404).json({ success: false, error: `Không tìm thấy ngôi nhà/người dùng '${targetHome}'.` });
       }
@@ -149,7 +151,9 @@ schedulesRouter.post('/query-check', async (req: Request, res: Response) => {
       }
     }
 
+    if (typeof execute !== 'boolean' || (execute && user && !canEditAutomation(req, user))) return res.sendStatus(403);
     const result = askScheduleStatus({
+      schedules: schedulesFor(req, user),
       targetTime: time,
       targetDayIndex: day !== undefined ? parseInt(day, 10) : undefined,
       filterTopic: topic,
@@ -172,8 +176,11 @@ schedulesRouter.post('/query-check', async (req: Request, res: Response) => {
  * @route   GET /api/v1/schedules/next
  * @desc    Lấy thông tin đếm ngược đến lần kích hoạt lịch trình gần nhất trong tương lai
  */
-schedulesRouter.get('/next', (req: Request, res: Response) => {
-  const next = getNextUpcomingSchedule();
+schedulesRouter.get('/next', async (req: Request, res: Response) => {
+  const homeId = req.query.home_id ?? req.query.homeId ?? req.query.userId ?? (req.user?.role === 'user' ? req.user.accountId : undefined);
+  const user = typeof homeId === 'string' ? await findUser(homeId) : null;
+  if (homeId && (!user || !checkUserPermission(req, user))) return res.sendStatus(403);
+  const next = getNextUpcomingSchedule(schedulesFor(req, user));
   res.json({
     success: true,
     currentTime: getCurrentVietnamTimeInfo(),
@@ -191,11 +198,11 @@ schedulesRouter.post('/', async (req: Request, res: Response) => {
   try {
     const { baseTopic, timeOn, timeOff, days = '1111111', scheduleId = `SCH_${Date.now()}`, home_id, homeId, userId } = req.body;
 
-    if (!baseTopic) {
+    if (typeof baseTopic !== 'string' || typeof scheduleId !== 'string' || !/^[\w-]{1,96}$/.test(scheduleId)) {
       return res.status(400).json({ success: false, error: "Thiếu trường 'baseTopic' (Ví dụ: Dtthuat/ESP32_MAC/phong_khach/den_tran)" });
     }
 
-    if (!timeOn && !timeOff) {
+    if ((!timeOn && !timeOff) || [timeOn, timeOff].some(t => t != null && t !== '' && (typeof t !== 'string' || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(t)))) {
       return res.status(400).json({ success: false, error: "Phải cung cấp ít nhất 'timeOn' (HH:mm) hoặc 'timeOff' (HH:mm)." });
     }
 
@@ -209,27 +216,14 @@ schedulesRouter.post('/', async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền tạo lịch trình cho ngôi nhà này.' });
     }
 
-    // Xác thực baseTopic phải thuộc về người dùng/ngôi nhà này
-    const topicPrefix = baseTopic.split('/')[0];
-    if (topicPrefix !== user.id && topicPrefix !== user.data?.uid && req.user?.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        error: `Forbidden: 'baseTopic' (${baseTopic}) không khớp với tài khoản sở hữu (${user.id}).`,
-      });
-    }
+    if (!canEditAutomation(req, user) || !allowsHomeTopic(req, user, baseTopic)) return res.sendStatus(403);
 
     const uniqueScheduleKey = `${baseTopic.replace(/\//g, '___')}___${scheduleId}`;
     const scheduleData = {
       baseTopic,
-      timeOn,
-      timeOff,
+      timeOn: timeOn || null,
+      timeOff: timeOff || null,
       days,
-    };
-
-    state.activeSchedules[uniqueScheduleKey] = {
-      ...scheduleData,
-      isTriggeredOn: false,
-      isTriggeredOff: false,
     };
 
     // Lưu vào Firestore thông qua schedules core
@@ -244,7 +238,7 @@ schedulesRouter.post('/', async (req: Request, res: Response) => {
         id: uniqueScheduleKey,
         ...scheduleData,
       },
-      nextUpcoming: getNextUpcomingSchedule(),
+      nextUpcoming: getNextUpcomingSchedule(schedulesFor(req, user)),
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
@@ -259,12 +253,14 @@ schedulesRouter.post('/', async (req: Request, res: Response) => {
 schedulesRouter.delete('/:id', async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
-    const existing = state.activeSchedules[id];
-
-    // Xác định chủ sở hữu từ activeSchedules hoặc từ id hoặc từ query home_id
-    const scheduleTopic = existing?.baseTopic || id.replace(/___SCH_.*$/, '').replace(/___/g, '/');
-    const topicOwner = scheduleTopic.split('/')[0];
-    const targetHome = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || topicOwner)?.trim();
+    if (!id || id.includes('/') || id === '.' || id === '..' || Buffer.byteLength(id) > 1500) {
+      return res.sendStatus(400);
+    }
+    // Disabling the schedule already removes its executable entry. A later
+    // delete from the saved list can therefore finish without another write.
+    const existing = state.activeSchedules[id] ?? (await db.collection('server_schedules').doc(id).get()).data();
+    if (!existing) return res.sendStatus(204);
+    const targetHome = existing.baseTopic.split('/')[0];
 
     const user = await findUser(targetHome);
     if (!user) {
@@ -275,9 +271,7 @@ schedulesRouter.delete('/:id', async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền xóa lịch trình của ngôi nhà này.' });
     }
 
-    if (state.activeSchedules[id]) {
-      delete state.activeSchedules[id];
-    }
+    if (!canEditAutomation(req, user) || !allowsHomeTopic(req, user, existing.baseTopic)) return res.sendStatus(403);
 
     await deleteScheduleFromFirebase(id);
 
@@ -286,7 +280,7 @@ schedulesRouter.delete('/:id', async (req: Request, res: Response) => {
     res.json({
       success: true,
       message: `Đã xóa lịch trình ${id} thành công!`,
-      nextUpcoming: getNextUpcomingSchedule(),
+      nextUpcoming: getNextUpcomingSchedule(schedulesFor(req, user)),
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { initializeApp, deleteApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { createSubHome } from '../server/core/createSubHome';
+import { processAccountDeletion } from '../server/core/accountDeletion';
+
+if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? '')) throw new Error('Local Firestore emulator required');
+const app = initializeApp({ projectId: 'demo-zenhome-review' });
+const db = getFirestore(app);
+const users = db.collection('users');
+const uid = 'owner-' + randomUUID();
+const primary = users.doc('profile-' + uid);
+const stranger = users.doc('unrelated-' + randomUUID());
+const newId = () => 'home_' + users.doc().id;
+const request = (homeId: string) => ({ homeId, homeName: 'Nhà vườn' });
+try {
+  await primary.set({ uid, macAddress: 'AABBCCDDEEFF' });
+  await stranger.set({ uid: 'other', macAddress: 'AABBCCDDEE11' });
+  const ids = [newId(), newId()];
+  const attempts = await Promise.allSettled(ids.map(id => createSubHome(db, primary.id, uid, request(id))));
+  assert.equal(attempts.filter(x => x.status === 'fulfilled').length, 1);
+  const conflict = attempts.find(x => x.status === 'rejected');
+  assert.equal(conflict?.reason.status, 409);
+  const secondary = ids[attempts.findIndex(x => x.status === 'fulfilled')];
+  assert.equal(await createSubHome(db, primary.id, uid, request(secondary)), false);
+  assert.deepEqual((await primary.get()).get('subHomeIds'), [secondary]);
+  await assert.rejects(createSubHome(db, primary.id, 'other', request(newId())), { status: 403 });
+  const calls: string[] = [];
+  const auth = { deleteUser: async (id: string) => { calls.push(id); } };
+  const wrong = db.collection('delete_requests').doc(secondary);
+  await wrong.set({ uid });
+  await processAccountDeletion(db, auth, await wrong.get());
+  assert.equal(calls.length, 0);
+  assert.ok((await users.doc(secondary).get()).exists);
+  const deletion = db.collection('delete_requests').doc(primary.id);
+  await deletion.set({ uid });
+  await assert.rejects(createSubHome(db, primary.id, uid, request(newId())), { status: 409 });
+  const history = users.doc(secondary).collection('history').doc('old');
+  await history.set({ fixture: true });
+  const snapshot = await deletion.get();
+  await assert.rejects(processAccountDeletion(db, { deleteUser: async () => { throw new Error('interrupted'); } }, snapshot), /interrupted/);
+  assert.ok((await deletion.get()).exists);
+  await processAccountDeletion(db, auth, snapshot);
+  assert.deepEqual(calls, [uid]);
+  assert.ok(!(await primary.get()).exists && !(await history.get()).exists && !(await deletion.get()).exists);
+  assert.ok((await stranger.get()).exists);
+  console.log('Passed: competing creates, idempotent retry, owner boundary, delete scope and interrupted cleanup.');
+} finally {
+  await stranger.delete();
+  await deleteApp(app);
+}

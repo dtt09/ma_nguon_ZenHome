@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter_windowmanager_plus/flutter_windowmanager_plus.dart';
 import 'package:flutter/material.dart';
@@ -72,7 +73,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       child: Row(
         children: [
           Icon(
-            isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+            isMet ? LucideIcons.circleCheck : LucideIcons.circle,
             color: isMet ? zen.success : mutedColor.withOpacity(0.6),
             size: 16,
           ),
@@ -222,7 +223,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 22),
+                        child: const Icon(LucideIcons.rotateCcwKey, color: Colors.white, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -247,10 +248,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       decoration: zenGlassInputDecoration(
                         context,
                         labelText: context.tr('old_password'),
-                        prefixIcon: Icons.lock_clock_outlined,
+                        prefixIcon: LucideIcons.lockKeyhole,
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscureOldPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                            _obscureOldPass ? LucideIcons.eyeOff : LucideIcons.eye,
                             color: mutedColor,
                           ),
                           onPressed: () => setState(() => _obscureOldPass = !_obscureOldPass),
@@ -287,10 +288,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     decoration: zenGlassInputDecoration(
                       context,
                       labelText: context.tr('new_password'),
-                      prefixIcon: Icons.lock_reset_rounded,
+                      prefixIcon: LucideIcons.rotateCcwKey,
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureNewPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscureNewPass ? LucideIcons.eyeOff : LucideIcons.eye,
                           color: mutedColor,
                         ),
                         onPressed: () => setState(() => _obscureNewPass = !_obscureNewPass),
@@ -340,10 +341,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                     decoration: zenGlassInputDecoration(
                       context,
                       labelText: context.tr('confirm_new_password'),
-                      prefixIcon: Icons.lock_outline_rounded,
+                      prefixIcon: LucideIcons.lockKeyhole,
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureConfirmPass ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscureConfirmPass ? LucideIcons.eyeOff : LucideIcons.eye,
                           color: mutedColor,
                         ),
                         onPressed: () => setState(() => _obscureConfirmPass = !_obscureConfirmPass),
@@ -358,7 +359,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
             ZenGlassButton(
               label: context.tr('update_password'),
-              icon: Icons.verified_user_rounded,
+              icon: LucideIcons.shieldCheck,
               isLoading: _isLoading,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               onPressed: _isLoading ? null : _updatePassword,

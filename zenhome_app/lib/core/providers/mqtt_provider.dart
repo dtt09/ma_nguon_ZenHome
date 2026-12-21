@@ -45,15 +45,20 @@ class GlobalDeviceStates extends _$GlobalDeviceStates {
   @override
   Map<String, bool> build() {
     final repo = ref.watch(mqttRepositoryProvider);
-    final sub = repo.deviceStateStream.listen((update) {
-      state = {...state, ...update};
-    });
+    final sub = repo.deviceStateStream.listen(updateStates);
     ref.onDispose(sub.cancel);
     return {};
   }
 
   void updateState(String deviceId, bool isOn) {
+    if (state[deviceId] == isOn) return;
     state = {...state, deviceId: isOn};
+  }
+
+  void updateStates(Map<String, bool> updates) {
+    if (updates.entries.any((entry) => state[entry.key] != entry.value)) {
+      state = {...state, ...updates};
+    }
   }
 
   void clearStates() {

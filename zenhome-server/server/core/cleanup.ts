@@ -19,7 +19,13 @@ export async function cleanJunkAccounts() {
       // Nếu username không có liên kết (uid rỗng/null)
       if (!uid) {
         console.log(`[CLEANUP] 🗑️ Đang xóa username rác (không có uid): ${doc.id}`);
-        await doc.ref.delete();
+        // Ignore a stale scan if registration linked the UID in the meantime.
+        try {
+          await doc.ref.delete({ lastUpdateTime: doc.updateTime });
+        } catch (error) {
+          if ((error as { code?: number }).code === 9) continue;
+          throw error;
+        }
         deletedFirestoreDocs++;
         try {
           const { removeUserDeviceBackup } = await import('./deviceStateBackup');
@@ -47,21 +53,14 @@ export async function cleanJunkAccounts() {
       for (const userRecord of listUsersResult.users) {
         // Ân hạn 24 giờ cho tài khoản mới tạo: Tránh xóa nhầm người dùng vừa đăng ký Google/SĐT đang chọn username
         const creationTime = userRecord.metadata?.creationTime;
-        if (creationTime) {
-          const creationMs = new Date(creationTime).getTime();
-          if (!isNaN(creationMs)) {
-            const ageHours = (Date.now() - creationMs) / (1000 * 60 * 60);
-            if (ageHours < 24) {
-              continue; // Bỏ qua, đang trong thời gian ân hạn 24h
-            }
-          } else {
-            // Không thể phân tích ngày tạo -> Bỏ qua an toàn để không xóa nhầm tài khoản
-            continue;
-          }
-        }
+        if (!creationTime) continue;
+        const creationMs = Date.parse(creationTime);
+        if (!Number.isFinite(creationMs) || Date.now() - creationMs < 24 * 60 * 60_000) continue;
 
         // Nếu tài khoản Google/SĐT này không có username nào trong Database liên kết tới nó
         if (!validUidsInDb.has(userRecord.uid)) {
+          const current = await db.collection('users').where('uid', '==', userRecord.uid).limit(1).get();
+          if (!current.empty) continue;
           console.log(`[CLEANUP] 🗑️ Đang xóa Auth User rác (>24h không có username): ${userRecord.uid}`);
           await auth.deleteUser(userRecord.uid);
           deletedAuthUsers++;

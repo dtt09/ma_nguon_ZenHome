@@ -1,3 +1,4 @@
+import { parseDeviceBaseTopic, resolveRegisteredDevice } from './deviceAuthorization';
 import { db } from './firebase';
 import { state } from './state';
 import { sendCommandWithRetry } from './devices';
@@ -17,7 +18,10 @@ export async function loadTimersFromFirebase() {
         for (const doc of snapshot.docs) {
             const data = doc.data();
             const { baseTopic, action, triggerAt } = data;
+            if (!parseDeviceBaseTopic(baseTopic) || !['0','1'].includes(action) || !Number.isFinite(triggerAt) ||
+              !await resolveRegisteredDevice(baseTopic)) continue;
             const timerKey = `${baseTopic}_${action === '1' ? 'on' : 'off'}`;
+            if (doc.id !== timerKey.replace(/\//g, '___')) continue;
             const userId = baseTopic.split('/')[0];
 
             let userExists = false;

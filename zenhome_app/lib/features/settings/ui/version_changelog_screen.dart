@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -125,7 +126,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
             )
           else
             ZenGlassIconButton(
-              icon: Icons.refresh_rounded,
+              icon: LucideIcons.refreshCw,
               size: 38,
               iconSize: 19,
               blurSigma: 0,
@@ -211,7 +212,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
                 ),
               ],
             ),
-            child: const Icon(Icons.home_work_rounded, color: Colors.white, size: 36),
+            child: const Icon(LucideIcons.building2, color: Colors.white, size: 36),
           ),
           const SizedBox(height: 14),
 
@@ -248,7 +249,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  hasNewVersion ? Icons.upgrade_rounded : Icons.verified_rounded,
+                  hasNewVersion ? LucideIcons.arrowUp : LucideIcons.badgeCheck,
                   size: 16,
                   color: statusColor,
                 ),
@@ -275,7 +276,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
               width: double.infinity,
               child: ZenGlassButton(
                 label: context.tr('btn_update_now'),
-                icon: Icons.download_rounded,
+                icon: LucideIcons.download,
                 isPrimary: true,
                 onPressed: () {
                   AppUpdateService.checkAndPromptUpdate(context, isManualCheck: true);
@@ -310,7 +311,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
             surfaceColor: zen.primary.withOpacity(isDark ? 0.16 : 0.10),
             glowColor: zen.primary,
             child: Icon(
-              Icons.cloud_sync_rounded,
+              LucideIcons.cloudSync,
               color: isDark ? zen.primaryAccent : zen.primary,
               size: 22,
             ),
@@ -338,7 +339,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
           const SizedBox(width: 10),
           ZenGlassButton(
             label: context.tr('btn_check'),
-            icon: Icons.refresh_rounded,
+            icon: LucideIcons.refreshCw,
             isPrimary: hasNewVersion,
             isLoading: _isCheckingServer,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -369,7 +370,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
             surfaceColor: AppColors.cyanGlow.withOpacity(isDark ? 0.16 : 0.10),
             glowColor: AppColors.cyanGlow,
             child: const Icon(
-              Icons.memory_rounded,
+              LucideIcons.cpu,
               color: AppColors.cyanGlow,
               size: 22,
             ),
@@ -442,7 +443,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
                 surfaceColor: zen.primary.withOpacity(isDark ? 0.16 : 0.10),
                 glowColor: zen.primary,
                 child: Icon(
-                  Icons.auto_awesome_rounded,
+                  LucideIcons.sparkles,
                   color: isDark ? zen.primaryAccent : zen.primary,
                   size: 20,
                 ),
@@ -474,7 +475,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
 
           _buildFeatureItem(
             isDark: isDark,
-            icon: Icons.blur_on_rounded,
+            icon: LucideIcons.blend,
             iconColor: zen.primary,
             title: 'Giao diện Kính Lỏng Quang Học 2.0 (Zen Liquid Glass 2.0)',
             description: 'Nâng cấp toàn diện hiệu ứng khúc xạ ánh sáng Cực Quang, viền kính vát 3D và đồng bộ 6 chủ đề Zen Luxury.',
@@ -483,7 +484,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
 
           _buildFeatureItem(
             isDark: isDark,
-            icon: Icons.language_rounded,
+            icon: LucideIcons.languages,
             iconColor: AppColors.cyanGlow,
             title: 'Hệ thống Đa ngôn ngữ Động (Dynamic Localization)',
             description: 'Chuyển đổi toàn diện các chuỗi giao diện sang cơ chế song ngữ (Tiếng Việt & English), loại bỏ hoàn toàn các chuỗi cứng giúp trải nghiệm chuẩn quốc tế.',
@@ -492,7 +493,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
 
           _buildFeatureItem(
             isDark: isDark,
-            icon: Icons.security_rounded,
+            icon: LucideIcons.shieldCheck,
             iconColor: AppColors.emeraldGlow,
             title: 'Bảo mật Đám mây & Phân quyền Firestore Hoàn hảo',
             description: 'Khắc phục triệt để lỗi phân quyền (permission-denied). Tự động nhận diện chủ tài khoản kể cả khi truy vấn qua Username hoặc Auth UID.',
@@ -501,7 +502,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
 
           _buildFeatureItem(
             isDark: isDark,
-            icon: Icons.wifi_protected_setup_rounded,
+            icon: LucideIcons.wifiCog,
             iconColor: AppColors.purpleGlow,
             title: 'Khả năng Tự Hồi Phục Mạng (Network & Offline Resilience)',
             description: 'Triệt tiêu 100% các ngoại lệ UDP Socket Broadcast trên Android 14/15/16 và lỗi race condition khi MQTT HiveMQ tự động kết nối lại.',
@@ -510,7 +511,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
 
           _buildFeatureItem(
             isDark: isDark,
-            icon: Icons.speed_rounded,
+            icon: LucideIcons.gauge,
             iconColor: AppColors.amberGlow,
             title: 'Tối ưu hóa Hiệu năng & Tốc độ Khởi chạy',
             description: 'Tăng tốc độ đồng bộ đám mây và giảm 30% tài nguyên mạng tiêu thụ khi app chạy nền.',
@@ -663,7 +664,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
                 alignment: Alignment.center,
                 surfaceColor: AppColors.purpleGlow.withOpacity(isDark ? 0.16 : 0.12),
                 glowColor: AppColors.purpleGlow,
-                child: const Icon(Icons.history_rounded, color: AppColors.purpleGlow, size: 18),
+                child: const Icon(LucideIcons.history, color: AppColors.purpleGlow, size: 18),
               ),
               const SizedBox(width: 10),
               Text(
@@ -708,7 +709,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isLatest ? Icons.new_releases_rounded : Icons.tag_rounded,
+                      isLatest ? LucideIcons.badgePlus : LucideIcons.hash,
                       size: 13.5,
                       color: isLatest
                           ? AppColors.emeraldGlow
@@ -796,7 +797,7 @@ class _VersionChangelogScreenState extends State<VersionChangelogScreen> {
                 surfaceColor: (isDark ? Colors.white : const Color(0xFF64748B))
                     .withOpacity(isDark ? 0.08 : 0.12),
                 child: Icon(
-                  Icons.info_outline_rounded,
+                  LucideIcons.info,
                   color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                   size: 20,
                 ),

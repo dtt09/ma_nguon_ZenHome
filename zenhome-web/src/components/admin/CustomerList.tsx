@@ -140,7 +140,7 @@ export const CustomerList: React.FC<CustomerListProps> = ({
                         </div>
                         <div>
                           <div className="font-bold text-slate-900 dark:text-slate-50 group-hover:text-indigo-600 dark:text-indigo-400 transition-colors flex items-center gap-1.5">
-                            <span>{customer.displayName}</span>
+                            <span>{customer.displayName}{customer.homeKind === 'secondary' ? ' · Nhà phụ' : ''}</span>
                             <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400">
                               {customer.id}
                             </span>
@@ -223,13 +223,13 @@ export const CustomerList: React.FC<CustomerListProps> = ({
                     {/* Actions: View detail & Delete button */}
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        <button
+                        {customer.homeKind !== 'secondary' && <button
                           onClick={() => onDeleteCustomer(customer)}
                           className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                           title="Xóa tài khoản khách hàng (GDPR)"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </button>}
 
                         <button
                           onClick={() => onSelectCustomer(customer)}

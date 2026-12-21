@@ -1,9 +1,11 @@
+import 'package:zenhome_app/core/widgets/dns_error_screen.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:zenhome_app/core/services/google_sign_in_client.dart';
 
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/core/services/session_manager.dart';
@@ -174,7 +176,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     gradient: zen.brandHero,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.photo_camera_rounded, color: Colors.white, size: 20),
+                  child: const Icon(LucideIcons.camera, color: Colors.white, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -196,7 +198,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               decoration: zenGlassInputDecoration(
                 ctx,
                 hintText: context.tr('enter_image_url'),
-                prefixIcon: Icons.link_rounded,
+                prefixIcon: LucideIcons.link,
               ),
             ),
             const SizedBox(height: 22),
@@ -213,7 +215,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 Expanded(
                   child: ZenGlassButton(
                     label: context.tr('btn_save_image'),
-                    icon: Icons.check_rounded,
+                    icon: LucideIcons.check,
                     onPressed: () async {
                       Navigator.pop(ctx);
                       if (newUrl.isNotEmpty) {
@@ -319,19 +321,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } else {
       if (!mounted) return;
       LoadingOverlay.show(context);
+      var onlineHosts = DnsErrorScreen.googleHosts;
       try {
-        final String? clientId = dotenv.env['GOOGLE_CLIENT_ID'];
-        final GoogleSignIn googleSignIn = GoogleSignIn(serverClientId: clientId);
-        await googleSignIn.signOut();
+        final googleSignIn = zenGoogleSignIn;
+        await googleSignIn.signOut().timeout(DnsErrorScreen.authTimeout);
 
-        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+        final GoogleSignInAccount? googleUser = await googleSignIn.signIn().timeout(const Duration(minutes: 2), onTimeout: () => null);
         if (googleUser == null) {
           LoadingOverlay.hide();
           return;
         }
 
         if (!googleUser.email.toLowerCase().endsWith('@gmail.com')) {
-          await googleSignIn.signOut();
+          await googleSignIn.signOut().timeout(DnsErrorScreen.authTimeout);
           LoadingOverlay.hide();
           if (mounted) {
             showFloatingToast(
@@ -344,13 +346,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           return;
         }
 
-        final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+        final GoogleSignInAuthentication googleAuth = await googleUser.authentication.timeout(DnsErrorScreen.authTimeout);
         final credential = GoogleAuthProvider.credential(
           accessToken: googleAuth.accessToken,
           idToken: googleAuth.idToken,
         );
 
-        final result = await ref.read(profileControllerProvider.notifier).linkGoogle(credential, googleUser.email);
+        onlineHosts = DnsErrorScreen.authHosts;
+        final result = await ref.read(profileControllerProvider.notifier).linkGoogle(credential, googleUser.email).timeout(DnsErrorScreen.authTimeout);
         LoadingOverlay.hide();
         if (!mounted) return;
 
@@ -361,6 +364,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             context.tr('msg_google_linked'),
           );
         } else {
+          if (result.errorCode != null && await DnsErrorScreen.handle(context, FirebaseAuthException(code: result.errorCode!), hosts: onlineHosts)) return;
+          if (!mounted) return;
           String errorMsg = result.errorMessage ?? context.tr('error');
           if (result.errorCode == 'credential-already-in-use') {
             errorMsg = context.tr('err_credential_in_use');
@@ -369,7 +374,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         }
       } catch (e) {
         LoadingOverlay.hide();
-        if (mounted) showFloatingToast(context, context.tr('error'), e.toString(), isError: true);
+        if (!mounted || await DnsErrorScreen.handle(context, e, hosts: onlineHosts) || !mounted) return;
+        showFloatingToast(context, context.tr('error'), e.toString(), isError: true);
       }
     }
   }
@@ -458,7 +464,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.amberGlow.withOpacity(0.32)),
                   ),
-                  child: const Icon(Icons.warning_amber_rounded, color: AppColors.amberGlow, size: 24),
+                  child: const Icon(LucideIcons.triangleAlert, color: AppColors.amberGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -510,7 +516,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               width: double.infinity,
               child: ZenGlassButton(
                 label: context.tr('btn_save'),
-                icon: Icons.check_rounded,
+                icon: LucideIcons.check,
                 onPressed: () => Navigator.pop(ctx, 'save'),
               ),
             ),
@@ -545,7 +551,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.roseGlow.withOpacity(0.32)),
               ),
-              child: const Icon(Icons.warning_amber_rounded, color: AppColors.roseGlow, size: 36),
+              child: const Icon(LucideIcons.triangleAlert, color: AppColors.roseGlow, size: 36),
             ),
             const SizedBox(height: 14),
             Text(
@@ -660,7 +666,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.amberGlow.withOpacity(0.32)),
                   ),
-                  child: const Icon(Icons.warning_amber_rounded, color: AppColors.amberGlow, size: 24),
+                  child: const Icon(LucideIcons.triangleAlert, color: AppColors.amberGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -741,7 +747,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: AppColors.roseGlow.withOpacity(0.35)),
                         ),
-                        child: const Icon(Icons.gpp_bad_rounded, color: AppColors.roseGlow, size: 24),
+                        child: const Icon(LucideIcons.shieldX, color: AppColors.roseGlow, size: 24),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -787,7 +793,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     decoration: zenGlassInputDecoration(
                       context,
                       hintText: '${context.tr('enter')} $currentUsername',
-                      prefixIcon: Icons.verified_user_outlined,
+                      prefixIcon: LucideIcons.shieldCheck,
                       accentColor: AppColors.roseGlow,
                     ),
                   ),
@@ -806,7 +812,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: ZenGlassButton(
                           label: context.tr('btn_still_delete'),
                           isDanger: true,
-                          icon: Icons.delete_forever_rounded,
+                          icon: LucideIcons.trash2,
                           onPressed: isMatched ? () => Navigator.pop(ctx, true) : null,
                         ),
                       ),
@@ -1014,7 +1020,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
           Icon(
-            Icons.chevron_right_rounded,
+            LucideIcons.chevronRightDir,
             color: isDanger
                 ? zen.danger
                 : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
@@ -1060,7 +1066,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (_hasChanges)
               ZenGlassButton(
                 label: context.tr('btn_save'),
-                icon: Icons.check_rounded,
+                icon: LucideIcons.check,
                 isLoading: profileState.isLoading,
                 borderRadius: 12,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1154,7 +1160,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       ),
                                     ],
                                   ),
-                                  child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 15),
+                                  child: const Icon(LucideIcons.camera, color: Colors.white, size: 15),
                                 ),
                               ),
                             ),
@@ -1202,8 +1208,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 children: [
                                   Icon(
                                     activeConfig.role == 'owner'
-                                        ? Icons.workspace_premium_rounded
-                                        : Icons.verified_user_rounded,
+                                        ? LucideIcons.award
+                                        : LucideIcons.shieldCheck,
                                     size: 13,
                                     color: roleColor,
                                   ),
@@ -1234,7 +1240,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _buildSectionCard(
                   context: context,
                   title: context.tr('menu_account_info'),
-                  titleIcon: Icons.badge_outlined,
+                  titleIcon: LucideIcons.badgeInfo,
                   isDark: isDark,
                   children: [
                     // Họ và tên
@@ -1245,7 +1251,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       decoration: zenGlassInputDecoration(
                         context,
                         labelText: context.tr('full_name'),
-                        prefixIcon: Icons.person_outline_rounded,
+                        prefixIcon: LucideIcons.userRound,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1262,9 +1268,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             context,
                             labelText: context.tr('birthday'),
                             hintText: 'DD/MM/YYYY',
-                            prefixIcon: Icons.cake_outlined,
+                            prefixIcon: LucideIcons.cake,
                             suffixIcon: Icon(
-                              Icons.calendar_today_outlined,
+                              LucideIcons.calendar,
                               size: 18,
                               color: mutedColor,
                             ),
@@ -1305,8 +1311,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             iconSize: 17,
                             borderRadius: 11,
                             icon: _maskSensitiveDetails
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
+                                ? LucideIcons.eyeOff
+                                : LucideIcons.eye,
                             iconColor: isDark ? zen.primaryAccent : zen.primary,
                             tooltip: _maskSensitiveDetails
                                 ? context.tr('show_sensitive_info')
@@ -1325,7 +1331,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ? MaskingHelper.maskEmail(profileState.email)
                               : profileState.email)
                           : context.tr('unlinked'),
-                      icon: Icons.alternate_email_rounded,
+                      icon: LucideIcons.atSign,
                       isDark: isDark,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1374,7 +1380,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ? MaskingHelper.maskPhone(profileState.phone)
                               : profileState.phone)
                           : context.tr('unlinked'),
-                      icon: Icons.phone_android_outlined,
+                      icon: LucideIcons.smartphone,
                       isDark: isDark,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1400,7 +1406,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               size: 30,
                               iconSize: 15,
                               borderRadius: 9,
-                              icon: Icons.edit_outlined,
+                              icon: LucideIcons.pencil,
                               tooltip: context.tr('tooltip_change_phone'),
                               onTap: () async {
                                 await Navigator.push(
@@ -1442,7 +1448,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         width: double.infinity,
                         child: ZenGlassButton(
                           label: context.tr('btn_save'),
-                          icon: Icons.check_circle_outline_rounded,
+                          icon: LucideIcons.circleCheck,
                           isLoading: profileState.isLoading,
                           onPressed: profileState.isLoading ? null : _saveProfileChanges,
                         ),
@@ -1455,11 +1461,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _buildSectionCard(
                   context: context,
                   title: context.tr('security_and_devices'),
-                  titleIcon: Icons.security_outlined,
+                  titleIcon: LucideIcons.shieldCheck,
                   isDark: isDark,
                   children: [
                     _buildGlassMenuRow(
-                      icon: Icons.lock_reset_rounded,
+                      icon: LucideIcons.rotateCcwKey,
                       title: context.tr('menu_change_password'),
                       isDark: isDark,
                       onTap: () async {
@@ -1485,7 +1491,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     const SizedBox(height: 10),
                     _buildGlassMenuRow(
-                      icon: Icons.devices_rounded,
+                      icon: LucideIcons.monitorSmartphone,
                       title: context.tr('menu_logged_devices'),
                       isDark: isDark,
                       onTap: () => Navigator.push(
@@ -1500,12 +1506,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _buildSectionCard(
                   context: context,
                   title: context.tr('danger_zone'),
-                  titleIcon: Icons.warning_amber_rounded,
+                  titleIcon: LucideIcons.triangleAlert,
                   isDark: isDark,
                   isDanger: true,
                   children: [
                     _buildGlassMenuRow(
-                      icon: Icons.delete_forever_rounded,
+                      icon: LucideIcons.trash2,
                       title: context.tr('menu_delete_account'),
                       isDark: isDark,
                       isDanger: true,

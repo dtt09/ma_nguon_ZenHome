@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,8 @@ class HomeConfigNotifier extends ChangeNotifier {
     devices: [],
   );
   List<SmartConfig> _availableHomes = [];
+  int _syncGeneration = 0;
+  int _switchGeneration = 0;
   
   final _secureStorage = const FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -86,14 +90,24 @@ class HomeConfigNotifier extends ChangeNotifier {
   }
 
   Future<void> switchActiveHome(String userId) async {
-    int index = _availableHomes.indexWhere((h) => h.userId == userId);
-    if (index != -1) {
-      _activeConfig = _availableHomes[index];
+    final request = ++_switchGeneration;
+    final home = _availableHomes.where((h) => h.userId == userId).firstOrNull;
+    if (home == null) throw StateError('Không tìm thấy nhà.');
+    if (home.role != 'owner') {
+      final refreshed = await HomeAccessService.sharedConfig(userId);
+      if (request != _switchGeneration) return;
+      if (refreshed == null || !_availableHomes.any((h) => h.userId == userId)) {
+        await setAvailableHomes(_availableHomes.where((h) => h.userId != userId).toList());
+        throw StateError('Quyền truy cập nhà đã bị thu hồi hoặc tạm khóa.');
+      }
+      await saveConfigToStorage(refreshed);
+    } else {
+      _activeConfig = home;
       try {
-        await _secureStorage.write(key: 'active_home_id', value: _activeConfig.userId).timeout(const Duration(seconds: 2));
+        await _secureStorage.write(key: 'active_home_id', value: userId).timeout(const Duration(seconds: 2));
       } catch (e) {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('active_home_id', _activeConfig.userId);
+        await prefs.setString('active_home_id', userId);
       }
       notifyListeners();
     }
@@ -102,8 +116,7 @@ class HomeConfigNotifier extends ChangeNotifier {
   Future<void> setAvailableHomes(List<SmartConfig> homes) async {
     _availableHomes = homes;
     if (_availableHomes.isNotEmpty) {
-      bool hasActive = _availableHomes.any((h) => h.userId == _activeConfig.userId);
-      if (!hasActive) _activeConfig = _availableHomes.first;
+      _activeConfig = homes.firstWhere((home) => home.userId == _activeConfig.userId, orElse: () => homes.first);
     } else {
       _activeConfig = SmartConfig(userId: 'guest', macAddress: '', devices: []);
     }
@@ -114,6 +127,8 @@ class HomeConfigNotifier extends ChangeNotifier {
   }
 
   Future<void> clearAllHomes() async {
+    _syncGeneration++;
+    _switchGeneration++;
     _availableHomes = [];
     _activeConfig = SmartConfig(
       userId: 'guest',
@@ -128,7 +143,7 @@ class HomeConfigNotifier extends ChangeNotifier {
   /// Tạo ngôi nhà mới do chính tài khoản này làm chủ
   Future<SmartConfig?> createNewHome({
     required String homeName,
-    String? macAddress,
+    required String homeId,
     String homeIcon = 'home',
     String homeType = 'townhouse',
     String homeColor = '#0F766E',
@@ -141,69 +156,22 @@ class HomeConfigNotifier extends ChangeNotifier {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return null;
 
-      // Tìm username gốc của người dùng
-      String primaryUsername = '';
-      final ownHomes = _availableHomes.where((h) => !h.isSubHome && h.role == 'owner').toList();
-      if (ownHomes.isNotEmpty) {
-        primaryUsername = ownHomes.first.userId;
-      } else {
-        final q = await FirebaseFirestore.instance.collection('users')
-            .where('uid', isEqualTo: currentUser.uid)
-            .get();
-        for (var doc in q.docs) {
-          if (doc.data()['isSubHome'] != true) {
-            primaryUsername = doc.id;
-            break;
-          }
-        }
-        if (primaryUsername.isEmpty && q.docs.isNotEmpty) {
-          primaryUsername = q.docs.first.id;
-        }
-      }
-      if (primaryUsername.isEmpty) {
-        primaryUsername = currentUser.email?.split('@')[0] ?? 'user_${currentUser.uid.substring(0, 6)}';
-      }
-
-      // Tạo ID duy nhất cho nhà phụ: {primaryUsername}_home_{timestamp}
-      final homeId = '${primaryUsername}_home_${DateTime.now().millisecondsSinceEpoch}';
-
-      final cleanMac = (macAddress != null && macAddress.trim().isNotEmpty)
-          ? macAddress.trim().replaceAll(':', '').replaceAll('-', '').toUpperCase()
-          : '';
-
-      final newHomeData = {
-        'uid': currentUser.uid,
-        'ownerUsername': primaryUsername,
-        'displayName': trimmedName,
+      final primary = await HomeAccessService.findPrimary(currentUser.uid);
+      if (primary == null) return null;
+      final primaryUsername = primary.id;
+      await HomeAccessService.post(primaryUsername, 'create-subhome', {
+        'homeId': homeId,
         'homeName': trimmedName,
-        'role': 'owner',
-        'macAddress': cleanMac,
-        'mqttServer': 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud',
-        'devices': <Map<String, dynamic>>[],
-        'isSubHome': true,
         'homeIcon': homeIcon,
         'homeType': homeType,
         'homeColor': homeColor,
         'homeRules': homeRules,
-        'createdAt': FieldValue.serverTimestamp(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      };
-
-      // 1. Tạo document nhà mới trong collection users
-      await FirebaseFirestore.instance.collection('users').doc(homeId).set(newHomeData);
-
-      // 2. Cập nhật danh sách subHomeIds vào document chính
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(primaryUsername).set({
-          'subHomeIds': FieldValue.arrayUnion([homeId]),
-        }, SetOptions(merge: true));
-      } catch (e) {
-        debugPrint("Lỗi ghi subHomeIds: $e");
-      }
+      });
+      if (FirebaseAuth.instance.currentUser?.uid != currentUser.uid) return null;
 
       final newHomeConfig = SmartConfig(
         userId: homeId,
-        macAddress: cleanMac,
+        macAddress: '',
         mqttServer: 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud',
         devices: [],
         role: 'owner',
@@ -217,12 +185,11 @@ class HomeConfigNotifier extends ChangeNotifier {
         homeRules: homeRules,
       );
 
-      _availableHomes.add(newHomeConfig);
-      await switchActiveHome(homeId);
+      await saveConfigToStorage(newHomeConfig);
       return newHomeConfig;
     } catch (e) {
       debugPrint("Lỗi tạo nhà mới: $e");
-      return null;
+      rethrow;
     }
   }
 
@@ -237,20 +204,7 @@ class HomeConfigNotifier extends ChangeNotifier {
   }) async {
     try {
       final idx = _availableHomes.indexWhere((h) => h.userId == homeId);
-      if (idx == -1) return false;
-
-      final home = _availableHomes[idx];
-      if (homeName != null && homeName.trim().isNotEmpty) {
-        home.homeName = homeName.trim();
-      }
-      if (homeIcon != null) home.homeIcon = homeIcon;
-      if (homeType != null) home.homeType = homeType;
-      if (homeColor != null) home.homeColor = homeColor;
-      if (homeRules != null) home.homeRules = List.from(homeRules);
-
-      if (_activeConfig.userId == homeId) {
-        _activeConfig = home;
-      }
+      if (idx == -1 || _availableHomes[idx].role != 'owner') return false;
 
       final updateData = <String, dynamic>{
         'updatedAt': FieldValue.serverTimestamp(),
@@ -264,10 +218,15 @@ class HomeConfigNotifier extends ChangeNotifier {
       if (homeColor != null) updateData['homeColor'] = homeColor;
       if (homeRules != null) updateData['homeRules'] = homeRules;
 
-      await FirebaseFirestore.instance.collection('users').doc(homeId).set(
-        updateData,
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance.collection('users').doc(homeId).update(updateData);
+      final home = _availableHomes.where((h) => h.userId == homeId && h.role == 'owner').firstOrNull;
+      if (home == null) return false;
+      if (homeName != null && homeName.trim().isNotEmpty) home.homeName = homeName.trim();
+      if (homeIcon != null) home.homeIcon = homeIcon;
+      if (homeType != null) home.homeType = homeType;
+      if (homeColor != null) home.homeColor = homeColor;
+      if (homeRules != null) home.homeRules = List.of(homeRules);
+      if (_activeConfig.userId == homeId) _activeConfig = home;
 
       await _secureStorage.write(
         key: 'available_homes',
@@ -281,107 +240,19 @@ class HomeConfigNotifier extends ChangeNotifier {
     }
   }
 
-  /// Đảm bảo tính độc quyền của MAC: 1 phần cứng ESP32 chỉ thuộc về DUY NHẤT 1 ngôi nhà.
-  /// Nếu bất kỳ ngôi nhà nào khác đang giữ MAC này, tự động giải phóng về '' (Chưa liên kết) để tránh xung đột chéo.
-  Future<void> claimExclusiveMacAddress(String homeId, String newMac) async {
-    final cleanMac = newMac.trim().toUpperCase();
-    if (cleanMac.isEmpty || cleanMac == 'UNKNOWN_MAC') return;
-
-    bool changed = false;
-    for (var home in _availableHomes) {
-      if (home.userId != homeId && home.macAddress.toUpperCase() == cleanMac) {
-        debugPrint('[EXCLUSIVE-MAC] 🔄 Ngôi nhà "${home.homeName}" (${home.userId}) đang giữ MAC $cleanMac. Đang giải phóng về trạng thái chưa liên kết...');
-        home.macAddress = '';
-        changed = true;
-        try {
-          await FirebaseFirestore.instance.collection('users').doc(home.userId).set({
-            'macAddress': '',
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        } catch (e) {
-          debugPrint('[EXCLUSIVE-MAC] Lỗi giải phóng MAC trên Firebase: $e');
-        }
-      }
-    }
-
-    final targetIdx = _availableHomes.indexWhere((h) => h.userId == homeId);
-    if (targetIdx != -1) {
-      _availableHomes[targetIdx].macAddress = cleanMac;
-      changed = true;
-    }
-    if (_activeConfig.userId == homeId) {
-      _activeConfig.macAddress = cleanMac;
-      changed = true;
-    }
-
-    if (changed) {
-      await _secureStorage.write(
-        key: 'available_homes',
-        value: jsonEncode(_availableHomes.map((e) => e.toJson()).toList()),
-      );
-      notifyListeners();
-    }
-  }
-
   /// Đổi tên một ngôi nhà
   Future<bool> renameHome(String homeId, String newName) async {
-    try {
-      final trimmed = newName.trim();
-      if (trimmed.isEmpty) return false;
-
-      final idx = _availableHomes.indexWhere((h) => h.userId == homeId);
-      if (idx == -1) return false;
-
-      _availableHomes[idx].homeName = trimmed;
-      if (_activeConfig.userId == homeId) {
-        _activeConfig.homeName = trimmed;
-      }
-
-      await FirebaseFirestore.instance.collection('users').doc(homeId).set({
-        'homeName': trimmed,
-        'displayName': trimmed,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-
-      await _secureStorage.write(key: 'available_homes', value: jsonEncode(_availableHomes.map((e) => e.toJson()).toList()));
-      notifyListeners();
-      return true;
-    } catch (e) {
-      debugPrint("Lỗi đổi tên nhà: $e");
-      return false;
-    }
+    if (newName.trim().isEmpty) return false;
+    return updateHomeProperties(homeId: homeId, homeName: newName);
   }
 
   /// Xóa một ngôi nhà phụ do mình làm chủ (Không cho phép xóa nhà chính mặc định)
   Future<bool> deleteHome(String homeId) async {
     try {
-      final homeToDelete = _availableHomes.firstWhere((h) => h.userId == homeId, orElse: () => _activeConfig);
-      // Chỉ cho phép xóa nhà phụ (isSubHome == true)
-      if (!homeToDelete.isSubHome) {
-        debugPrint("Không thể xóa nhà chính mặc định!");
-        return false;
-      }
-
-      // Xóa document trên Firestore
-      await FirebaseFirestore.instance.collection('users').doc(homeId).delete();
-
-      // Cập nhật document chính
-      final primaryHome = _availableHomes.firstWhere((h) => !h.isSubHome, orElse: () => _availableHomes.first);
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(primaryHome.userId).update({
-          'subHomeIds': FieldValue.arrayRemove([homeId]),
-        });
-      } catch (_) {}
-
-      // Xóa khỏi danh sách local
-      _availableHomes.removeWhere((h) => h.userId == homeId);
-      if (_activeConfig.userId == homeId) {
-        _activeConfig = primaryHome;
-        await _secureStorage.write(key: 'active_home_id', value: _activeConfig.userId);
-      }
-
-      await _secureStorage.write(key: 'available_homes', value: jsonEncode(_availableHomes.map((e) => e.toJson()).toList()));
-      notifyListeners();
+      final home = _availableHomes.where((h) => h.userId == homeId).firstOrNull;
+      if (home == null || !home.isSubHome || home.role != 'owner') return false;
+      await HomeAccessService.post(homeId, 'delete-subhome', {});
+      await setAvailableHomes(_availableHomes.where((h) => h.userId != homeId).toList());
       return true;
     } catch (e) {
       debugPrint("Lỗi xóa nhà: $e");
@@ -389,36 +260,86 @@ class HomeConfigNotifier extends ChangeNotifier {
     }
   }
 
+  Future<({Map<String, dynamic>? data, bool allowStored})> _readPrivateCredentials(
+    DocumentReference<Map<String, dynamic>> privateRef,
+  ) async {
+        try {
+          final snapshot = await privateRef.get().timeout(const Duration(seconds: 5));
+          return (data: snapshot.data(), allowStored: snapshot.metadata.isFromCache);
+        } on TimeoutException {
+          try {
+            final snapshot = await privateRef.get(const GetOptions(source: Source.cache)).timeout(const Duration(seconds: 1));
+            return (data: snapshot.data(), allowStored: true);
+          } catch (_) {
+            return (data: null, allowStored: true);
+          }
+        } on FirebaseException catch (error) {
+          if (error.code == 'permission-denied') {
+            // The user can open an owned home even when the private document is restricted.
+            return (data: null, allowStored: false);
+          }
+          if (error.code != 'unavailable') rethrow;
+          return (data: null, allowStored: true);
+        }
+  }
+
+  Future<bool> restoreSessionHomes(User user, SessionHomes session) async {
+    final generation = ++_syncGeneration;
+    final users = FirebaseFirestore.instance.collection('users');
+    await Future.wait(session.homes.where((home) => home.role == 'owner').map((home) async {
+      final record = await _readPrivateCredentials(users.doc(home.userId).collection('private').doc('credentials'));
+      final stored = record.allowStored ? _availableHomes.where((h) =>
+          h.userId == home.userId && h.role == 'owner' && h.ownerEmail == session.username).firstOrNull : null;
+      home.adminPass = record.data?['adminPass'] as String? ?? stored?.adminPass ?? '';
+      home.mqttPass = record.data?['mqttPass'] as String? ?? stored?.mqttPass;
+    }));
+    if (generation != _syncGeneration || FirebaseAuth.instance.currentUser?.uid != user.uid) return false;
+    await setAvailableHomes(session.homes);
+    return true;
+  }
+
   /// Đồng bộ trực tiếp 100% dữ liệu tài khoản, thiết bị và tất cả các nhà từ Cloud Firestore
-  Future<bool> syncFromFirestore({String? targetUsername}) async {
+  Future<bool> syncFromFirestore({
+    String? targetUsername,
+    QuerySnapshot<Map<String, dynamic>>? ownedDocuments,
+  }) async {
+    final generation = ++_syncGeneration;
     try {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser == null) return false;
 
       // 1. Tìm tất cả các nhà mà tài khoản này sở hữu (uid == currentUser.uid)
-      final ownDocsQuery = await FirebaseFirestore.instance.collection('users')
+      final ownDocsQuery = ownedDocuments ?? await FirebaseFirestore.instance.collection('users')
           .where('uid', isEqualTo: currentUser.uid)
-          .get();
+          .get().timeout(const Duration(seconds: 12));
 
-      if (ownDocsQuery.docs.isEmpty) return false;
+      if (ownDocsQuery.docs.isEmpty || ownDocsQuery.docs.any((doc) => doc.data()['uid'] != currentUser.uid)) return false;
 
       // Xác định username của nhà chính (doc có isSubHome != true)
-      String primaryUsername = '';
-      for (var doc in ownDocsQuery.docs) {
-        final data = doc.data();
-        if (data['isSubHome'] != true) {
-          primaryUsername = doc.id;
-          break;
-        }
-      }
-      if (primaryUsername.isEmpty) primaryUsername = ownDocsQuery.docs.first.id;
+      final primaryDoc = HomeAccessService.primaryProfile(ownDocsQuery.docs);
+      if (primaryDoc == null) return false;
+      final primaryUsername = primaryDoc.id;
+      if (targetUsername != null && targetUsername != primaryUsername) return false;
 
+      // Older accounts may still need an identity record. Its remote write
+      // acknowledgement is independent of restoring the verified home snapshot.
+      unawaited(FirebaseFirestore.instance.collection('membership_identities').doc(currentUser.uid)
+          .set({'username': primaryUsername}).catchError((Object error) {
+            debugPrint('Membership identity sync deferred: ${error.runtimeType}');
+          }));
       List<SmartConfig> updatedHomes = [];
+      final privateDocs = await Future.wait(ownDocsQuery.docs.map((doc) =>
+          _readPrivateCredentials(doc.reference.collection('private').doc('credentials'))));
 
       // Nạp tất cả các nhà sở hữu (cả nhà chính và các nhà phụ)
-      for (var doc in ownDocsQuery.docs) {
+      for (final (index, doc) in ownDocsQuery.docs.indexed) {
         final data = doc.data();
         final homeId = doc.id;
+        final private = privateDocs[index];
+        final credentials = private.data;
+        final stored = private.allowStored
+            ? _availableHomes.where((home) => home.role == 'owner' && home.userId == homeId).firstOrNull
+            : null;
         final bool isSub = (data['isSubHome'] == true) || (homeId != primaryUsername);
 
         List<DeviceConfig> restoredDevices = [];
@@ -439,7 +360,8 @@ class HomeConfigNotifier extends ChangeNotifier {
               ? data['mqttServer']
               : 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud',
           mqttUser: data['mqttUser'],
-          mqttPass: data['mqttPass'],
+          mqttPass: credentials?['mqttPass'] ?? stored?.mqttPass,
+          adminPass: credentials?['adminPass'] ?? stored?.adminPass ?? '',
           devices: restoredDevices,
           role: 'owner',
           homeName: homeName,
@@ -455,7 +377,6 @@ class HomeConfigNotifier extends ChangeNotifier {
 
       // 2. Tìm các nhà được chia sẻ (Shared Homes):
       // A. Qua trường ownerUsername trên document chính
-      final primaryDoc = ownDocsQuery.docs.firstWhere((d) => d.id == primaryUsername, orElse: () => ownDocsQuery.docs.first);
       final primaryData = primaryDoc.data();
 
       List<String> sharedOwnerUsernames = [];
@@ -463,102 +384,22 @@ class HomeConfigNotifier extends ChangeNotifier {
         sharedOwnerUsernames.add(primaryData['ownerUsername'].toString());
       }
 
-      // B. Qua trường sharedWith và sharedUids trên các document khác
-      try {
-        final sharedWithQuery = await FirebaseFirestore.instance.collection('users')
-            .where('sharedWith', arrayContains: primaryUsername)
-            .get();
-        for (var doc in sharedWithQuery.docs) {
-          if (!sharedOwnerUsernames.contains(doc.id) && doc.id != primaryUsername) {
-            sharedOwnerUsernames.add(doc.id);
-          }
-        }
-      } catch (e) {
-        debugPrint("Lỗi query sharedWith: $e");
-      }
-
-      try {
-        final currentUid = currentUser?.uid;
-        if (currentUid != null && currentUid.isNotEmpty) {
-          final sharedUidsQuery = await FirebaseFirestore.instance.collection('users')
-              .where('sharedUids', arrayContains: currentUid)
-              .get();
-          for (var doc in sharedUidsQuery.docs) {
-            if (!sharedOwnerUsernames.contains(doc.id) && doc.id != primaryUsername) {
-              sharedOwnerUsernames.add(doc.id);
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint("Lỗi query sharedUids: $e");
-      }
+      final ids = primaryData['sharedHomeIds'];
+      if (ids is List) sharedOwnerUsernames.addAll(ids.whereType<String>());
 
       // Tải thông tin từng nhà được chia sẻ
-      for (String ownerUsername in sharedOwnerUsernames) {
-        if (updatedHomes.any((h) => h.userId == ownerUsername)) continue;
+      final ownedIds = updatedHomes.map((home) => home.userId).toSet();
+      final sharedHomes = await Future.wait(sharedOwnerUsernames.toSet().difference(ownedIds).map((ownerUsername) async {
         try {
-          final ownerDoc = await FirebaseFirestore.instance.collection('users').doc(ownerUsername).get();
-          if (ownerDoc.exists && ownerDoc.data() != null) {
-            final ownerData = ownerDoc.data() as Map<String, dynamic>;
-            List<DeviceConfig> ownerDevices = [];
-            if (ownerData['devices'] != null) {
-              ownerDevices = (ownerData['devices'] as List).map((e) => DeviceConfig.fromJson(e)).toList();
-            }
-            String ownerName = ownerData['displayName'] ?? ownerUsername;
-            String assignedRole = 'member';
-            if (ownerData['memberRoles'] != null && ownerData['memberRoles'][primaryUsername] != null) {
-              assignedRole = ownerData['memberRoles'][primaryUsername];
-            }
-            bool canEdit = false;
-            if (assignedRole == 'co_owner' ||
-                (ownerData['automationEditors'] != null && (ownerData['automationEditors'] as List).contains(primaryUsername))) {
-              canEdit = true;
-            }
-
-            List<String>? allowedDevs;
-            if (ownerData['memberDevicePermissions'] != null &&
-                ownerData['memberDevicePermissions'][primaryUsername] != null) {
-              allowedDevs = List<String>.from(ownerData['memberDevicePermissions'][primaryUsername]);
-            }
-
-            bool isUserDisabled = false;
-            final curUid = currentUser?.uid;
-            if (ownerData['disabledMembers'] != null && (ownerData['disabledMembers'] as List).contains(primaryUsername)) {
-              isUserDisabled = true;
-            } else if (curUid != null && ownerData['disabledUids'] != null && (ownerData['disabledUids'] as List).contains(curUid)) {
-              isUserDisabled = true;
-            }
-
-            final rawOwnerMac = ownerData['macAddress']?.toString() ?? '';
-            final cleanOwnerMac = (rawOwnerMac == 'unknown_mac' || rawOwnerMac == 'unknown') ? '' : rawOwnerMac;
-
-            updatedHomes.add(SmartConfig(
-              userId: ownerUsername,
-              macAddress: cleanOwnerMac,
-              mqttServer: (ownerData['mqttServer'] != null && ownerData['mqttServer'].toString().isNotEmpty && ownerData['mqttServer'] != 'broker.emqx.io')
-                  ? ownerData['mqttServer']
-                  : 'e164fa85145b4a4c8e56a723ef3187e1.s1.eu.hivemq.cloud',
-              mqttUser: ownerData['mqttUser'],
-              mqttPass: ownerData['mqttPass'],
-              devices: ownerDevices,
-              role: assignedRole,
-              homeName: 'Nhà của $ownerName',
-              ownerEmail: ownerUsername,
-              canEditAutomation: canEdit,
-              allowedDevices: allowedDevs,
-              isDisabled: isUserDisabled,
-              isSubHome: false,
-              homeIcon: ownerData['homeIcon'] ?? 'home',
-              homeType: ownerData['homeType'] ?? 'townhouse',
-              homeColor: ownerData['homeColor'] ?? '#0F766E',
-              homeRules: ownerData['homeRules'] != null ? List<String>.from(ownerData['homeRules']) : [],
-            ));
-          }
+          return await HomeAccessService.sharedConfig(ownerUsername).timeout(const Duration(seconds: 10));
         } catch (e) {
           debugPrint("Lỗi tải nhà chia sẻ $ownerUsername: $e");
+          return null;
         }
-      }
+      }));
+      updatedHomes.addAll(sharedHomes.whereType<SmartConfig>());
 
+      if (generation != _syncGeneration || FirebaseAuth.instance.currentUser?.uid != currentUser.uid) return false;
       await setAvailableHomes(updatedHomes);
       return true;
     } catch (e) {

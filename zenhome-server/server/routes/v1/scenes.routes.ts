@@ -1,8 +1,15 @@
+import { canonicalTopicForUserDevice, hasMemberDeviceAccess, canEditAutomation, getRegisteredDevice } from '../../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { sendCommandWithRetry } from '../../zenhomeWorker';
 import { addLog } from '../../zenhomeState';
 import { findUser } from '../../utils/firestoreHelper';
 import { requireAuth, checkUserPermission } from '../../middlewares/auth';
+
+function validActions(req: Request, user: NonNullable<Awaited<ReturnType<typeof findUser>>>, actions: any): boolean {
+  return Array.isArray(actions) && actions.length > 0 && actions.every(action =>
+    action && ['0', '1', false, true].includes(action.state) && getRegisteredDevice(user, action.room, action.deviceId)
+    && hasMemberDeviceAccess(req, user, action.deviceId));
+}
 
 export const scenesRouter = Router();
 
@@ -21,7 +28,7 @@ interface SceneAction {
  */
 scenesRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(userIdQuery);
 
     if (!user) {
@@ -66,7 +73,7 @@ scenesRouter.post('/', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: "Trường 'actions' phải là mảng chứa ít nhất một hành động [{ deviceId, room, state }]." });
     }
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
@@ -80,6 +87,7 @@ scenesRouter.post('/', async (req: Request, res: Response) => {
       ? id.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_')
       : `scene_${Date.now()}`;
 
+    if (!canEditAutomation(req, user) || !validActions(req, user, actions)) return res.sendStatus(403);
     const formattedActions = actions.map((act: SceneAction) => ({
       deviceId: act.deviceId,
       room: act.room,
@@ -96,7 +104,7 @@ scenesRouter.post('/', async (req: Request, res: Response) => {
       updatedAt: new Date().toISOString(),
     };
 
-    await user.ref.collection('scenes').doc(sceneId).set(sceneData);
+    await user.ref.collection('scenes').doc(sceneId).create(sceneData);
 
     addLog('[BACKEND]', `Tạo ngữ cảnh mới: [${sceneData.name}] (${formattedActions.length} hành động) cho user ${user.id}`, 'info');
 
@@ -121,7 +129,7 @@ scenesRouter.post('/', async (req: Request, res: Response) => {
 scenesRouter.get('/:sceneId', async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(userIdQuery);
     if (!user) {
@@ -161,7 +169,7 @@ scenesRouter.put('/:sceneId', async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
     const { userId, name, description, icon, color, actions } = req.body;
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(targetUserId);
     if (!user) {
@@ -178,6 +186,8 @@ scenesRouter.put('/:sceneId', async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, error: `Ngữ cảnh '${sceneId}' không tồn tại trong database.` });
     }
 
+    if (!canEditAutomation(req, user) || !validActions(req, user, doc.data()?.actions) ||
+      (actions !== undefined && !validActions(req, user, actions))) return res.sendStatus(403);
     const updates: any = { updatedAt: new Date().toISOString() };
     if (name) updates.name = name.trim();
     if (description !== undefined) updates.description = description.trim();
@@ -211,7 +221,7 @@ scenesRouter.put('/:sceneId', async (req: Request, res: Response) => {
 scenesRouter.delete('/:sceneId', async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
-    const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.uid : undefined)) as string | undefined;
+    const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.accountId : undefined)) as string | undefined;
 
     const user = await findUser(userIdQuery);
     if (!user) {
@@ -228,6 +238,7 @@ scenesRouter.delete('/:sceneId', async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, error: `Ngữ cảnh '${sceneId}' không tồn tại để xóa.` });
     }
 
+    if (!canEditAutomation(req, user) || !validActions(req, user, doc.data()?.actions)) return res.sendStatus(403);
     await docRef.delete();
 
     addLog('[BACKEND]', `Đã xóa ngữ cảnh [${sceneId}] khỏi database của user ${user.id}`, 'info');
@@ -251,7 +262,7 @@ scenesRouter.post('/:sceneId/execute', async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
     const { userId, source = 'api_scene' } = req.body;
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(targetUserId);
     if (!user) {
@@ -274,14 +285,11 @@ scenesRouter.post('/:sceneId/execute', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: `Ngữ cảnh '${scene.name}' không có hành động nào để thực thi.` });
     }
 
-    const macAddress = user.data.macAddress || 'ESP32_MAC';
-    addLog('[SEND]', `Kích hoạt Ngữ cảnh [${scene.name}] (${actions.length} hành động) cho user ${user.id}`, 'info');
-
-    // Thực thi tuần tự từng hành động qua MQTT Retry Engine
-    for (const action of actions) {
-      const baseTopic = `${user.id}/${macAddress}/${action.room}/${action.deviceId}`;
-      sendCommandWithRetry(baseTopic, String(action.state), `${source}_${sceneId}`);
-    }
+    if (!validActions(req, user, actions)) return res.sendStatus(403);
+    const topics = actions.map(action => canonicalTopicForUserDevice(user, getRegisteredDevice(user, action.room, action.deviceId)));
+    if (topics.some(topic => !topic)) return res.sendStatus(409);
+    const queued = await Promise.all(actions.map((action, index) => sendCommandWithRetry(topics[index]!, action.state === true || action.state === '1' ? '1' : '0', 'api_scene')));
+    if (queued.some(ok => !ok)) return res.status(503).json({ success: false, queuedCount: queued.filter(Boolean).length });
 
     res.json({
       success: true,

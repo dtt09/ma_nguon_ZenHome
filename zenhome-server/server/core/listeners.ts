@@ -1,3 +1,8 @@
+import { hasMemberDeviceAccess, checkUserPermission, normalizeMacAddress } from './accessPolicy';
+import { createHash } from 'node:crypto';
+import { FieldPath } from 'firebase-admin/firestore';
+import { sendHubCommand } from './hubCommand';
+import { processAccountDeletion } from './accountDeletion';
 import { db, getAuth, FieldValue } from './firebase';
 import { client } from './mqtt';
 import { state } from './state';
@@ -11,29 +16,24 @@ function syncUserMembersToEsp32(userId: string, userData: any) {
     const isOwner = (!userData.role || userData.role === 'owner');
     if (!isOwner) return;
 
-    const mac = userData.macAddress;
-    if (!mac || mac === 'unknown_mac' || mac === 'unknown') return;
-
-    const cleanMac = mac.replace(/[:-]/g, '').toUpperCase();
-    const membersList: Array<{ user: string; role: string; disabled: boolean; allowed: string[] }> = [];
-
-    if (Array.isArray(userData.sharedWith)) {
-        userData.sharedWith.forEach((memberUser: string) => {
-            const role = (userData.memberRoles && userData.memberRoles[memberUser]) || 'member';
-            const disabled = Array.isArray(userData.disabledMembers) && userData.disabledMembers.includes(memberUser);
-            const allowed = (userData.memberDevicePermissions && userData.memberDevicePermissions[memberUser]) || [];
-            membersList.push({
-                user: memberUser,
-                role,
-                disabled,
-                allowed
-            });
-        });
+    const mac = normalizeMacAddress(userData.macAddress);
+    if (!mac || !userData.uid) return;
+    const home = { id: userId, data: userData, ref: null };
+    const devices: any[] = Array.isArray(userData.devices) ? userData.devices : [];
+    const membersList = [];
+    for (const accountId of Array.isArray(userData.sharedWith) ? userData.sharedWith : []) {
+        const uid = userData.memberUids?.[accountId];
+        if (typeof accountId !== 'string' || typeof uid !== 'string' || !uid || uid === userData.uid) continue;
+        const req = { user: { accountId, uid, role: 'user' as const } };
+        if (!checkUserPermission(req, home)) continue;
+        const allowed = devices.filter(d => typeof d?.id === 'string' && hasMemberDeviceAccess(req, home, d.id)).map(d => d.id);
+        // Old firmware interprets an empty list as global access. Omit the member entirely.
+        if (allowed.length) membersList.push({ user: accountId, role: 'member', disabled: false, allowed });
     }
 
     // Fingerprint phân quyền thành viên để chống phát sóng MQTT liên tục gây hao mòn Flash ESP32
     const membersFingerprint = JSON.stringify({
-        owner: userId,
+        mac, binding: userData.hubBindingId ?? null, owner: userId,
         members: membersList,
         disabled: Array.isArray(userData.disabledMembers) ? userData.disabledMembers : []
     });
@@ -50,12 +50,61 @@ function syncUserMembersToEsp32(userId: string, userData: any) {
         timestamp: Math.floor(Date.now() / 1000)
     });
 
-    const membersTopic = `${userId}/${mac}/system/members`;
-    client.publish(membersTopic, payload, { qos: 1, retain: true });
-    if (mac !== cleanMac) {
-        client.publish(`${userId}/${cleanMac}/system/members`, payload, { qos: 1, retain: true });
+    void sendHubCommand(userId, 'members', JSON.parse(payload), userData).then(sent => {
+        if (!sent) delete lastSyncedMembersHash[userId];
+    }).catch(() => { delete lastSyncedMembersHash[userId]; });
+
+}
+
+function validUserName(name: unknown): name is string {
+    return typeof name === 'string' && !!name && !name.includes('/') && name !== '.' && name !== '..';
+}
+
+async function cleanDeletedMemberships(username: string, data: FirebaseFirestore.DocumentData) {
+    const uid = data.uid;
+    if (typeof uid !== 'string' || !uid) return;
+    const removedRef = db.collection('users').doc(username);
+    const credentialsRef = removedRef.collection('private').doc('credentials');
+    await db.runTransaction(async tx => {
+        const [home, privateDoc] = await tx.getAll(removedRef, credentialsRef);
+        if (home.exists && home.get('uid') === uid) return;
+        if (privateDoc.exists && (privateDoc.get('ownerUid') === uid ||
+            (!home.exists && privateDoc.get('ownerUid') == null))) tx.delete(credentialsRef);
+    });
+
+    // A name on the deleted profile is only a candidate. Verify the reciprocal
+    // link and UIDs inside each transaction before editing another account.
+    const grants = data.memberUids;
+    for (const member of Array.isArray(data.sharedWith) ? data.sharedWith : []) {
+        if (!validUserName(member) || member === username || typeof grants?.[member] !== 'string') continue;
+        await db.runTransaction(async tx => {
+            const ref = db.collection('users').doc(member);
+            const [home, linked] = await tx.getAll(removedRef, ref);
+            if (home.exists || !linked.exists || linked.get('uid') !== grants[member]) return;
+            const current = linked.data()!;
+            if (current.ownerUsername !== username && !current.sharedHomeIds?.includes(username)) return;
+            const changes: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> = { sharedHomeIds: FieldValue.arrayRemove(username) };
+            if (current.ownerUsername === username) {
+                changes.ownerUsername = FieldValue.delete();
+                changes.ownerEmail = FieldValue.delete();
+            }
+            tx.update(ref, changes);
+        });
     }
-    console.log(`[BACKEND-RBAC] 🔄 Đã đồng bộ phân quyền thành viên tới ESP32 (${membersTopic}): ${membersList.length} thành viên`);
+    const homes = new Set([data.ownerUsername, ...(Array.isArray(data.sharedHomeIds) ? data.sharedHomeIds : [])]);
+    for (const name of homes) {
+        if (!validUserName(name) || name === username) continue;
+        await db.runTransaction(async tx => {
+            const ref = db.collection('users').doc(name);
+            const [current, home] = await tx.getAll(removedRef, ref);
+            if (current.exists && current.get('uid') === uid) return;
+            if (!home.exists || home.data()?.memberUids?.[username] !== uid) return;
+            tx.update(ref, 'sharedWith', FieldValue.arrayRemove(username), 'sharedUids', FieldValue.arrayRemove(uid),
+                'disabledUids', FieldValue.arrayRemove(uid), 'disabledMembers', FieldValue.arrayRemove(username),
+                'automationEditors', FieldValue.arrayRemove(username), new FieldPath('memberUids', username), FieldValue.delete(),
+                new FieldPath('memberDevicePermissions', username), FieldValue.delete(), new FieldPath('memberRoles', username), FieldValue.delete());
+        });
+    }
 }
 
 export function startListeningToAlerts() {
@@ -92,6 +141,14 @@ export function startListeningToAlerts() {
 
                 // Xử lý khi user xóa tài khoản
                 const userData = change.doc.data();
+                if (!userData?.uid) return;
+                try {
+                    await cleanDeletedMemberships(userId, userData);
+                    if ((await change.doc.ref.get()).exists) return;
+                } catch (err) {
+                    console.error('[BACKEND] Failed to clean deleted membership', err);
+                    return;
+                }
                 const isOwner = userData ? (!userData.role || userData.role === 'owner') : true;
 
                 if (isOwner) {
@@ -118,9 +175,9 @@ export function startListeningToAlerts() {
                     // Dọn dẹp schedules trong RAM & server_schedules
                     let schedCount = 0;
                     Object.keys(state.activeSchedules || {}).forEach(schedKey => {
-                        if (schedKey.startsWith(`${userId}___`)) {
+                        if (state.activeSchedules[schedKey]?.baseTopic?.split('/')[0] === userId) {
                             delete state.activeSchedules[schedKey];
-                            deleteScheduleFromFirebase(schedKey);
+                            void deleteScheduleFromFirebase(schedKey).catch(() => console.error('[FIREBASE] Schedule cleanup failed'));
                             schedCount++;
                         }
                     });
@@ -150,7 +207,7 @@ export function startListeningToAlerts() {
                     (async () => {
                         try {
                             const snap = await db.collection('server_timers').get();
-                            const timerDocs = snap.docs.filter(doc => doc.id.startsWith(userId + '___'));
+                            const timerDocs = snap.docs.filter(doc => doc.get('baseTopic')?.split('/')[0] === userId);
                             let count = 0;
                             const batch = db.batch();
                             timerDocs.forEach(doc => {
@@ -162,34 +219,6 @@ export function startListeningToAlerts() {
                         } catch (e) {}
                     })();
 
-                    // Dọn dẹp members (xóa liên kết khỏi nhà ảo)
-                    if (userData && userData.sharedWith && Array.isArray(userData.sharedWith)) {
-                        userData.sharedWith.forEach(async (memberUsername: string) => {
-                            try {
-                                await db.collection('users').doc(memberUsername).update({
-                                    ownerUsername: FieldValue.delete(),
-                                    ownerEmail: FieldValue.delete()
-                                });
-                                console.log(`[BACKEND] ✅ Đã xóa liên kết nhà của thành viên ${memberUsername} do Chủ nhà ${userId} xóa tài khoản`);
-                            } catch (err) {
-                                console.error(`[BACKEND ERROR] ❌ Lỗi xóa liên kết nhà của thành viên ${memberUsername}:`, err);
-                            }
-                        });
-                    }
-                } else {
-                    console.log(`[BACKEND] ℹ️ Thành viên ${userId} xóa tài khoản. Không reset ESP32 của Owner.`);
-                    if (userData && userData.ownerUsername) {
-                        try {
-                            const ownerRef = db.collection('users').doc(userData.ownerUsername);
-                            await ownerRef.update({
-                                sharedWith: FieldValue.arrayRemove(userId),
-                                [`memberRoles.${userId}`]: FieldValue.delete()
-                            });
-                            console.log(`[BACKEND] ✅ Đã gỡ thành viên ${userId} khỏi danh sách của chủ nhà ${userData.ownerUsername}`);
-                        } catch (err) {
-                            console.error(`[BACKEND ERROR] ❌ Lỗi gỡ thành viên ${userId} khỏi chủ nhà:`, err);
-                        }
-                    }
                 }
             }
         });
@@ -203,69 +232,10 @@ export function startListeningToDeleteRequests() {
     db.collection('delete_requests').onSnapshot(snapshot => {
         snapshot.docChanges().forEach(async change => {
             if (change.type === 'added') {
-                const data = change.doc.data();
-                const username = change.doc.id;
-                const uid = data.uid;
-                
-                console.log(`[BACKEND] 🗑️ Nhận lệnh xóa tài khoản cho user: ${username} (UID: ${uid})`);
-                
                 try {
-                    // 1. Kiểm tra xác thực quyền sở hữu tài khoản (Chống lỗ hổng IDOR - ZH-03)
-                    const userDoc = await db.collection('users').doc(username).get();
-                    if (!userDoc.exists) {
-                        console.warn(`[BACKEND WARNING] ⚠️ Bỏ qua lệnh xóa: Không tìm thấy user '${username}'.`);
-                        await change.doc.ref.delete();
-                        return;
-                    }
-
-                    const userData = userDoc.data() || {};
-                    // BẢO VỆ CHỐNG IDOR: UID của người gửi yêu cầu bắt buộc phải trùng khớp với UID chủ sở hữu tài khoản
-                    if (!userData.uid || !uid || userData.uid !== uid) {
-                        console.error(`[SECURITY ALERT] 🚨 PHÁT HIỆN TẤN CÔNG IDOR hoặc YÊU CẦU KHÔNG HỢP LỆ! UID [${uid}] cố tình xóa tài khoản [${username}] thuộc về UID [${userData.uid}]!`);
-                        await change.doc.ref.delete();
-                        return;
-                    }
-
-                    const isOwner = (!userData.role || userData.role === 'owner');
-                    const macAddress = userData.macAddress;
-                    
-                    if (isOwner && macAddress && macAddress !== 'unknown_mac' && macAddress !== 'unknown') {
-                        const resetTopic = `${username}/${macAddress}/system/reset`;
-                        const resetPayload = JSON.stringify({
-                            action: 'factory_reset',
-                            admin_pass: userData.adminPass || 'admin',
-                            server_authorized: true,
-                            timestamp: Date.now()
-                        });
-                        // ZH-CRIT-10: Cấm retain: true cho factory_reset chống bootloop vĩnh viễn
-                        client.publish(resetTopic, resetPayload, { qos: 1, retain: false });
-                        client.publish(resetTopic, "", { qos: 1, retain: true });
-                        console.log(`[BACKEND] ✅ Đã gửi lệnh Factory Reset bảo mật (retain: false) tới ESP32 do Owner xóa tài khoản: ${resetTopic}`);
-                    }
-
-                    // 2. Xóa Firebase Auth User
-                    if (uid && uid !== 'NO_UID') {
-                        try {
-                            await getAuth().deleteUser(uid);
-                            console.log(`[BACKEND] ✅ Đã xóa tài khoản Auth của ${username}`);
-                        } catch (e: any) {
-                            console.error(`[BACKEND ERROR] ❌ Lỗi xóa Auth của ${username}:`, e.message || e);
-                        }
-                    }
-                    
-                    // 3. Xóa Firestore User Document
-                    await db.collection('users').doc(username).delete();
-                    console.log(`[BACKEND] ✅ Đã xóa document chính của ${username}`);
-                    
-                    try {
-                        const { removeUserDeviceBackup } = await import('./deviceStateBackup');
-                        removeUserDeviceBackup(username);
-                    } catch (_) {}
-                    
-                    // 4. Xóa chính request này
-                    await change.doc.ref.delete();
-                } catch (err) {
-                    console.error(`[BACKEND ERROR] ❌ Lỗi khi xử lý lệnh xóa tài khoản ${username}:`, err);
+                    await processAccountDeletion(db, getAuth(), change.doc);
+                } catch (error) {
+                    console.error('[BACKEND] Account deletion remains pending:', change.doc.id, error);
                 }
             }
         });
@@ -287,17 +257,23 @@ export function startListeningToUnlinkRequests() {
                 console.log(`[BACKEND] 🔓 Nhận lệnh giải phóng định danh cho UID: ${uid}`);
                 
                 try {
-                    // Xác thực an toàn: uid trong payload bắt buộc phải khớp với docId hoặc tài khoản hợp lệ
-                    if (!uid || typeof uid !== 'string' || (docId !== uid && !docId.startsWith(uid))) {
-                        console.error(`[SECURITY ALERT] 🚨 Bỏ qua unlink_request không hợp lệ: docId [${docId}] không khớp với UID [${uid}]!`);
+                    if (typeof uid !== 'string' || !uid || docId !== uid || typeof fallbackEmail !== 'string') {
                         await change.doc.ref.delete();
                         return;
                     }
-                    if (fallbackEmail && typeof fallbackEmail === 'string' && fallbackEmail.includes('@')) {
-                        await getAuth().updateUser(uid, { email: fallbackEmail });
-                        console.log(`[BACKEND] ✅ Đã cập nhật email thành ${fallbackEmail} để giải phóng email thật cho ${uid}`);
+                    const account = await getAuth().getUser(uid);
+                    const phoneAlias = /^\+[1-9]\d{6,14}$/.test(account.phoneNumber || '')
+                        ? account.phoneNumber!.slice(1) + '@zenhome.local' : null;
+                    // Older clients use a five-character UID prefix when no phone is linked.
+                    // Keep recognizing that request while assigning a per-UID address.
+                    const ghostAlias = 'ghost_' + createHash('sha256').update(uid).digest('hex').slice(0, 40) + '@zenhome.local';
+                    const legacyGhost = 'ghost_' + uid.slice(0, 5) + '@zenhome.local';
+                    const expected = phoneAlias ?? ghostAlias;
+                    if (fallbackEmail === expected || (!phoneAlias && fallbackEmail === legacyGhost)) {
+                        if (account.email !== expected) {
+                            await getAuth().updateUser(uid, { email: expected, emailVerified: false });
+                        }
                     }
-                    
                     await change.doc.ref.delete();
                 } catch (err) {
                     console.error(`[BACKEND ERROR] ❌ Lỗi khi xử lý lệnh giải phóng cho ${uid}:`, err);

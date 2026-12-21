@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -99,7 +100,6 @@ class _ConnectivityBannerWrapperState
   @override
   Widget build(BuildContext context) {
     final isOnline = ref.watch(connectivityProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final zen = context.zenColors;
 
     // Khi vừa khôi phục kết nối từ trạng thái offline -> hiện banner xanh trong 2.5s
@@ -115,181 +115,44 @@ class _ConnectivityBannerWrapperState
     }
 
     return Stack(
+      fit: StackFit.expand,
       children: [
         widget.child,
-
-        // 1. Banner KÍNH LỎNG MẤT KẾT NỐI INTERNET
-        if (!isOnline)
+        if (!isOnline || _showRestoredBanner)
           Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: ZenLiquidGlass(
-                    borderRadius: 20,
-                    blurSigma: 22,
-                    glowColor: zen.warning,
-                    rimWidth: 1.3,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    surfaceColor: isDark
-                        ? const Color(0xFF1A140E).withOpacity(0.74)
-                        : const Color(0xFFFFFBEB).withOpacity(0.84),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: zen.warning.withOpacity(0.20),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: zen.warning.withOpacity(0.42),
+            left: 12,
+            right: 12,
+            bottom: 4,
+            child: IgnorePointer(
+              child: SafeArea(
+                top: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ZenGlassPill.lightweight(
+                        borderRadius: 16,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isOnline ? LucideIcons.wifi : LucideIcons.wifiOff,
+                              size: 15,
+                              color: isOnline ? zen.success : zen.warning,
                             ),
-                          ),
-                          child: Icon(
-                            Icons.wifi_off_rounded,
-                            color: zen.warning,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                context.tr('no_internet_title'),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: zen.warning,
-                                ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                context.tr(isOnline ? 'internet_restored_banner' : 'no_internet_title'),
+                                style: Theme.of(context).textTheme.labelMedium,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                context.tr('no_internet_banner'),
-                                style: TextStyle(
-                                  fontSize: 11.2,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.lightTextMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ZenGlassPill(
-                          blurSigma: 0,
-                          isSelected: true,
-                          glowColor: zen.warning,
-                          customGradient: zen.warningGradient,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 7,
-                          ),
-                          borderRadius: 12,
-                          onTap: () {
-                            ref
-                                .read(connectivityProvider.notifier)
-                                .checkConnectivity();
-                          },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.refresh_rounded,
-                                color: Colors.white,
-                                size: 14,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                context.tr('btn_retry'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-        // 2. Banner KÍNH LỎNG ĐÃ KHÔI PHỤC KẾT NỐI (Tự tắt sau 2.5s)
-        if (_showRestoredBanner && isOnline)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Material(
-                  color: Colors.transparent,
-                  child: ZenLiquidGlass(
-                    borderRadius: 20,
-                    blurSigma: 22,
-                    glowColor: zen.success,
-                    rimWidth: 1.3,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 11,
-                    ),
-                    surfaceColor: isDark
-                        ? const Color(0xFF0A211D).withOpacity(0.76)
-                        : Colors.white.withOpacity(0.84),
-                    customGradient: LinearGradient(
-                      colors: [
-                        zen.primary.withOpacity(isDark ? 0.55 : 0.85),
-                        zen.success.withOpacity(isDark ? 0.45 : 0.80),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.22),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.wifi_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            context.tr('internet_restored_banner'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -378,7 +241,7 @@ class _NoInternetScreenState extends ConsumerState<NoInternetScreen> {
                       ],
                     ),
                     child: Icon(
-                      Icons.wifi_off_rounded,
+                      LucideIcons.wifiOff,
                       color: zen.warning,
                       size: 42,
                     ),
@@ -409,7 +272,7 @@ class _NoInternetScreenState extends ConsumerState<NoInternetScreen> {
                     width: double.infinity,
                     child: ZenGlassButton(
                       label: context.tr('btn_retry'),
-                      icon: Icons.refresh_rounded,
+                      icon: LucideIcons.refreshCw,
                       isLoading: _isChecking,
                       onPressed: _isChecking ? null : _handleRetry,
                     ),

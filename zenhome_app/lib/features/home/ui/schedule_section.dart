@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
@@ -95,7 +97,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     required String title,
     required String valueText,
     required VoidCallback onTap,
-    IconData icon = Icons.devices_rounded,
+    IconData icon = LucideIcons.monitorSmartphone,
   }) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final zen = context.zenColors;
@@ -153,7 +155,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
             ),
           ),
           Icon(
-            Icons.keyboard_arrow_right_rounded,
+            LucideIcons.chevronRightDir,
             color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
           ),
         ],
@@ -260,22 +262,8 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       return authorUid.isEmpty || authorUid == currentUid;
     }
 
-    // Chủ nhà & Phó chủ nhà: toàn quyền
-    if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner') {
-      return true;
-    }
-
-    // Thành viên được cấp quyền tự động hóa
-    if (activeConfig.canEditAutomation) {
-      return true;
-    }
-
-    // Tác giả tự tạo lịch trình chia sẻ
-    if (authorUid.isNotEmpty && authorUid == currentUid) {
-      return true;
-    }
-
-    return false;
+    final topics = (schedule['topics'] as List?)?.whereType<String>() ?? [schedule['topic'] ?? ''].whereType<String>();
+    return activeConfig.mayEditAutomation && topics.every(activeConfig.canControlTopic);
   }
 
   bool _checkConflict(List<String> newDevices, TimeOfDay timeOn, TimeOfDay timeOff, List<bool> newDays, String? ignoreId) {
@@ -326,7 +314,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     }
 
     // Kiểm tra quyền chỉnh sửa tự động hóa
-    if (activeConfig.role != 'owner' && activeConfig.role != 'co_owner' && !activeConfig.canEditAutomation) {
+    if (!activeConfig.mayEditAutomation) {
       showFloatingToast(
         context,
         context.tr('error'),
@@ -338,11 +326,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
 
     final allTopics = getSortedDeviceTopicsList(context, activeConfig);
     final dynamicDeviceTopicsList = allTopics.where((topic) {
-      if (activeConfig.role == 'owner' || activeConfig.role == 'co_owner' || activeConfig.allowedDevices == null) {
-        return true;
-      }
-      final devId = topic.split('/').last;
-      return activeConfig.allowedDevices!.contains(devId);
+      return activeConfig.canControlTopic(topic);
     }).toList();
 
     if (dynamicDeviceTopicsList.isEmpty) {
@@ -415,7 +399,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           ),
                         ],
                         child: const Icon(
-                          Icons.schedule_rounded,
+                          LucideIcons.clock3,
                           color: Colors.white,
                           size: 24,
                         ),
@@ -450,7 +434,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                         ),
                       ),
                       ZenGlassIconButton(
-                        icon: Icons.close_rounded,
+                        icon: LucideIcons.x,
                         size: 38,
                         iconSize: 19,
                         blurSigma: 0,
@@ -467,7 +451,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                         : newDevices
                             .map((t) => getDeviceNameHelper(context, t, activeConfig))
                             .join(', '),
-                    icon: Icons.devices_rounded,
+                    icon: LucideIcons.monitorSmartphone,
                     onTap: () {
                       showCustomMultiSelectBottomSheetPicker(
                         context: ctx,
@@ -534,7 +518,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
-                                      Icons.wb_sunny_rounded,
+                                      LucideIcons.sun,
                                       color: isDark
                                           ? AppColors.amberGlow
                                           : AppColors.amberDeep,
@@ -643,7 +627,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
-                                      Icons.nightlight_round,
+                                      LucideIcons.moon,
                                       color: isDark
                                           ? const Color(0xFFA5B4FC)
                                           : const Color(0xFF4F46E5),
@@ -714,7 +698,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.timelapse_rounded,
+                            LucideIcons.timer,
                             size: 15,
                             color: isDark ? zen.primaryAccent : zen.primary,
                           ),
@@ -873,7 +857,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
                           customShadows: const [],
                           child: Icon(
-                            Icons.people_alt_rounded,
+                            LucideIcons.usersRound,
                             color: isDark ? zen.primaryAccent : zen.primary,
                             size: 18,
                           ),
@@ -918,11 +902,11 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     width: double.infinity,
                     child: ZenGlassButton(
                       label: context.tr('schedule_save'),
-                      icon: Icons.check_circle_outline_rounded,
+                      icon: LucideIcons.circleCheck,
                       isPrimary: true,
                       borderRadius: 18,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                      onPressed: () {
+                      onPressed: () async {
                         if (newDevices.isEmpty) {
                           Navigator.pop(ctx);
                           if (!mounted) return;
@@ -963,19 +947,6 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           return;
                         }
 
-                        final mqttState = ref.read(mqttConnectionStateProvider);
-                        final isOnline = ref.read(espOnlineStateProvider);
-                        if (mqttState != 2 || !isOnline) {
-                          Navigator.pop(ctx);
-                          if (!mounted) return;
-                          showFloatingToast(
-                            context,
-                            context.tr('error'),
-                            context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...',
-                            isError: true,
-                          );
-                          return;
-                        }
 
                         HapticFeedback.mediumImpact();
 
@@ -989,8 +960,11 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                             : DateTime.now().millisecondsSinceEpoch.toString();
 
                         for (String dev in newDevices) {
-                          ref.read(mqttRepositoryProvider).publishCmd(
-                              '$dev/schedule', '$newId|$hOn:$mOn|$hOff:$mOff|$daysBinary|1');
+                          if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', '$newId|$hOn:$mOn|$hOff:$mOff|$daysBinary|1')) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
                         }
 
                         final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -1016,27 +990,12 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           'authorName': authorName,
                         };
 
-                        setState(() {
-                          if (isEdit) {
-                            int idx = _savedSchedules
-                                .indexWhere((e) => e['id'] == editSchedule['id']);
-                            if (idx != -1) _savedSchedules[idx] = newSchedule;
-                          } else {
-                            _savedSchedules.add(newSchedule);
-                          }
-                        });
-
                         final activeConfig = ref.read(homeConfigProvider).activeConfig;
                         String targetId = activeConfig.userId;
                         if (_shareWithAll &&
                             targetId.isNotEmpty &&
                             targetId != 'guest') {
-                          FirebaseFirestore.instance
-                              .collection('users')
-                              .doc(targetId)
-                              .collection('schedules')
-                              .doc(newId)
-                              .set(newSchedule);
+                          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', newId, 'set', newSchedule)) return;
 
                           if (activeConfig.role != 'owner' &&
                               FirebaseAuth.instance.currentUser != null) {
@@ -1060,9 +1019,21 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                               'timestamp': FieldValue.serverTimestamp(),
                             });
                           }
-                        } else {
-                          _saveSchedulesToDisk();
+                        } else if (isEdit && editSchedule['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+                          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', newId, 'delete')) return;
                         }
+                        if (!mounted) return;
+                        setState(() {
+                          if (isEdit) {
+                            int idx = _savedSchedules
+                                .indexWhere((e) => e['id'] == editSchedule['id']);
+                            if (idx != -1) _savedSchedules[idx] = newSchedule;
+                          } else if (!_savedSchedules.any((entry) => entry['id'] == newId)) {
+                            _savedSchedules.add(newSchedule);
+                          }
+                        });
+
+                        _saveSchedulesToDisk();
                         Navigator.pop(ctx);
                         if (!mounted) return;
                         showAlertDialogHelper(
@@ -1120,7 +1091,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
                     customShadows: const [],
                     child: Icon(
-                      Icons.remove_red_eye_rounded,
+                      LucideIcons.eye,
                       color: isDark ? zen.primaryAccent : zen.primary,
                       size: 21,
                     ),
@@ -1138,7 +1109,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     ),
                   ),
                   ZenGlassIconButton(
-                    icon: Icons.close_rounded,
+                    icon: LucideIcons.x,
                     size: 36,
                     iconSize: 18,
                     blurSigma: 0,
@@ -1148,7 +1119,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
               ),
               const SizedBox(height: 20),
               _buildDetailRow(
-                Icons.devices_rounded,
+                LucideIcons.monitorSmartphone,
                 context.tr('device_label'),
                 deviceNames,
                 isDark,
@@ -1156,7 +1127,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
               ),
               const SizedBox(height: 10),
               _buildDetailRow(
-                Icons.wb_sunny_rounded,
+                LucideIcons.sun,
                 context.tr('time_on_label'),
                 schedule['timeOn'] ?? '',
                 isDark,
@@ -1164,7 +1135,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
               ),
               const SizedBox(height: 10),
               _buildDetailRow(
-                Icons.nightlight_round,
+                LucideIcons.moon,
                 context.tr('time_off_label'),
                 schedule['timeOff'] ?? '',
                 isDark,
@@ -1174,7 +1145,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                   schedule['authorName'].toString().isNotEmpty) ...[
                 const SizedBox(height: 10),
                 _buildDetailRow(
-                  Icons.person_rounded,
+                  LucideIcons.userRound,
                   context.tr('schedule_author'),
                   schedule['authorName'],
                   isDark,
@@ -1192,7 +1163,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.info_outline_rounded,
+                      LucideIcons.info,
                       color: isDark ? AppColors.amberGlow : AppColors.amberDeep,
                       size: 18,
                     ),
@@ -1215,7 +1186,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                 width: double.infinity,
                 child: ZenGlassButton(
                   label: context.tr('btn_close'),
-                  icon: Icons.close_rounded,
+                  icon: LucideIcons.x,
                   isPrimary: false,
                   borderRadius: 16,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -1284,12 +1255,6 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
   }
 
   void _deleteSchedule(String id) {
-    final mqttState = ref.read(mqttConnectionStateProvider);
-    final isOnline = ref.read(espOnlineStateProvider);
-    if (mqttState != 2 || !isOnline) {
-      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...', isError: true);
-      return;
-    }
     
     showPremiumConfirmDialog(
       context: context,
@@ -1298,12 +1263,16 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       confirmText: context.tr('btn_delete'),
       cancelText: context.tr('btn_cancel'),
       isDanger: true,
-      icon: Icons.auto_delete_rounded,
-      onConfirm: () {
+      icon: LucideIcons.trash2,
+      onConfirm: () async {
         final scheduleToDel = _savedSchedules.firstWhere((s) => s['id'] == id);
         List<String> sTopics = List<String>.from(scheduleToDel['topics'] ?? (scheduleToDel['topic'] != null ? [scheduleToDel['topic']] : []));
         for (String topic in sTopics) {
-          ref.read(mqttRepositoryProvider).publishCmd('$topic/schedule', '${scheduleToDel['id']}|00:00|00:00|0000000|0');
+          if (!await ref.read(mqttRepositoryProvider).publishCmd('$topic/schedule', '${scheduleToDel['id']}|00:00|00:00|0000000|0')) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
         }
         
         setState(() => _savedSchedules.removeWhere((s) => s['id'] == id));
@@ -1311,7 +1280,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
         final activeConfig = ref.read(homeConfigProvider).activeConfig;
         String targetId = activeConfig.userId;
         if (scheduleToDel['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-          FirebaseFirestore.instance.collection('users').doc(targetId).collection('schedules').doc(id).delete();
+          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', id, 'delete')) return;
           
           if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
             String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member');
@@ -1363,7 +1332,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     surfaceColor: zen.primary.withOpacity(isDark ? 0.18 : 0.12),
                     customShadows: const [],
                     child: Icon(
-                      Icons.alarm_on_rounded,
+                      LucideIcons.alarmClockCheck,
                       color: isDark ? zen.primaryAccent : zen.primary,
                       size: 18,
                     ),
@@ -1423,7 +1392,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.add_rounded, color: Colors.white, size: 16),
+                    const Icon(LucideIcons.plus, color: Colors.white, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       context.tr('btn_add') ?? 'Add',
@@ -1461,7 +1430,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     surfaceColor: zen.primary.withOpacity(isDark ? 0.14 : 0.09),
                     customShadows: const [],
                     child: Icon(
-                      Icons.calendar_today_rounded,
+                      LucideIcons.calendar,
                       size: 26,
                       color: (isDark ? zen.primaryAccent : zen.primary).withOpacity(0.75),
                     ),
@@ -1521,7 +1490,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                   : Colors.black.withOpacity(0.04)),
                           customShadows: const [],
                           child: Icon(
-                            Icons.alarm_rounded,
+                            LucideIcons.alarmClock,
                             color: isActive
                                 ? (isDark ? zen.primaryAccent : zen.primary)
                                 : (isDark
@@ -1558,7 +1527,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        Icons.people_outline_rounded,
+                                        LucideIcons.usersRound,
                                         size: 11,
                                         color: isDark
                                             ? AppColors.cyanGlow
@@ -1617,22 +1586,8 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                             activeColor: isDark ? zen.primaryAccent : zen.primary,
                             onChanged: !_canManageSchedule(schedule)
                                 ? null
-                                : (val) {
-                                    final mqttState =
-                                        ref.read(mqttConnectionStateProvider);
-                                    final isOnline = ref.read(espOnlineStateProvider);
-                                    if (mqttState != 2 || !isOnline) {
-                                      showFloatingToast(
-                                        context,
-                                        context.tr('error'),
-                                        context.tr('toast_mqtt_wait') ??
-                                            'Đang kết nối máy chủ...',
-                                        isError: true,
-                                      );
-                                      return;
-                                    }
+                                : (val) async {
 
-                                    setState(() => schedule['isActive'] = val);
                                     String daysBinary = List<bool>.from(schedule['days'])
                                         .map((d) => d ? '1' : '0')
                                         .join('');
@@ -1645,23 +1600,21 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                                 ? [schedule['topic']]
                                                 : []));
                                     for (String dev in sTopics) {
-                                      ref
-                                          .read(mqttRepositoryProvider)
-                                          .publishCmd('$dev/schedule', payload);
+if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', payload)) {
+          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          return;
+        }
+        if (!mounted) return;
                                     }
 
+                                    setState(() => schedule['isActive'] = val);
                                     final activeConfig =
                                         ref.read(homeConfigProvider).activeConfig;
                                     String targetId = activeConfig.userId;
                                     if (schedule['isShared'] == true &&
                                         targetId.isNotEmpty &&
                                         targetId != 'guest') {
-                                      FirebaseFirestore.instance
-                                          .collection('users')
-                                          .doc(targetId)
-                                          .collection('schedules')
-                                          .doc(schedule['id'])
-                                          .update({'isActive': val});
+                                      if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', schedule['id'], 'update', {'isActive': val})) return;
                                     } else {
                                       _saveSchedulesToDisk();
                                     }
@@ -1700,7 +1653,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.wb_sunny_rounded,
+                              LucideIcons.sun,
                               size: 15,
                               color: isDark ? AppColors.amberGlow : AppColors.amberDeep,
                             ),
@@ -1739,7 +1692,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 10),
                               child: Icon(
-                                Icons.arrow_forward_rounded,
+                                LucideIcons.arrowRightDir,
                                 size: 13,
                                 color: isActive
                                     ? (isDark ? zen.primaryAccent : zen.primary)
@@ -1747,7 +1700,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                               ),
                             ),
                             Icon(
-                              Icons.nightlight_round,
+                              LucideIcons.moon,
                               size: 15,
                               color: isActive
                                   ? (isDark ? zen.primaryAccent : zen.primary)
@@ -1844,7 +1797,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           children: [
                             if (!_canManageSchedule(schedule)) ...[
                               ZenGlassIconButton(
-                                icon: Icons.remove_red_eye_rounded,
+                                icon: LucideIcons.eye,
                                 size: 32,
                                 iconSize: 16,
                                 borderRadius: 10,
@@ -1855,7 +1808,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                               ),
                             ] else ...[
                               ZenGlassIconButton(
-                                icon: Icons.edit_rounded,
+                                icon: LucideIcons.pencil,
                                 size: 32,
                                 iconSize: 16,
                                 borderRadius: 10,
@@ -1867,7 +1820,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                               ),
                               const SizedBox(width: 6),
                               ZenGlassIconButton(
-                                icon: Icons.delete_outline_rounded,
+                                icon: LucideIcons.trash2,
                                 size: 32,
                                 iconSize: 16,
                                 borderRadius: 10,

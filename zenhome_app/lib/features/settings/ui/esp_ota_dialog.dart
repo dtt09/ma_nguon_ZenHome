@@ -1,8 +1,9 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
+import 'package:zenhome_app/core/services/backend_http.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:zenhome_app/core/models/smart_config.dart';
@@ -142,7 +143,7 @@ class EspOtaDialog {
     if (firmwareInfo == null) {
       try {
         final infoUrl = Uri.parse('$serverBaseUrl/api/v1/hub/ota/info');
-        final res = await http.get(infoUrl).timeout(const Duration(seconds: 4));
+        final res = await backendHttp.get(infoUrl).timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final body = jsonDecode(res.body);
           if (body['success'] == true && body['data'] != null) {
@@ -240,7 +241,7 @@ class EspOtaDialog {
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.check_circle_rounded, color: AppColors.emeraldGlow, size: 24),
+                  child: const Icon(LucideIcons.circleCheck, color: AppColors.emeraldGlow, size: 24),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(
@@ -273,21 +274,21 @@ class EspOtaDialog {
                   _buildMetaRow(
                     'Phiên bản Hub',
                     'v$currentVersion${currentBuild != null && currentBuild > 0 ? " (Build $currentBuild)" : ""}',
-                    Icons.memory_rounded,
+                    LucideIcons.cpu,
                     AppColors.emeraldGlow,
                   ),
                   Divider(height: 14, color: glassDivider),
                   _buildMetaRow(
                     'Bản mới nhất máy chủ',
                     'v$version (Build $targetBuild)',
-                    Icons.cloud_done_rounded,
+                    LucideIcons.cloudCheck,
                     AppColors.cyanGlow,
                   ),
                   Divider(height: 14, color: glassDivider),
                   _buildMetaRow(
                     'Trạng thái',
                     'Đang hoạt động tối ưu',
-                    Icons.verified_rounded,
+                    LucideIcons.badgeCheck,
                     context.zenColors.primary,
                   ),
                 ],
@@ -308,7 +309,7 @@ class EspOtaDialog {
                 Expanded(
                   child: ZenGlassButton(
                     label: 'Nạp lại (Re-flash)',
-                    icon: Icons.refresh_rounded,
+                    icon: LucideIcons.refreshCw,
                     isPrimary: false,
                     onPressed: () => Navigator.pop(ctx, true),
                   ),
@@ -317,7 +318,7 @@ class EspOtaDialog {
                 Expanded(
                   child: ZenGlassButton(
                     label: 'Đã hiểu',
-                    icon: Icons.check_rounded,
+                    icon: LucideIcons.check,
                     isPrimary: true,
                     accentColor: AppColors.cyanDeep,
                     onPressed: () => Navigator.pop(ctx, false),
@@ -369,7 +370,7 @@ class EspOtaDialog {
                     ),
                   ],
                 ),
-                child: const Icon(Icons.system_update_alt_rounded, color: Colors.white, size: 23),
+                child: const Icon(LucideIcons.download, color: Colors.white, size: 23),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -399,26 +400,26 @@ class EspOtaDialog {
                 : Colors.white.withOpacity(0.62),
             child: Column(
               children: [
-                _buildMetaRow('Phiên bản mới', 'v$version', Icons.tag_rounded, AppColors.cyanGlow),
+                _buildMetaRow('Phiên bản mới', 'v$version', LucideIcons.hash, AppColors.cyanGlow),
                 Divider(height: 14, color: glassDivider),
                 _buildMetaRow(
                   'Dung lượng',
                   '$fileSizeMb MB ($fileSizeBytes bytes)',
-                  Icons.folder_zip_outlined,
+                  LucideIcons.fileArchive,
                   AppColors.purpleGlow,
                 ),
                 Divider(height: 14, color: glassDivider),
                 _buildMetaRow(
                   'Xác thực bảo mật',
                   'Ký số điện tử ECDSA (Chính chủ)',
-                  Icons.verified_user_rounded,
+                  LucideIcons.shieldCheck,
                   AppColors.emeraldGlow,
                 ),
                 Divider(height: 14, color: glassDivider),
                 _buildMetaRow(
                   'Mục tiêu',
                   MaskingHelper.maskMac(activeConfig.macAddress),
-                  Icons.memory_rounded,
+                  LucideIcons.cpu,
                   context.zenColors.primary,
                 ),
               ],
@@ -433,7 +434,7 @@ class EspOtaDialog {
             glowColor: AppColors.amberGlow,
             child: const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: AppColors.amberGlow, size: 22),
+                Icon(LucideIcons.triangleAlert, color: AppColors.amberGlow, size: 22),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -456,7 +457,7 @@ class EspOtaDialog {
               Expanded(
                 child: ZenGlassButton(
                   label: context.tr('btn_start_upgrade'),
-                  icon: Icons.bolt_rounded,
+                  icon: LucideIcons.zap,
                   isPrimary: true,
                   accentColor: AppColors.cyanDeep,
                   onPressed: () => Navigator.pop(ctx, true),
@@ -711,7 +712,6 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
       'version': widget.version,
       'sha256': widget.expectedSha256,
       if (widget.signature.isNotEmpty) 'sig': widget.signature,
-      'admin_pass': widget.activeConfig.adminPass ?? 'admin',
       'server_authorized': true,
       'timestamp': DateTime.now().toIso8601String(),
     });
@@ -739,8 +739,9 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
         final user = FirebaseAuth.instance.currentUser;
         final token = await user?.getIdToken();
 
+        if (!AppUpdateService.isSecureUrl(widget.serverBaseUrl) || token == null) return;
         final triggerUrl = Uri.parse('${widget.serverBaseUrl}/api/v1/hub/ota/trigger');
-        final res = await http.post(
+        final res = await backendHttp.post(
           triggerUrl,
           headers: {
             'Content-Type': 'application/json',
@@ -749,7 +750,6 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
           body: jsonEncode({
             'userId': widget.activeConfig.userId,
             'macAddress': widget.activeConfig.macAddress,
-            'adminPass': widget.activeConfig.adminPass ?? 'admin',
             'version': widget.version,
           }),
         ).timeout(const Duration(seconds: 10));
@@ -806,9 +806,9 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
                   child: Icon(
                     _isFinished
                         ? (_isSuccess
-                            ? Icons.check_circle_rounded
-                            : Icons.error_rounded)
-                        : Icons.system_update_alt_rounded,
+                            ? LucideIcons.circleCheck
+                            : LucideIcons.circleAlert)
+                        : LucideIcons.download,
                     color: accentColor,
                     size: 24,
                   ),
@@ -987,7 +987,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Icon(
-                      Icons.bolt_rounded,
+                      LucideIcons.zap,
                       size: 16,
                       color: AppColors.amberGlow,
                     ),
@@ -1026,7 +1026,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
                         color: AppColors.emeraldGlow.withOpacity(0.18),
                       ),
                       child: const Icon(
-                        Icons.done_all_rounded,
+                        LucideIcons.checkCheck,
                         color: AppColors.emeraldGlow,
                         size: 32,
                       ),
@@ -1074,7 +1074,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
                         color: zen.danger.withOpacity(0.18),
                       ),
                       child: Icon(
-                        Icons.cancel_rounded,
+                        LucideIcons.circleX,
                         color: zen.danger,
                         size: 32,
                       ),
@@ -1098,7 +1098,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
               const SizedBox(height: 18),
               ZenGlassButton(
                 label: context.tr('btn_close'),
-                icon: _isSuccess ? Icons.check_rounded : Icons.close_rounded,
+                icon: _isSuccess ? LucideIcons.check : LucideIcons.x,
                 isPrimary: true,
                 isDanger: !_isSuccess,
                 accentColor: _isSuccess ? AppColors.emeraldGlow : null,

@@ -1,3 +1,8 @@
+import { hubTelemetryKey } from '../../core/hubIdentity';
+import { getUserDeviceBackup } from '../../core/deviceStateBackup';
+import { normalizeMacAddress } from '../../core/deviceAuthorization';
+import { hasMemberDeviceAccess, canonicalTopicForUserDevice } from '../../core/deviceAuthorization';
+import { temperatureSafetyStatus } from '../../core/temperatureStatus';
 import crypto from 'crypto';
 import { Router, Request, Response } from 'express';
 import { sendCommandWithRetry } from '../../zenhomeWorker';
@@ -5,6 +10,12 @@ import { state, addLog } from '../../zenhomeState';
 import { findUser, FieldValue } from '../../utils/firestoreHelper';
 import { requireAuth, checkUserPermission, checkOwnerOrAdminPermission } from '../../middlewares/auth';
 import { validatePin } from '../../middlewares/validation';
+
+function confirmedState(userId: string, mac: string, device: any) {
+  const record = getUserDeviceBackup(userId)?.devices[device.id];
+  if (record && normalizeMacAddress(record.macAddress) === normalizeMacAddress(mac) && record.room === device.room && record.source === 'mqtt_state') return record.state === '1';
+  return device.state === true || device.state === '1';
+}
 
 export const devicesRouter = Router();
 
@@ -17,7 +28,7 @@ devicesRouter.use(requireAuth);
  */
 devicesRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(userIdQuery);
 
     if (!user) {
@@ -41,38 +52,18 @@ devicesRouter.get('/', async (req: Request, res: Response) => {
 
     // Phân quyền theo vai trò thành viên (RBAC Filtering):
     // Nếu người gọi là thành viên phụ (không phải Owner và không phải Admin)
-    const isOwnerOrAdmin = req.user?.role === 'admin' || req.user?.uid === user.id || req.user?.uid === user.data?.uid;
-    let allowedDeviceIds: string[] | null = null;
-    if (!isOwnerOrAdmin) {
-      const callerUid = req.user?.uid || '';
-      const disabledMembers: string[] = Array.isArray(user.data?.disabledMembers) ? user.data.disabledMembers : [];
-      if (disabledMembers.includes(callerUid)) {
-        return res.status(403).json({
-          success: false,
-          error: 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền truy cập thiết bị.',
-        });
-      }
-      const memberPermissions = user.data?.memberDevicePermissions || {};
-      const perms = memberPermissions[callerUid];
-      if (Array.isArray(perms) && !perms.includes('*')) {
-        allowedDeviceIds = perms;
-      }
-    }
-
-    const filteredDevices = allowedDeviceIds
-      ? rawDevices.filter(d => allowedDeviceIds!.includes(d.id))
-      : rawDevices;
+    const filteredDevices = rawDevices.filter(d => d && hasMemberDeviceAccess(req, user, d.id));
 
     // Cập nhật trạng thái tức thời và LỌC BỎ các trường nhạy cảm phần cứng (PIN) đối với khách/thành viên
     const mapped = filteredDevices.map(dev => {
-      const stateTopic = `${user.id}/${userMac || 'ESP32_MAC'}/${dev.room}/${dev.id}/state`;
-      const isPending = state.pendingTasks && state.pendingTasks[stateTopic];
+      const stateTopic = canonicalTopicForUserDevice(user, dev) + '/state';
+      const isPending = state.pendingTasks[stateTopic];
       const devItem: any = {
         id: dev.id,
         name: dev.name,
         room: dev.room,
         icon: dev.icon || 'switch',
-        state: isPending ? isPending.targetState === '1' : Boolean(dev.state),
+        state: confirmedState(user.id, userMac, dev),
         isPending: Boolean(isPending),
         topic: `${user.id}/${userMac || 'ESP32_MAC'}/${dev.room}/${dev.id}`,
       };
@@ -121,7 +112,7 @@ devicesRouter.post('/', async (req: Request, res: Response) => {
     }
     const pinNum = pinValidation.pinNum!;
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
 
     if (!user) {
@@ -176,7 +167,7 @@ devicesRouter.post('/', async (req: Request, res: Response) => {
     // Lưu vào array devices[] trong document user trên Firestore
     await user.ref.update({
       devices: FieldValue.arrayUnion(newDevice),
-    });
+    }, { lastUpdateTime: user.updateTime });
 
     addLog('[BACKEND]', `Thêm thiết bị mới: [${newDevice.name}] (Pin: ${pinNum}, Room: ${newDevice.room}) cho user ${user.id}`, 'info');
 
@@ -187,6 +178,7 @@ devicesRouter.post('/', async (req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
+    if (error.code === 9) return res.status(409).json({ success: false, error: 'Cấu hình nhà vừa thay đổi. Hãy tải lại danh sách thiết bị.' });
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -198,7 +190,7 @@ devicesRouter.post('/', async (req: Request, res: Response) => {
 devicesRouter.get('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(userIdQuery);
 
     if (!user) {
@@ -219,8 +211,9 @@ devicesRouter.get('/:id', async (req: Request, res: Response) => {
       });
     }
 
-    const userMac = user.data.macAddress || 'ESP32_MAC';
-    const baseTopic = `${user.id}/${userMac}/${device.room}/${device.id}`;
+    if (!hasMemberDeviceAccess(req, user, device.id)) return res.sendStatus(403);
+    const userMac = user.data.macAddress || '';
+    const baseTopic = canonicalTopicForUserDevice(user, device);
     const stateTopic = `${baseTopic}/state`;
     const isPending = state.pendingTasks && state.pendingTasks[stateTopic];
 
@@ -236,7 +229,7 @@ devicesRouter.get('/:id', async (req: Request, res: Response) => {
         userId: user.id,
         macAddress: userMac,
         baseTopic,
-        state: isPending ? isPending.targetState === '1' : Boolean(device.state),
+        state: confirmedState(user.id, userMac, device),
         pendingSync: Boolean(isPending),
       },
       timestamp: new Date().toISOString(),
@@ -255,7 +248,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
     const { id } = req.params;
     const { userId, name, room, pin, icon } = req.body;
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
@@ -297,7 +290,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
     if (icon) rawDevices[index].icon = icon.trim();
     rawDevices[index].updatedAt = new Date().toISOString();
 
-    await user.ref.update({ devices: rawDevices });
+    await user.ref.update({ devices: rawDevices }, { lastUpdateTime: user.updateTime });
 
     addLog('[BACKEND]', `Cập nhật thông tin thiết bị [${id}] trong cơ sở dữ liệu.`, 'info');
 
@@ -308,6 +301,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
+    if (error.code === 9) return res.status(409).json({ success: false, error: 'Cấu hình nhà vừa thay đổi. Hãy tải lại danh sách thiết bị.' });
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -319,7 +313,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
 devicesRouter.delete('/:id', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const targetUserId = (req.query.userId || req.body.userId) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = (req.query.userId || req.body.userId) || (req.user?.role === 'user' ? req.user.accountId : undefined);
 
     const user = await findUser(targetUserId as string);
     if (!user) {
@@ -341,7 +335,7 @@ devicesRouter.delete('/:id', async (req: Request, res: Response) => {
     }
 
     const remaining = rawDevices.filter(d => d.id !== id);
-    await user.ref.update({ devices: remaining });
+    await user.ref.update({ devices: remaining }, { lastUpdateTime: user.updateTime });
 
     addLog('[BACKEND]', `Đã xóa thiết bị [${target.name} - ${id}] khỏi cơ sở dữ liệu của user ${user.id}`, 'warn');
 
@@ -352,6 +346,7 @@ devicesRouter.delete('/:id', async (req: Request, res: Response) => {
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {
+    if (error.code === 9) return res.status(409).json({ success: false, error: 'Cấu hình nhà vừa thay đổi. Hãy tải lại danh sách thiết bị.' });
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -394,7 +389,7 @@ devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
       });
     }
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({
@@ -411,25 +406,7 @@ devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
     }
 
     // Kiểm tra quyền điều khiển thiết bị đối với thành viên phụ (RBAC)
-    const isOwnerOrAdmin = req.user?.role === 'admin' || req.user?.uid === user.id || req.user?.uid === user.data?.uid;
-    if (!isOwnerOrAdmin) {
-      const callerUid = req.user?.uid || '';
-      const disabledMembers: string[] = Array.isArray(user.data?.disabledMembers) ? user.data.disabledMembers : [];
-      if (disabledMembers.includes(callerUid)) {
-        return res.status(403).json({
-          success: false,
-          error: 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển.',
-        });
-      }
-      const memberPermissions = user.data?.memberDevicePermissions || {};
-      const perms = memberPermissions[callerUid];
-      if (Array.isArray(perms) && !perms.includes('*') && !perms.includes(id)) {
-        return res.status(403).json({
-          success: false,
-          error: `Forbidden: Bạn không được Chủ nhà phân quyền điều khiển thiết bị '${id}'.`,
-        });
-      }
-    }
+    if (!hasMemberDeviceAccess(req, user, String(id))) return res.sendStatus(403);
 
     // Kiểm tra tính xác thực: Thiết bị phải tồn tại trong cơ sở dữ liệu Firestore của user
     const rawDevices: any[] = Array.isArray(user.data.devices) ? user.data.devices : [];
@@ -443,11 +420,12 @@ devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
     }
 
     const stateStr = (targetState === '1' || targetState === true) ? '1' : '0';
-    const macAddress = user.data.macAddress || 'ESP32_MAC';
-    const baseTopic = `${user.id}/${macAddress}/${device.room}/${device.id}`;
+    const macAddress = user.data.macAddress;
+    const baseTopic = canonicalTopicForUserDevice(user, device);
+    if (!baseTopic) return res.sendStatus(409);
 
     // Kích hoạt hàm điều khiển có Retry Engine của ZenHome
-    sendCommandWithRetry(baseTopic, stateStr, cleanSource);
+    if (!await sendCommandWithRetry(baseTopic, stateStr, cleanSource)) return res.sendStatus(503);
 
     addLog('[SEND]', `API gửi lệnh: ${device.name} (${baseTopic}) -> ${stateStr === '1' ? 'BẬT' : 'TẮT'} (Nguồn: ${cleanSource})`, 'info');
 
@@ -510,7 +488,7 @@ devicesRouter.post('/bulk', async (req: Request, res: Response) => {
       });
     }
 
-    const targetUserId = userId || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(targetUserId);
     if (!user) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy người dùng trong cơ sở dữ liệu.' });
@@ -534,22 +512,8 @@ devicesRouter.post('/bulk', async (req: Request, res: Response) => {
     let targetDevices = [...rawDevices];
 
     // Lọc theo phân quyền thành viên nếu là thành viên phụ (RBAC)
-    const isOwnerOrAdmin = req.user?.role === 'admin' || req.user?.uid === user.id || req.user?.uid === user.data?.uid;
-    if (!isOwnerOrAdmin) {
-      const callerUid = req.user?.uid || '';
-      const disabledMembers: string[] = Array.isArray(user.data?.disabledMembers) ? user.data.disabledMembers : [];
-      if (disabledMembers.includes(callerUid)) {
-        return res.status(403).json({
-          success: false,
-          error: 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển.',
-        });
-      }
-      const memberPermissions = user.data?.memberDevicePermissions || {};
-      const perms = memberPermissions[callerUid];
-      if (Array.isArray(perms) && !perms.includes('*')) {
-        targetDevices = targetDevices.filter(d => perms.includes(d.id));
-      }
-    }
+    targetDevices = targetDevices.filter(d => d && hasMemberDeviceAccess(req, user, d.id));
+    if (!targetDevices.length) return res.sendStatus(403);
 
     if (action.startsWith('room_')) {
       if (!room) {
@@ -565,13 +529,10 @@ devicesRouter.post('/bulk', async (req: Request, res: Response) => {
     }
 
     const targetState = action.endsWith('_on') ? '1' : '0';
-    const macAddress = user.data.macAddress || 'ESP32_MAC';
-
-    // Gửi lệnh điều khiển thực tế cho từng thiết bị
-    for (const dev of targetDevices) {
-      const baseTopic = `${user.id}/${macAddress}/${dev.room}/${dev.id}`;
-      sendCommandWithRetry(baseTopic, targetState, cleanBulkSource);
-    }
+    const topics = targetDevices.map(device => canonicalTopicForUserDevice(user, device));
+    if (topics.some(topic => !topic)) return res.sendStatus(409);
+    const queued = await Promise.all(topics.map(topic => sendCommandWithRetry(topic!, targetState, cleanBulkSource)));
+    if (queued.some(ok => !ok)) return res.status(503).json({ success: false, queuedCount: queued.filter(Boolean).length });
 
     addLog('[SEND]', `API Điều khiển hàng loạt (${action}): Gửi lệnh tới ${targetDevices.length} thiết bị thực tế của user ${user.id}`, 'info');
 
@@ -600,7 +561,7 @@ devicesRouter.post('/bulk', async (req: Request, res: Response) => {
  */
 devicesRouter.get('/telemetry/status', async (req: Request, res: Response) => {
   try {
-    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.uid : undefined);
+    const userIdQuery = (req.query.userId as string | undefined) || (req.user?.role === 'user' ? req.user.accountId : undefined);
     const user = await findUser(userIdQuery);
 
     if (!user) {
@@ -615,11 +576,12 @@ devicesRouter.get('/telemetry/status', async (req: Request, res: Response) => {
     }
 
     const mac = user.data.macAddress || null;
-    const onlineInfo = (mac && state.espOnlineStatus[mac]) || state.espOnlineStatus[user.id];
+    const telemetryKey = hubTelemetryKey(user.id, user.data);
+    const onlineInfo = telemetryKey ? state.espOnlineStatus[telemetryKey] : null;
     const isOnline = Boolean(onlineInfo && onlineInfo.isOnline);
-    const tempObj = state.latestIndoorTemp[user.id] || (mac ? state.latestIndoorTemp[mac] : null);
-    const lastAlertTime = state.lastTempAlert && state.lastTempAlert[user.id]
-      ? new Date(state.lastTempAlert[user.id]).toISOString()
+    const tempObj = telemetryKey ? state.latestIndoorTemp[telemetryKey] : null;
+    const lastAlertTime = telemetryKey && state.lastTempAlert[telemetryKey]
+      ? new Date(state.lastTempAlert[telemetryKey]).toISOString()
       : null;
 
     res.json({
@@ -631,9 +593,7 @@ devicesRouter.get('/telemetry/status', async (req: Request, res: Response) => {
         lastSeen: onlineInfo?.lastSeen || null,
         indoorTemperatureCelsius: tempObj ? tempObj.temp : null,
         temperatureUnit: '°C',
-        safetyStatus: tempObj
-          ? (tempObj.temp >= 50.0 ? 'FIRE_ALERT_DANGER' : 'SAFE_NORMAL')
-          : 'WAITING_FOR_DATA',
+        safetyStatus: temperatureSafetyStatus(tempObj, isOnline, Date.now()),
         highTempThreshold: 50.0,
         lastTelemetryTime: tempObj ? tempObj.updatedAt : null,
         lastTempAlertTime: lastAlertTime,

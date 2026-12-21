@@ -20,6 +20,11 @@
     "socket.io-client": "^4.8.4",
     "tailwind-merge": "^3.0.2"
   },
+  "overrides": {
+    "@firebase/firestore@4.17.2": {
+      "@grpc/grpc-js": "1.13.7"
+    }
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^19.0.0",

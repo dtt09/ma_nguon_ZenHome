@@ -1,3 +1,4 @@
+import { allowsHomeTopic, canEditAutomation } from '../../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { state, addLog } from '../../zenhomeState';
 import { setTimer } from '../../core/timers';
@@ -15,7 +16,7 @@ timersRouter.use(requireAuth);
  */
 timersRouter.get('/', async (req: Request, res: Response) => {
   try {
-    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.uid : undefined))?.trim();
+    const homeId = (req.query.home_id as string || req.query.homeId as string || req.query.userId as string || (req.user?.role === 'user' ? req.user.accountId : undefined))?.trim();
 
     if (!homeId && req.user?.role !== 'admin') {
       return res.status(400).json({
@@ -49,10 +50,7 @@ timersRouter.get('/', async (req: Request, res: Response) => {
     }));
 
     const list = user
-      ? allTimers.filter(t => {
-          const topicPrefix = t.baseTopic?.split('/')[0];
-          return topicPrefix === user.id || topicPrefix === user.data?.uid || (user.data?.macAddress && t.baseTopic?.includes(user.data.macAddress));
-        })
+      ? allTimers.filter(t => allowsHomeTopic(req, user, t.baseTopic))
       : allTimers;
 
     res.json({
@@ -74,12 +72,12 @@ timersRouter.post('/', async (req: Request, res: Response) => {
   try {
     const { baseTopic, action = '0', minutes, home_id, homeId, userId } = req.body;
 
-    if (!baseTopic) {
+    if (typeof baseTopic !== 'string' || !['0', '1', true, false].includes(action)) {
       return res.status(400).json({ success: false, error: "Thiếu trường 'baseTopic' (Ví dụ: Dtthuat/ESP32_MAC/phong_khach/quat_tran)" });
     }
 
-    const minsNum = parseInt(minutes, 10);
-    if (isNaN(minsNum) || minsNum <= 0) {
+    const minsNum = Number(minutes);
+    if (!Number.isSafeInteger(minsNum) || minsNum <= 0 || minsNum > 35000) {
       return res.status(400).json({ success: false, error: "Trường 'minutes' phải là số nguyên dương lớn hơn 0." });
     }
 
@@ -93,13 +91,7 @@ timersRouter.post('/', async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền đặt hẹn giờ cho ngôi nhà này.' });
     }
 
-    const topicPrefix = baseTopic.split('/')[0];
-    if (topicPrefix !== user.id && topicPrefix !== user.data?.uid && req.user?.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        error: `Forbidden: 'baseTopic' (${baseTopic}) không khớp với tài khoản sở hữu (${user.id}).`,
-      });
-    }
+    if (!allowsHomeTopic(req, user, baseTopic) || !canEditAutomation(req, user)) return res.sendStatus(403);
 
     const actionStr = (action === '1' || action === true) ? '1' : '0';
 
@@ -145,6 +137,7 @@ timersRouter.delete('/:timerKey', async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, error: 'Forbidden: Bạn không có quyền hủy hẹn giờ của ngôi nhà này.' });
     }
 
+    if (!/_(on|off)$/.test(timerKey) || !allowsHomeTopic(req, user, baseTopic) || !canEditAutomation(req, user)) return res.sendStatus(403);
     setTimer(baseTopic, action, 0);
 
     addLog('[TIMER]', `API hủy hẹn giờ: ${timerKey}`, 'info');

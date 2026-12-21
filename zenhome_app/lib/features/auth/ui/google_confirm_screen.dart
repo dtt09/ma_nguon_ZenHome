@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,7 @@ class GoogleConfirmScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
               child: ZenGlassIconButton(
-                icon: Icons.arrow_back_ios_new_rounded,
+                icon: LucideIcons.chevronLeftDir,
                 size: 40,
                 iconSize: 18,
                 borderRadius: 14,
@@ -168,7 +169,7 @@ class GoogleConfirmScreen extends ConsumerWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.alternate_email_rounded,
+                                    LucideIcons.atSign,
                                     size: 15,
                                     color: primaryColor,
                                   ),
@@ -207,7 +208,7 @@ class GoogleConfirmScreen extends ConsumerWidget {
                               height: 54,
                               child: ZenGlassButton(
                                 label: context.tr('btn_yes'),
-                                icon: Icons.person_add_alt_1_rounded,
+                                icon: LucideIcons.userRoundPlus,
                                 borderRadius: 16,
                                 onPressed: () {
                                   HapticFeedback.lightImpact();
