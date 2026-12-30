@@ -1,3 +1,6 @@
+import 'package:zenhome_app/features/home/ui/components/scene_editor_controls.dart';
+import 'package:zenhome_app/features/home/ui/components/home_icons.dart';
+import 'package:zenhome_app/features/home/ui/components/scene_shortcuts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +19,6 @@ import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/features/home/ui/components/adaptive_home_header.dart';
-import 'package:zenhome_app/core/widgets/bouncing_button.dart';
 import 'package:zenhome_app/core/providers/local_network_provider.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
 
@@ -30,12 +32,6 @@ class SceneSection extends ConsumerStatefulWidget {
 }
 
 class _SceneSectionState extends ConsumerState<SceneSection> {
-  final List<IconData> _availableIcons = [
-    LucideIcons.sparkles, LucideIcons.clapperboard, LucideIcons.utensilsCrossed, LucideIcons.gamepad2,
-    LucideIcons.moonStar, LucideIcons.briefcaseBusiness, LucideIcons.music2, LucideIcons.dumbbell,
-    LucideIcons.coffee, LucideIcons.martini, LucideIcons.footprints, LucideIcons.house,
-  ];
-
   final List<Color> _availableColors = [
     const Color(0xFF0D9488), // Teal
     const Color(0xFF10B981), // Emerald
@@ -97,7 +93,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
           _customScenes = uniqueMap.values.map((item) => {
             'id': item['id'],
             'name': item['name'],
-            'icon': _iconFromName(item['iconName'] ?? 'auto_awesome'),
+            'icon': HomeIcons.scene(item['iconName']?.toString() ?? 'auto_awesome'),
+            'originalIconId': item['iconName']?.toString(),
             'color': Color(item['colorValue'] ?? 0xFF10B981),
             'actions': Map<String, String>.from(item['actions'] ?? {}),
             'isShared': item['isShared'] ?? false,
@@ -113,52 +110,12 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     });
   }
 
-  IconData _iconFromName(String name) {
-    switch (name) {
-      case 'auto_awesome':
-        return LucideIcons.sparkles;
-      case 'movie':
-        return LucideIcons.clapperboard;
-      case 'dinner_dining':
-        return LucideIcons.utensilsCrossed;
-      case 'sports_esports':
-        return LucideIcons.gamepad2;
-      case 'nights_stay':
-        return LucideIcons.moonStar;
-      case 'work':
-        return LucideIcons.briefcaseBusiness;
-      case 'music_note':
-        return LucideIcons.music2;
-      case 'fitness_center':
-        return LucideIcons.dumbbell;
-      case 'coffee':
-        return LucideIcons.coffee;
-      case 'local_bar':
-        return LucideIcons.martini;
-      case 'directions_run':
-        return LucideIcons.footprints;
-      case 'home_filled':
-        return LucideIcons.house;
-      default:
-        return LucideIcons.sparkles;
-    }
-  }
-
-  String _iconName(IconData icon) {
-    if (icon == LucideIcons.sparkles) return 'auto_awesome';
-    if (icon == LucideIcons.clapperboard) return 'movie';
-    if (icon == LucideIcons.utensilsCrossed) return 'dinner_dining';
-    if (icon == LucideIcons.gamepad2) return 'sports_esports';
-    if (icon == LucideIcons.moonStar) return 'nights_stay';
-    if (icon == LucideIcons.briefcaseBusiness) return 'work';
-    if (icon == LucideIcons.music2) return 'music_note';
-    if (icon == LucideIcons.dumbbell) return 'fitness_center';
-    if (icon == LucideIcons.coffee) return 'coffee';
-    if (icon == LucideIcons.martini) return 'local_bar';
-    if (icon == LucideIcons.footprints) return 'directions_run';
-    if (icon == LucideIcons.house) return 'home_filled';
-    return 'auto_awesome';
-  }
+  IconData _sceneIcon(Map<String, dynamic> scene) => HomeIcons.scenePreview(
+    icon: scene['icon'] as IconData,
+    name: _getSceneName(scene),
+    actions: (scene['actions'] as Map).values,
+    originalId: scene['originalIconId'] as String?,
+  );
 
   // --- HÀM TẢI NGỮ CẢNH TỪ BỘ NHỚ VÀ FIREBASE LÊN ---
   Future<void> _loadScenesFromDisk() async {
@@ -221,7 +178,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
         return {
           'id': item['id']?.toString() ?? '',
           'name': item['name']?.toString() ?? 'Ngữ cảnh',
-          'icon': _iconFromName(item['iconName']?.toString() ?? 'auto_awesome'),
+          'icon': HomeIcons.scene(item['iconName']?.toString() ?? 'auto_awesome'),
+          'originalIconId': item['iconName']?.toString(),
           'color': Color(colorInt),
           'actions': actionsMap,
           'isShared': item['isShared'] ?? false,
@@ -240,7 +198,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     final List<Map<String, dynamic>> toSave = _customScenes.map((item) => {
       'id': item['id'],
       'name': item['name'],
-      'iconName': _iconName(item['icon'] as IconData),
+      'iconName': item['originalIconId'] ?? HomeIcons.sceneId(item['icon'] as IconData),
       'colorValue': (item['color'] as Color).value,
       'actions': item['actions'],
       'isShared': item['isShared'] ?? false,
@@ -280,7 +238,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
 
   void _executeCustomScene(Map<String, dynamic> scene) {
     if (_isSceneOnCooldown) {
-      showFloatingToast(context, context.tr('toast_sys_report') ?? 'Hệ thống', context.tr('msg_processing') ?? 'Đang xử lý, vui lòng đợi...');
+      showFloatingToast(context, context.tr('toast_sys_report'), context.tr('msg_processing'));
       return;
     }
 
@@ -291,7 +249,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
       showFloatingToast(
         context,
         context.tr('error'),
-        context.tr('member_disabled_msg') ?? 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển!',
+        context.tr('member_disabled_msg'),
         isError: true,
       );
       return;
@@ -303,7 +261,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     final isOnline = ref.read(espOnlineStateProvider);
 
     if (activeConfig.role == 'owner' && !isLocalAvailable && (mqttState != 2 || !isOnline)) {
-      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait') ?? 'Đang kết nối máy chủ...', isError: true);
+      showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_wait'), isError: true);
       return;
     }
 
@@ -389,7 +347,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
       showFloatingToast(
         context,
         context.tr('error'),
-        context.tr('member_disabled_msg') ?? 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển!',
+        context.tr('member_disabled_msg'),
         isError: true,
       );
       return;
@@ -409,9 +367,10 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     final zenInit = context.zenColors;
     bool isEdit = editScene != null;
     String newSceneName = isEdit ? editScene['name'] : '';
-    IconData selectedIcon = isEdit ? editScene['icon'] : LucideIcons.sparkles;
+    IconData selectedIcon = isEdit ? _sceneIcon(editScene) : LucideIcons.sparkles;
+    bool iconChanged = false;
     Color selectedColor = isEdit ? editScene['color'] : zenInit.primary;
-    bool _shareWithAll = isEdit ? (editScene['isShared'] ?? false) : false;
+    bool shareWithAll = isEdit ? (editScene['isShared'] ?? false) : false;
 
     final List<Color> colorOptions = [
       if (!_availableColors.any((c) => c.value == zenInit.primary.value)) zenInit.primary,
@@ -508,7 +467,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               ),
                               ZenGlassIconButton(
                                 icon: LucideIcons.x,
-                                size: 36,
+                                size: 48,
+                                tooltip: context.tr('btn_close'),
                                 iconSize: 19,
                                 blurSigma: 0,
                                 onTap: () => Navigator.pop(ctx),
@@ -527,8 +487,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                             ),
                             decoration: zenGlassInputDecoration(
                               ctx,
-                              labelText: context.tr('scene_name_hint'),
-                              hintText: 'VD: Rời khỏi nhà, Thư giãn tối...',
+                              labelText: context.l10n.sceneNameLabel,
+                              hintText: context.tr('scene_name_example_hint'),
                               borderRadius: 18,
                               accentColor: selectedColor,
                             ).copyWith(
@@ -543,95 +503,13 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           ),
                           const SizedBox(height: 20),
 
-                          // 2. Chọn Icon
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              Text(
-                                context.tr('select_icon'),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: textColor,
-                                ),
-                              ),
-                              ZenGlassPill(
-                                blurSigma: 0,
-                                color: selectedColor,
-                                glowColor: selectedColor,
-                                isSelected: true,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                                child: Text(
-                                  '${_availableIcons.length} Biểu tượng',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: selectedColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 56,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              itemCount: _availableIcons.length,
-                              itemBuilder: (ctx, index) {
-                                final icon = _availableIcons[index];
-                                final bool isSelected = selectedIcon == icon;
-                                return ZenLiquidGlass(
-                                  blurSigma: 0,
-                                  width: 52,
-                                  height: 52,
-                                  margin: const EdgeInsets.only(right: 10, top: 2, bottom: 2),
-                                  borderRadius: 16,
-                                  alignment: Alignment.center,
-                                  glowColor: isSelected ? selectedColor : null,
-                                  rimWidth: isSelected ? 1.45 : 1.05,
-                                  surfaceColor: isSelected
-                                      ? selectedColor.withOpacity(0.92)
-                                      : (isDark
-                                          ? Colors.white.withOpacity(0.06)
-                                          : Colors.white.withOpacity(0.64)),
-                                  customGradient: isSelected
-                                      ? LinearGradient(
-                                          colors: [
-                                            selectedColor,
-                                            Color.lerp(selectedColor, Colors.white, 0.20)!,
-                                          ],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        )
-                                      : null,
-                                  customShadows: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: selectedColor.withOpacity(isDark ? 0.45 : 0.28),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ]
-                                      : [],
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setModalState(() => selectedIcon = icon);
-                                  },
-                                  child: Icon(
-                                    icon,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : (isDark ? AppColors.darkText : AppColors.lightTextMuted),
-                                    size: 23,
-                                  ),
-                                );
-                              },
-                            ),
+                          SceneIconPicker(
+                            selected: selectedIcon,
+                            tint: selectedColor,
+                            onChanged: (icon) => setModalState(() {
+                              selectedIcon = icon;
+                              iconChanged = true;
+                            }),
                           ),
                           const SizedBox(height: 20),
 
@@ -676,7 +554,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               itemCount: colorOptions.length,
                               itemBuilder: (ctx, index) {
                                 final col = colorOptions[index];
-                                final bool isSelected = selectedColor.value == col.value;
+                                final bool isSelected = selectedColor.toARGB32() == col.toARGB32();
                                 return GestureDetector(
                                   onTap: () {
                                     HapticFeedback.selectionClick();
@@ -748,7 +626,9 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                 blurSigma: 0,
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
                                 child: Text(
-                                  '${newActions.values.where((v) => v != null).length}/${dynamicDeviceTopicsList.length} thiết bị',
+                                  context.l10n.device_count_label(
+                                    '${newActions.values.where((v) => v != null).length}/${dynamicDeviceTopicsList.length}',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
@@ -762,39 +642,11 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
 
                           // Danh sách thiết bị dạng Translucent Glass Card (blurSigma: 0)
                           ...dynamicDeviceTopicsList.map((topic) {
-                            final name = getDeviceNameHelper(context, topic, activeConfig);
                             final devId = topic.split('/').last;
-                            String roomName = '';
-                            IconData devIcon = LucideIcons.laptopMinimal;
-                            try {
-                              final dev = activeConfig.devices.firstWhere((d) => d.id == devId);
-                              roomName = dev.room;
-                              switch (dev.icon) {
-                                case 'light':
-                                case 'lightbulb':
-                                  devIcon = LucideIcons.lightbulb;
-                                  break;
-                                case 'fan':
-                                  devIcon = LucideIcons.fan;
-                                  break;
-                                case 'ac':
-                                  devIcon = LucideIcons.wind;
-                                  break;
-                                case 'socket':
-                                  devIcon = LucideIcons.plugZap;
-                                  break;
-                                case 'tv':
-                                  devIcon = LucideIcons.tv;
-                                  break;
-                                case 'pump':
-                                case 'water':
-                                  devIcon = LucideIcons.droplet;
-                                  break;
-                                default:
-                                  devIcon = LucideIcons.zap;
-                                  break;
-                              }
-                            } catch (_) {}
+                            final dev = activeConfig.devices.where((d) => d.id == devId).firstOrNull;
+                            final name = dev?.name ?? getDeviceNameHelper(context, topic, activeConfig);
+                            final roomName = dev?.room ?? '';
+                            final devIcon = HomeIcons.device(dev?.icon);
 
                             final currentAction = newActions[topic];
                             final Color? actionGlow = currentAction == '1'
@@ -854,8 +706,6 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                                 fontSize: 14.5,
                                                 color: textColor,
                                               ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
                                             ),
                                             if (roomName.isNotEmpty) ...[
                                               const SizedBox(height: 2),
@@ -875,188 +725,14 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                   ),
                                   const SizedBox(height: 12),
 
-                                  // Bộ điều khiển 3 trạng thái Glass Capsule (Bỏ qua / Bật / Tắt)
-                                  Container(
-                                    padding: const EdgeInsets.all(3.5),
-                                    decoration: BoxDecoration(
-                                      color: isDark
-                                          ? Colors.black.withOpacity(0.28)
-                                          : const Color(0xFFE2E8F0).withOpacity(0.68),
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? Colors.white.withOpacity(0.07)
-                                            : Colors.white.withOpacity(0.8),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        // 1. Bỏ qua
-                                        Expanded(
-                                          child: GestureDetector(
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              setModalState(() => newActions[topic] = null);
-                                            },
-                                            child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 180),
-                                              padding: const EdgeInsets.symmetric(vertical: 8),
-                                              decoration: BoxDecoration(
-                                                color: currentAction == null
-                                                    ? (isDark
-                                                        ? Colors.white.withOpacity(0.14)
-                                                        : Colors.white.withOpacity(0.92))
-                                                    : Colors.transparent,
-                                                borderRadius: BorderRadius.circular(11),
-                                                border: currentAction == null
-                                                    ? Border.all(
-                                                        color: Colors.white.withOpacity(isDark ? 0.18 : 0.9),
-                                                        width: 1,
-                                                      )
-                                                    : null,
-                                              ),
-                                              child: Center(
-                                                child: Text(
-                                                  context.tr('action_ignore'),
-                                                  style: TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: currentAction == null ? FontWeight.w800 : FontWeight.w600,
-                                                    color: currentAction == null ? textColor : subTextColor,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-
-                                        // 2. BẬT
-                                        Expanded(
-                                          child: GestureDetector(
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              setModalState(() => newActions[topic] = '1');
-                                            },
-                                            child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 180),
-                                              padding: const EdgeInsets.symmetric(vertical: 8),
-                                              decoration: BoxDecoration(
-                                                gradient: currentAction == '1'
-                                                    ? const LinearGradient(
-                                                        colors: [AppColors.emeraldGlow, AppColors.emeraldDeep],
-                                                      )
-                                                    : null,
-                                                borderRadius: BorderRadius.circular(11),
-                                                border: currentAction == '1'
-                                                    ? Border.all(
-                                                        color: Colors.white.withOpacity(0.35),
-                                                        width: 1,
-                                                      )
-                                                    : null,
-                                                boxShadow: currentAction == '1'
-                                                    ? [
-                                                        BoxShadow(
-                                                          color: AppColors.emeraldGlow.withOpacity(0.38),
-                                                          blurRadius: 8,
-                                                          offset: const Offset(0, 2),
-                                                        ),
-                                                      ]
-                                                    : null,
-                                              ),
-                                              child: Center(
-                                                child: Wrap(
-                                                  alignment: WrapAlignment.center,
-                                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                                  children: [
-                                                    if (currentAction == '1')
-                                                      const Padding(
-                                                        padding: EdgeInsets.only(right: 4),
-                                                        child: Icon(LucideIcons.zap, size: 14, color: Colors.white),
-                                                      ),
-                                                    Text(
-                                                      context.tr('action_on'),
-                                                      style: TextStyle(
-                                                        fontSize: 12.5,
-                                                        fontWeight: currentAction == '1' ? FontWeight.w800 : FontWeight.w600,
-                                                        color: currentAction == '1'
-                                                            ? Colors.white
-                                                            : (isDark ? const Color(0xFF34D399) : AppColors.emeraldDeep),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-
-                                        // 3. TẮT
-                                        Expanded(
-                                          child: GestureDetector(
-                                            onTap: () {
-                                              HapticFeedback.selectionClick();
-                                              setModalState(() => newActions[topic] = '0');
-                                            },
-                                            child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 180),
-                                              padding: const EdgeInsets.symmetric(vertical: 8),
-                                              decoration: BoxDecoration(
-                                                gradient: currentAction == '0'
-                                                    ? const LinearGradient(
-                                                        colors: [AppColors.roseGlow, Color(0xFFE11D48)],
-                                                      )
-                                                    : null,
-                                                borderRadius: BorderRadius.circular(11),
-                                                border: currentAction == '0'
-                                                    ? Border.all(
-                                                        color: Colors.white.withOpacity(0.35),
-                                                        width: 1,
-                                                      )
-                                                    : null,
-                                                boxShadow: currentAction == '0'
-                                                    ? [
-                                                        BoxShadow(
-                                                          color: AppColors.roseGlow.withOpacity(0.38),
-                                                          blurRadius: 8,
-                                                          offset: const Offset(0, 2),
-                                                        ),
-                                                      ]
-                                                    : null,
-                                              ),
-                                              child: Center(
-                                                child: Wrap(
-                                                  alignment: WrapAlignment.center,
-                                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                                  children: [
-                                                    if (currentAction == '0')
-                                                      const Padding(
-                                                        padding: EdgeInsets.only(right: 4),
-                                                        child: Icon(LucideIcons.power, size: 13, color: Colors.white),
-                                                      ),
-                                                    Text(
-                                                      context.tr('action_off'),
-                                                      style: TextStyle(
-                                                        fontSize: 12.5,
-                                                        fontWeight: currentAction == '0' ? FontWeight.w800 : FontWeight.w600,
-                                                        color: currentAction == '0'
-                                                            ? Colors.white
-                                                            : (isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48)),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  SceneActionPicker(
+                                    value: currentAction,
+                                    onChanged: (action) => setModalState(() => newActions[topic] = action),
                                   ),
                                 ],
                               ),
                             );
-                          }).toList(),
+                          }),
                           const SizedBox(height: 14),
 
                           // 5. Thẻ Chia Sẻ Gia Đình (Translucent Glass Family Sharing Card)
@@ -1064,7 +740,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                             blurSigma: 0,
                             padding: const EdgeInsets.all(14),
                             borderRadius: 20,
-                            glowColor: _shareWithAll ? selectedColor : null,
+                            glowColor: shareWithAll ? selectedColor : null,
                             surfaceColor: isDark
                                 ? Colors.white.withOpacity(0.05)
                                 : Colors.white.withOpacity(0.64),
@@ -1099,7 +775,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Tất cả thành viên trong nhà đều có thể kích hoạt',
+                                        context.l10n.sceneFamilyHint,
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w500,
@@ -1110,11 +786,11 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                   ),
                                 ),
                                 Switch(
-                                  value: _shareWithAll,
+                                  value: shareWithAll,
                                   activeColor: selectedColor,
                                   onChanged: (val) {
                                     HapticFeedback.selectionClick();
-                                    setModalState(() => _shareWithAll = val);
+                                    setModalState(() => shareWithAll = val);
                                   },
                                 ),
                               ],
@@ -1130,19 +806,20 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                     Row(
                       children: [
                         Expanded(
-                          flex: 1,
                           child: ZenGlassButton(
                             label: context.tr('btn_close'),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
                             isPrimary: false,
                             onPressed: () => Navigator.pop(ctx),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          flex: 2,
+                          flex: MediaQuery.textScalerOf(ctx).scale(14) > 18 ? 1 : 2,
                           child: ZenGlassButton(
                             label: context.tr('btn_save'),
-                            icon: LucideIcons.circleCheck,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                            icon: MediaQuery.textScalerOf(ctx).scale(14) > 18 ? null : LucideIcons.circleCheck,
                             isPrimary: true,
                             accentColor: selectedColor,
                             onPressed: () async {
@@ -1180,17 +857,21 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               final authorUid = isEdit ? (editScene['authorUid'] ?? currentUid) : currentUid;
                               final authorName = isEdit ? (editScene['authorName'] ?? currentName) : currentName;
 
+                              final String iconId = !iconChanged && isEdit
+                                  ? editScene['originalIconId'] ?? editScene['iconName'] ?? HomeIcons.sceneId(selectedIcon)
+                                  : HomeIcons.sceneId(selectedIcon);
                               Map<String, dynamic> newScene = {
                                 'id': newId,
                                 'name': newSceneName,
-                                'icon': selectedIcon,
+                                'icon': HomeIcons.scene(iconId),
+                                'originalIconId': iconId,
                                 'color': selectedColor,
                                 'actions': finalActions,
-                                'isShared': _shareWithAll,
+                                'isShared': shareWithAll,
                                 'order': isEdit ? editScene['order'] : _customScenes.length,
                                 'authorUid': authorUid,
                                 'authorName': authorName,
-                                'iconName': _iconName(selectedIcon),
+                                'iconName': iconId,
                                 'colorValue': selectedColor.value,
                               };
 
@@ -1198,8 +879,8 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                 'id': newId,
                                 'name': newSceneName,
                                 'actions': finalActions,
-                                'isShared': _shareWithAll,
-                                'iconName': _iconName(selectedIcon),
+                                'isShared': shareWithAll,
+                                'iconName': iconId,
                                 'colorValue': selectedColor.value,
                                 'order': newScene['order'],
                                 'authorUid': authorUid,
@@ -1209,20 +890,20 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                               if (!mounted) return;
                               final activeConfig = ref.read(homeConfigProvider).activeConfig;
                               String targetId = activeConfig.userId;
-                              if (_shareWithAll && targetId.isNotEmpty && targetId != 'guest') {
+                              if (shareWithAll && targetId.isNotEmpty && targetId != 'guest') {
+                                final strings = context.l10n;
                                 if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', newId, 'set', firebaseScene)) return;
 
                                 if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
                                   String name = FirebaseAuth.instance.currentUser!.displayName ??
                                       FirebaseAuth.instance.currentUser!.email ??
-                                      context.tr('a_member') ??
-                                      'Một thành viên';
+                                      strings.a_member;
                                   FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
                                     'type': 'automation_edit',
                                     'author': name,
                                     'actionName': isEdit
-                                        ? (context.tr('act_edit_scene') ?? 'vừa sửa một ngữ cảnh')
-                                        : (context.tr('act_add_scene') ?? 'vừa thêm một ngữ cảnh mới'),
+                                        ? strings.act_edit_scene
+                                        : strings.act_add_scene,
                                     'timestamp': FieldValue.serverTimestamp(),
                                   });
                                 }
@@ -1241,7 +922,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
 
                               _saveScenesToDisk();
 
-                              Navigator.pop(ctx);
+                              if (ctx.mounted) Navigator.pop(ctx);
                               if (mounted) {
                                 showAlertDialogHelper(context, context.tr('msg_saved_title'), context.tr('msg_saved_desc'));
                               }
@@ -1379,7 +1060,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           offset: const Offset(0, 3),
                         ),
                       ],
-                      child: Icon(scene['icon'], color: sceneColor, size: 22),
+                      child: Icon(_sceneIcon(scene), color: sceneColor, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1466,7 +1147,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                       showPremiumConfirmDialog(
                         context: context,
                         title: context.tr('confirm_title'),
-                        message: context.tr('confirm_delete_scene') ?? 'Bạn có chắc chắn muốn xóa ngữ cảnh này không?',
+                        message: context.tr('confirm_delete_scene'),
                         confirmText: context.tr('btn_delete'),
                         cancelText: context.tr('btn_cancel'),
                         isDanger: true,
@@ -1475,17 +1156,17 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           final activeConfig = ref.read(homeConfigProvider).activeConfig;
                           String targetId = activeConfig.userId;
                           if (scene['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+                            final strings = context.l10n;
                             if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', scene['id'], 'delete')) return;
 
                             if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
                               String name = FirebaseAuth.instance.currentUser!.displayName ??
                                   FirebaseAuth.instance.currentUser!.email ??
-                                  context.tr('a_member') ??
-                                  'Một thành viên';
+                                  strings.a_member;
                               FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
                                 'type': 'automation_edit',
                                 'author': name,
-                                'actionName': context.tr('act_delete_scene') ?? 'vừa xóa một ngữ cảnh',
+                                'actionName': strings.act_delete_scene,
                                 'timestamp': FieldValue.serverTimestamp(),
                               });
                             }
@@ -1496,7 +1177,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                           showFloatingToast(
                             context,
                             context.tr('msg_deleted_title'),
-                            context.tr('msg_scene_deleted') ?? 'Đã xóa ngữ cảnh thành công!',
+                            context.tr('msg_scene_deleted'),
                           );
                         },
                       );
@@ -1611,89 +1292,22 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
         AdaptiveHomeHeader(
-              heading: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    borderRadius: 11,
-                    padding: const EdgeInsets.all(7),
-                    glowColor: zen.primary,
-                    surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
-                    customGradient: LinearGradient(
-                      colors: [
-                        zen.primary.withOpacity(isDark ? 0.28 : 0.18),
-                        zen.primaryAccent.withOpacity(isDark ? 0.12 : 0.06),
-                      ],
-                    ),
-                    child: Icon(
-                      LucideIcons.sparkles,
-                      color: isDark ? zen.primaryAccent : zen.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      context.tr('scene_title'),
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
-                      ),
-                    ),
-                  ),
-                  if (_customScenes.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    ZenGlassPill(
-                      blurSigma: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                      child: Text(
-                        '${_customScenes.length}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              trailing: BouncingButton(
-              onTap: () => _showAddSceneBottomSheet(),
-              child: ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                glowColor: zen.primary,
-                surfaceColor: zen.primary,
-                customGradient: zen.navPillGradient,
-                customShadows: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.12 : 0.05),
-                    blurRadius: 6,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.plus, color: Colors.white, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      context.tr('btn_add') ?? 'Add',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
+          trailingWidth: 86,
+          heading: Text(
+            _customScenes.length > 2 ? '${context.tr('tab_scenes')} · ${_customScenes.length}' : context.tr('tab_scenes'),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontSize: 19, fontWeight: FontWeight.w800,
             ),
+          ),
+          trailing: TextButton.icon(
+            onPressed: () => _showAddSceneBottomSheet(),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(LucideIcons.plus, size: 18),
+            label: Text(context.tr('btn_add')),
+          ),
         ),
-        const SizedBox(height: 14),
-
+        const SizedBox(height: 4),
         if (_customScenes.isEmpty)
           ZenGlassCard(
             borderRadius: 22,
@@ -1721,162 +1335,56 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
             ),
           )
         else
-          SizedBox(
-            // Space for icon, insets, two name lines, and two action-count lines.
-            height: 100 + MediaQuery.textScalerOf(context).scale(14) * 2.7 +
-                MediaQuery.textScalerOf(context).scale(11) * 2.7,
-            child: ReorderableListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _customScenes.length,
-              proxyDecorator: (Widget child, int index, Animation<double> animation) {
-                HapticFeedback.heavyImpact();
-                return AnimatedBuilder(
-                  animation: animation,
-                  builder: (BuildContext context, Widget? child) {
-                    final double animValue = Curves.easeInOut.transform(animation.value);
-                    final double scale = 1.0 + (0.06 * animValue);
-
-                    return Transform.scale(
-                      scale: scale,
-                      child: Material(
-                        color: Colors.transparent,
-                        elevation: 0,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: child,
+          SceneShortcuts(
+            count: _customScenes.length,
+            onReorder: (int oldIndex, int newIndex) async {
+              if (!mounted) return;
+              setState(() {
+                final item = _customScenes.removeAt(oldIndex);
+                _customScenes.insert(newIndex, item);
+                for (int i = 0; i < _customScenes.length; i++) {
+                  _customScenes[i]['order'] = i;
+                }
+              });
+              final activeConfig = ref.read(homeConfigProvider).activeConfig;
+              final targetId = activeConfig.userId;
+              final shared = [
+                for (final scene in _customScenes)
+                  if (scene['isShared'] == true && _canManageScene(scene))
+                    (id: scene['id'] as String, order: scene['order'] as int),
+              ];
+              await _saveScenesToDisk();
+              if (targetId.isEmpty || targetId == 'guest') return;
+              for (final scene in shared) {
+                if (!context.mounted) return;
+                final saved = await HomeAccessService.saveAutomation(
+                  context, activeConfig, 'scenes', scene.id, 'update', {'order': scene.order},
                 );
-              },
-              onReorder: (int oldIndex, int newIndex) async {
-                if (!mounted) return;
-                setState(() {
-                  if (oldIndex < newIndex) {
-                    newIndex -= 1;
-                  }
-                  final Map<String, dynamic> item = _customScenes.removeAt(oldIndex);
-                  _customScenes.insert(newIndex, item);
-
-                  for (int i = 0; i < _customScenes.length; i++) {
-                    _customScenes[i]['order'] = i;
-                  }
-                  _saveScenesToDisk();
-
-                });
-                  final activeConfig = ref.read(homeConfigProvider).activeConfig;
-                  String targetId = activeConfig.userId;
-                  if (targetId.isNotEmpty && targetId != 'guest') {
-                    for (var s in _customScenes) {
-                      if (s['isShared'] == true && _canManageScene(s)) {
-                        if (!await HomeAccessService.saveAutomation(context, activeConfig, 'scenes', s['id'], 'update', {'order': s['order']})) return;
-                      }
-                    }
-                  }
-
-              },
-              itemBuilder: (context, index) {
-                final scene = _customScenes[index];
-                final Color sceneColor = scene['color'] as Color;
-                final int actionCount = (scene['actions'] as Map?)?.length ?? 0;
-
-                return BouncingButton(
-                  key: ValueKey(scene['id']),
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    _executeCustomScene(scene);
-                  },
-                  child: ZenGlassCard(
-                    width: 84 + MediaQuery.textScalerOf(context).scale(14) * 5.5,
-                    margin: const EdgeInsets.only(right: 14, bottom: 4),
-                    padding: const EdgeInsets.all(14),
-                    borderRadius: 22,
-                    glowColor: sceneColor,
-                    isActive: true,
-                    blurSigma: 0,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Top row: Icon & Status / Menu
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ZenLiquidGlass(
-                              blurSigma: 0,
-                              padding: const EdgeInsets.all(9),
-                              borderRadius: 14,
-                              glowColor: sceneColor,
-                              surfaceColor: sceneColor.withOpacity(isDark ? 0.24 : 0.15),
-                              customShadows: [
-                                BoxShadow(
-                                  color: sceneColor.withOpacity(0.06),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                              child: Icon(scene['icon'], color: sceneColor, size: 22),
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  scene['isShared'] == true ? LucideIcons.globe : LucideIcons.lockKeyhole,
-                                  size: 13.5,
-                                  color: (isDark ? Colors.white : Colors.black).withOpacity(0.45),
-                                ),
-                                const SizedBox(width: 2),
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    _showSceneOptionsSheet(scene, index);
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Icon(
-                                      LucideIcons.ellipsisVertical,
-                                      size: 18,
-                                      color: (isDark ? Colors.white : Colors.black).withOpacity(0.58),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                            _getSceneName(scene),
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.25,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? AppColors.darkText : AppColors.lightText,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$actionCount ${context.tr('action')}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.25,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+                if (!saved) return;
+              }
+            },
+            buildTile: (context, index) {
+              final scene = _customScenes[index];
+              return SceneShortcutTile(
+                key: ValueKey(scene['id']),
+                name: _getSceneName(scene),
+                icon: _sceneIcon(scene),
+                tint: scene['color'] as Color,
+                isShared: scene['isShared'] == true,
+                actionCount: (scene['actions'] as Map).length,
+                onRun: () {
+                  HapticFeedback.mediumImpact();
+                  _executeCustomScene(scene);
+                },
+                onOptions: () {
+                  HapticFeedback.selectionClick();
+                  _showSceneOptionsSheet(scene, index);
+                },
+              );
+            },
           ),
-        const SizedBox(height: 6),
-        if (_customScenes.isNotEmpty)
+        if (!widget.compactWhenEmpty && _customScenes.length > 1) ...[
+          const SizedBox(height: 8),
           Text(
             context.tr('tip_scene'),
             style: TextStyle(
@@ -1885,6 +1393,7 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
               fontStyle: FontStyle.italic,
             ),
           ),
+        ],
       ],
     );
   }

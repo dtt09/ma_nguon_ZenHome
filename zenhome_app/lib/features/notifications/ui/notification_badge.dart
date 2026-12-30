@@ -35,8 +35,8 @@ class NotificationBadge extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         ZenLiquidGlass(
-          width: 44,
-          height: 44,
+          width: 48,
+          height: 48,
           borderRadius: 16,
           blurSigma: blurSigma,
           surfaceMode: surfaceMode,

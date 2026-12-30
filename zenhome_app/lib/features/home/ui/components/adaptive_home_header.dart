@@ -6,15 +6,17 @@ class AdaptiveHomeHeader extends StatelessWidget {
     super.key,
     required this.heading,
     required this.trailing,
+    this.trailingWidth = 104,
   });
 
   final Widget heading;
   final Widget trailing;
+  final double trailingWidth;
 
   @override
   Widget build(BuildContext context) {
     final minimumRowWidth =
-        164 + 10 * MediaQuery.textScalerOf(context).scale(16);
+        trailingWidth + 10 + 8 * MediaQuery.textScalerOf(context).scale(16);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < minimumRowWidth) {
@@ -30,6 +32,51 @@ class AdaptiveHomeHeader extends StatelessWidget {
             trailing,
           ],
         );
+      },
+    );
+  }
+}
+
+/// Keeps the connection label readable when Android uses large text. The
+/// optional retry control stays next to the connection it acts on.
+class HomeStatusRow extends StatelessWidget {
+  const HomeStatusRow({
+    super.key,
+    required this.home,
+    required this.connection,
+    this.retry,
+  });
+
+  final Widget home;
+  final Widget connection;
+  final Widget? retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final minWidth = MediaQuery.textScalerOf(context).scale(14) * 16;
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final stacked = bounds.maxWidth - (retry == null ? 0 : 48) < minWidth;
+        final controls = Row(
+          children: [
+            if (!stacked) Expanded(flex: 6, child: home),
+            Expanded(
+              flex: 5,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: connection,
+              ),
+            ),
+            if (retry != null) SizedBox(width: 48, child: retry!),
+          ],
+        );
+        return stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [home, controls],
+              )
+            : controls;
       },
     );
   }

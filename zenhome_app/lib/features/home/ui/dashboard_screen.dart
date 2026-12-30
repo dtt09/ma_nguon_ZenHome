@@ -1,3 +1,4 @@
+import 'package:zenhome_app/features/home/ui/components/home_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:zenhome_app/core/services/member_device_service.dart';
 import 'package:zenhome_app/features/notifications/logic/notification_provider.dart';
@@ -456,20 +457,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
         }
       }
     } catch (e) {
-      print("Lỗi lưu lịch sử: $e");
+      debugPrint("Lỗi lưu lịch sử: $e");
     }
   }
-
-  IconData _getIconData(String iconStr) {
-    switch (iconStr) {
-      case 'lightbulb_rounded': return LucideIcons.lightbulb;
-      case 'mode_fan_off': return LucideIcons.fan;
-      case 'bedtime_rounded': return LucideIcons.moon;
-      case 'water_drop': return LucideIcons.droplet;
-      default: return LucideIcons.boxes;
-    }
-  }
-
 
   /// SEC-FIX [Phase P3]: Banner cảnh báo khẩn cấp khi phát hiện rơ-le bị chattering / chập tải
   Widget _buildAnomalyEmergencyBanner(BuildContext context) {
@@ -607,11 +597,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
         ? Duration.zero
         : const Duration(milliseconds: 180);
     final theme = Theme.of(context);
-    final (roleName, roleColor) = switch (activeConfig.role) {
-      'owner' => (context.tr('owner_role'), const Color(0xFF8B5CF6)),
-      'co_owner' => (context.tr('co_owner'), const Color(0xFF3B82F6)),
-      _ => (context.tr('member_role'), const Color(0xFF10B981)),
-    };
+    final roleName = context.tr(switch (activeConfig.role) {
+      'owner' => 'owner_role',
+      'co_owner' => 'co_owner',
+      _ => 'member_role',
+    });
+    final singleRoom = roomTabs.length == 1;
+    final deviceCount = context.tr('device_count_label')
+        .replaceAll('{count}', activeConfig.devices.length.toString());
 
     return SafeArea(
       bottom: false,
@@ -628,60 +621,54 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AdaptiveHomeHeader(
-                      heading: Row(
+                      heading: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipOval(
-                            child: Image.asset(
-                              'public/zenhome_logo_padded.png',
-                              width: 34,
-                              height: 34,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 2,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Text(_getGreetingPrefix(), style: theme.textTheme.bodySmall),
-                                    ZenGlassPill(
-                                      blurSigma: 0,
-                                      borderRadius: 8,
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      glowColor: roleColor,
-                                      child: Text(roleName, style: theme.textTheme.labelSmall),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  _getUserName(),
-                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                                ),
+                          Row(
+                            children: [
+                              if (singleRoom) ...[
+                                Icon(RoomTabWidget.iconFor(_selectedRoomCode),
+                                    size: 22, color: theme.colorScheme.primary),
+                                const SizedBox(width: 8),
                               ],
-                            ),
+                              Expanded(
+                                child: Text(
+                                  singleRoom ? context.tr(_selectedRoomCode) : _getGreetingPrefix(),
+                                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 3),
+                          Text('$deviceCount · $roleName', style: theme.textTheme.bodySmall),
                         ],
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          NotificationBadge(
-                            unreadCount: ref.watch(notificationProvider).where((n) => n['isRead'] == false).length,
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const NotificationHistoryScreen()),
+                          Consumer(
+                            builder: (context, badgeRef, _) => Tooltip(
+                              message: context.tr('notification_history_title'),
+                              child: NotificationBadge(
+                                unreadCount: badgeRef.watch(notificationProvider.select(
+                                  (items) => items.where((item) => item['isRead'] == false).length,
+                                )),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const NotificationHistoryScreen()),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
-                          UserAvatar(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                          Tooltip(
+                            message: "${context.tr('profile_title')} · ${_getUserName()}",
+                            child: UserAvatar(
+                              radius: 24,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                              ),
                             ),
                           ),
                         ],
@@ -691,7 +678,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                       const SizedBox(height: 12),
                       _buildAnomalyEmergencyBanner(context),
                     ],
-                    if (roomTabs.isNotEmpty) ...[
+                    if (roomTabs.length > 1) ...[
                       const SizedBox(height: 14),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -702,7 +689,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                                 key: ValueKey('room_$roomCode'),
                                 roomCode: roomCode,
                                 isSelected: _selectedRoomCode == roomCode,
-                                onTap: () => setState(() => _selectedRoomCode = roomCode),
+                                onTap: () {
+                                  if (_selectedRoomCode != roomCode) {
+                                    setState(() => _selectedRoomCode = roomCode);
+                                  }
+                                },
                               ),
                           ],
                         ),
@@ -744,7 +735,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                               return DeviceCard(
                                 deviceName: dev.name,
                                 roomName: context.tr(dev.room),
-                                icon: _getIconData(dev.icon),
+                                showRoomName: false,
+                                icon: HomeIcons.device(dev.icon),
                                 isOn: isOn,
                                 isCooldown: isPending || isAnomalyLocked,
                                 isRestricted: isRestricted,
@@ -821,7 +813,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> with Automati
                       glowColor: currentIsOn ? Colors.amber : null,
                       surfaceColor: (currentIsOn ? Colors.amber : Colors.blueGrey).withOpacity(0.16),
                       child: Icon(
-                        _getIconData(dev.icon),
+                        HomeIcons.device(dev.icon),
                         color: currentIsOn ? Colors.amber : (isDark ? Colors.white70 : Colors.black87),
                         size: 26,
                       ),

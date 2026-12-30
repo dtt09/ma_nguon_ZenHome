@@ -1,3 +1,4 @@
+import 'package:zenhome_app/features/home/ui/components/home_icons.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,6 @@ import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
-import 'package:zenhome_app/core/widgets/bouncing_button.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
 
 class ScheduleSection extends ConsumerStatefulWidget {
@@ -97,7 +97,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     required String title,
     required String valueText,
     required VoidCallback onTap,
-    IconData icon = LucideIcons.monitorSmartphone,
+    required IconData icon,
   }) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final zen = context.zenColors;
@@ -148,8 +148,6 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     fontWeight: FontWeight.bold,
                     color: isDark ? AppColors.darkText : AppColors.lightText,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -307,7 +305,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       showFloatingToast(
         context,
         context.tr('error'),
-        context.tr('member_disabled_msg') ?? 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển!',
+        context.tr('member_disabled_msg'),
         isError: true,
       );
       return;
@@ -341,7 +339,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     TimeOfDay timeOn = isEdit ? TimeOfDay(hour: int.parse(editSchedule['timeOn'].split(':')[0]), minute: int.parse(editSchedule['timeOn'].split(':')[1])) : const TimeOfDay(hour: 18, minute: 0);
     TimeOfDay timeOff = isEdit ? TimeOfDay(hour: int.parse(editSchedule['timeOff'].split(':')[0]), minute: int.parse(editSchedule['timeOff'].split(':')[1])) : const TimeOfDay(hour: 6, minute: 0);
     List<bool> selectedDays = isEdit ? List<bool>.from(editSchedule['days']) : [true, true, true, true, true, true, true];
-    bool _shareWithAll = isEdit ? (editSchedule['isShared'] ?? false) : false;
+    bool shareWithAll = isEdit ? (editSchedule['isShared'] ?? false) : false;
     final List<String> dayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
     String calculateDuration(TimeOfDay on, TimeOfDay off) {
@@ -451,7 +449,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                         : newDevices
                             .map((t) => getDeviceNameHelper(context, t, activeConfig))
                             .join(', '),
-                    icon: LucideIcons.monitorSmartphone,
+                    icon: HomeIcons.selection(newDevices, activeConfig.devices),
                     onTap: () {
                       showCustomMultiSelectBottomSheetPicker(
                         context: ctx,
@@ -842,7 +840,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                     blurSigma: 0,
                     borderRadius: 18,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    glowColor: _shareWithAll ? zen.primary : null,
+                    glowColor: shareWithAll ? zen.primary : null,
                     surfaceColor: isDark
                         ? Colors.white.withOpacity(0.06)
                         : Colors.white.withOpacity(0.68),
@@ -889,8 +887,8 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           ),
                         ),
                         Switch(
-                          value: _shareWithAll,
-                          onChanged: (val) => setModalState(() => _shareWithAll = val),
+                          value: shareWithAll,
+                          onChanged: (val) => setModalState(() => shareWithAll = val),
                           activeColor: isDark ? zen.primaryAccent : zen.primary,
                         ),
                       ],
@@ -985,16 +983,17 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                           'timeOff': '$hOff:$mOff',
                           'days': List.from(selectedDays),
                           'isActive': true,
-                          'isShared': _shareWithAll,
+                          'isShared': shareWithAll,
                           'authorUid': authorUid,
                           'authorName': authorName,
                         };
 
                         final activeConfig = ref.read(homeConfigProvider).activeConfig;
                         String targetId = activeConfig.userId;
-                        if (_shareWithAll &&
+                        if (shareWithAll &&
                             targetId.isNotEmpty &&
                             targetId != 'guest') {
+                          final strings = context.l10n;
                           if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', newId, 'set', newSchedule)) return;
 
                           if (activeConfig.role != 'owner' &&
@@ -1002,8 +1001,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                             String name =
                                 FirebaseAuth.instance.currentUser!.displayName ??
                                     FirebaseAuth.instance.currentUser!.email ??
-                                    context.tr('a_member') ??
-                                    'Một thành viên';
+                                    strings.a_member;
                             FirebaseFirestore.instance
                                 .collection('users')
                                 .doc(targetId)
@@ -1012,10 +1010,8 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                               'type': 'automation_edit',
                               'author': name,
                               'actionName': isEdit
-                                  ? (context.tr('act_edit_schedule') ??
-                                      'vừa sửa một lịch trình')
-                                  : (context.tr('act_add_schedule') ??
-                                      'vừa thêm một lịch trình mới'),
+                                  ? strings.act_edit_schedule
+                                  : strings.act_add_schedule,
                               'timestamp': FieldValue.serverTimestamp(),
                             });
                           }
@@ -1034,7 +1030,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                         });
 
                         _saveSchedulesToDisk();
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
                         showAlertDialogHelper(
                           context,
@@ -1119,7 +1115,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
               ),
               const SizedBox(height: 20),
               _buildDetailRow(
-                LucideIcons.monitorSmartphone,
+                HomeIcons.selection(sTopics, activeConfig.devices),
                 context.tr('device_label'),
                 deviceNames,
                 isDark,
@@ -1280,20 +1276,22 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
         final activeConfig = ref.read(homeConfigProvider).activeConfig;
         String targetId = activeConfig.userId;
         if (scheduleToDel['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+          final strings = context.l10n;
           if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', id, 'delete')) return;
           
           if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
-            String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member');
+            String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? strings.a_member;
             FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
               'type': 'automation_edit',
               'author': name,
-              'actionName': context.tr('act_delete_schedule'),
+              'actionName': strings.act_delete_schedule,
               'timestamp': FieldValue.serverTimestamp(),
             });
           }
         }
         _saveSchedulesToDisk();
         
+        if (!mounted) return;
         showFloatingToast(context, context.tr('msg_deleted_title'), context.tr('msg_schedule_deleted_desc'));
       },
     );
@@ -1316,105 +1314,39 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
           children: [
-            Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    borderRadius: 11,
-                    padding: const EdgeInsets.all(7.5),
-                    glowColor: zen.primary,
-                    surfaceColor: zen.primary.withOpacity(isDark ? 0.18 : 0.12),
-                    customShadows: const [],
-                    child: Icon(
-                      LucideIcons.alarmClockCheck,
-                      color: isDark ? zen.primaryAccent : zen.primary,
-                      size: 18,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.calendarClock, size: 22, color: zen.primary),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    [context.tr('schedule'), if (_savedSchedules.isNotEmpty) '· ${_savedSchedules.length}'].join(' '),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 19, fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      context.tr('schedule_title'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
-                      ),
-                    ),
-                  ),
-                  if (_savedSchedules.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    ZenGlassPill(
-                      blurSigma: 0,
-                      borderRadius: 10,
-                      padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 2.5),
-                      isSelected: true,
-                      glowColor: zen.primary,
-                      child: Text(
-                        '${_savedSchedules.length}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? zen.primaryAccent : zen.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            BouncingButton(
-              onTap: () => _showScheduleBottomSheet(),
-              child: ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6.5),
-                customGradient: zen.navPillGradient,
-                glowColor: zen.primary,
-                rimWidth: 1.25,
-                customShadows: [
-                  BoxShadow(
-                    color: zen.primary.withOpacity(isDark ? 0.35 : 0.22),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.plus, color: Colors.white, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      context.tr('btn_add') ?? 'Add',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
                 ),
-              ),
+              ],
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => _showScheduleBottomSheet(),
+              icon: const Icon(LucideIcons.plus, size: 18),
+              label: Text(context.tr('btn_add')),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
 
         if (_savedSchedules.isEmpty)
-          ZenGlassCard(
+          ZenGlassCard.lightweight(
             isActive: false,
             glowColor: zen.primary,
-            blurSigma: 12,
             borderRadius: 22,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
             child: Center(
@@ -1601,10 +1533,10 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
                                                 : []));
                                     for (String dev in sTopics) {
 if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', payload)) {
-          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
+          if (context.mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
           return;
         }
-        if (!mounted) return;
+        if (!context.mounted) return;
                                     }
 
                                     setState(() => schedule['isActive'] = val);
@@ -1614,6 +1546,7 @@ if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', payload)
                                     if (schedule['isShared'] == true &&
                                         targetId.isNotEmpty &&
                                         targetId != 'guest') {
+                                      if (!context.mounted) return;
                                       if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', schedule['id'], 'update', {'isActive': val})) return;
                                     } else {
                                       _saveSchedulesToDisk();

@@ -4152,4 +4152,43 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get dns_settings_unavailable =>
       'Mở phần Mạng trong Cài đặt của thiết bị để kiểm tra.';
+
+  @override
+  String sceneIconLabel(String id) {
+    String _temp0 = intl.Intl.selectLogic(id, {
+      'book': 'Đọc sách',
+      'power_settings_new': 'Nguồn',
+      'movie': 'Xem phim',
+      'dinner_dining': 'Bữa ăn',
+      'sports_esports': 'Chơi game',
+      'nights_stay': 'Ban đêm',
+      'work': 'Làm việc',
+      'music_note': 'Nghe nhạc',
+      'fitness_center': 'Tập luyện',
+      'coffee': 'Cà phê',
+      'local_bar': 'Đồ uống',
+      'directions_run': 'Đi bộ',
+      'home_filled': 'Về nhà',
+      'other': 'Mặc định',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sceneActionCount(int count) {
+    return '$count thao tác';
+  }
+
+  @override
+  String get sceneNameLabel => 'Tên ngữ cảnh';
+
+  @override
+  String get timerExpandPresets => 'Hiện thêm mốc thời gian';
+
+  @override
+  String get timerCollapsePresets => 'Thu gọn các mốc thời gian';
+
+  @override
+  String get sceneFamilyHint =>
+      'Mọi thành viên trong nhà đều có thể chạy ngữ cảnh này.';
 }

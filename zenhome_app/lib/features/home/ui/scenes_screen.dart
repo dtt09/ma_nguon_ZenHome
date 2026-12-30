@@ -91,29 +91,53 @@ class _ScenesScreenState extends ConsumerState<ScenesScreen>
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
-              ZenGlassSegmentedBar<int>(
-                height: 48,
-                borderRadius: 22,
-                margin: const EdgeInsets.only(bottom: 12),
-                surfaceMode: ZenGlassSurfaceMode.tintedGlass,
-                selectedValue: _selectedTab,
-                slideDuration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                onValueChanged: (index) => setState(() => _selectedTab = index),
-                items: [
-                  ZenGlassSegmentedItem(
-                    value: 0,
-                    label: context.tr('tab_scenes'),
-                    icon: LucideIcons.sparkles,
+              if (MediaQuery.textScalerOf(context).scale(14) > 19)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final index in [0, 1])
+                        Semantics(
+                          selected: _selectedTab == index,
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => _selectedTab = index),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              backgroundColor: _selectedTab == index
+                                  ? zen.primary.withValues(alpha: .14) : null,
+                            ),
+                            icon: Icon(index == 0 ? LucideIcons.sparkles : LucideIcons.alarmClockCheck),
+                            label: Text(context.tr(index == 0 ? 'tab_scenes' : 'tab_automation')),
+                          ),
+                        ),
+                    ],
                   ),
-                  ZenGlassSegmentedItem(
-                    value: 1,
-                    label: context.tr('tab_automation'),
-                    icon: LucideIcons.alarmClockCheck,
-                  ),
-                ],
-              ),
+                )
+              else
+                ZenGlassSegmentedBar<int>(
+                  height: 48,
+                  borderRadius: 22,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  surfaceMode: ZenGlassSurfaceMode.tintedGlass,
+                  selectedValue: _selectedTab,
+                  slideDuration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  onValueChanged: (index) => setState(() => _selectedTab = index),
+                  items: [
+                    ZenGlassSegmentedItem(
+                      value: 0,
+                      label: context.tr('tab_scenes'),
+                      icon: LucideIcons.sparkles,
+                    ),
+                    ZenGlassSegmentedItem(
+                      value: 1,
+                      label: context.tr('tab_automation'),
+                      icon: LucideIcons.alarmClockCheck,
+                    ),
+                  ],
+                ),
               if (!canControl)
                 ZenGlassContainer.lightweight(
                   key: const ValueKey('utilities-connection'),

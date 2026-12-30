@@ -18,105 +18,92 @@ class RoomTabWidget extends StatelessWidget {
     required this.onTap,
   });
 
-  IconData _getRoomIcon(String code) {
-    final lower = code.toLowerCase();
-    if (lower == 'all' || lower == 'room_all') {
-      return LucideIcons.grid2x2;
-    }
-    if (lower.contains('khach') ||
-        lower.contains('living') ||
-        lower.contains('room_1')) {
-      return LucideIcons.sofa;
-    }
-    if (lower.contains('ngu') ||
-        lower.contains('bed') ||
-        lower.contains('room_2')) {
+  static const _byCode = <String, IconData>{
+    'all': LucideIcons.grid2x2,
+    'room_all': LucideIcons.grid2x2,
+    'room_1': LucideIcons.sofa,
+    'room_2': LucideIcons.bed,
+    'room_3': LucideIcons.utensils,
+    'room_4': LucideIcons.fence,
+    'room_5': LucideIcons.lampDesk,
+    'room_6': LucideIcons.bath,
+    'room_7': LucideIcons.utensilsCrossed,
+    'room_8': LucideIcons.landmark,
+    'room_9': LucideIcons.house,
+    'room_10': LucideIcons.footprints,
+    'room_11': LucideIcons.warehouse,
+  };
+
+  static IconData iconFor(String code) {
+    final lower = code.trim().toLowerCase();
+    final known = _byCode[lower];
+    if (known != null) return known;
+    final name = lower.replaceAll('_', ' ');
+    bool matches(List<String> words) => words.any(name.contains);
+    if (matches(['khách', 'khach', 'living'])) return LucideIcons.sofa;
+    if (matches(['ngủ', 'phong ngu', 'bed']) || name == 'ngu') {
       return LucideIcons.bed;
     }
-    if (lower.contains('bep') ||
-        lower.contains('kitchen') ||
-        lower.contains('room_3')) {
-      return LucideIcons.utensils;
-    }
-    if (lower.contains('cong') ||
-        lower.contains('balcony') ||
-        lower.contains('san') ||
-        lower.contains('room_4')) {
-      return LucideIcons.fence;
-    }
-    if (lower.contains('lam_viec') ||
-        lower.contains('work') ||
-        lower.contains('office') ||
-        lower.contains('room_5')) {
-      return LucideIcons.lampDesk;
-    }
-    if (lower.contains('tam') ||
-        lower.contains('bath') ||
-        lower.contains('room_6')) {
-      return LucideIcons.bath;
-    }
-    if (lower.contains('an') ||
-        lower.contains('dining') ||
-        lower.contains('room_7')) {
-      return LucideIcons.utensilsCrossed;
-    }
-    if (lower.contains('tho') ||
-        lower.contains('altar') ||
-        lower.contains('room_8')) {
-      return LucideIcons.landmark;
-    }
-    if (lower.contains('thuong') ||
-        lower.contains('terrace') ||
-        lower.contains('room_9')) {
+    if (matches(['bếp', 'bep', 'kitchen'])) return LucideIcons.utensils;
+    if (matches(['thượng', 'thuong', 'rooftop', 'terrace'])) {
       return LucideIcons.house;
     }
-    if (lower.contains('hanh_lang') ||
-        lower.contains('stairs') ||
-        lower.contains('cau_thang') ||
-        lower.contains('room_10')) {
+    if (matches([
+          'ban công',
+          'ban cong',
+          'balcony',
+          'sân',
+          'ngoài trời',
+          'outdoor',
+        ]) ||
+        name == 'san' ||
+        name.startsWith('san ')) {
+      return LucideIcons.fence;
+    }
+    if (matches(['làm việc', 'lam viec', 'work', 'office'])) {
+      return LucideIcons.lampDesk;
+    }
+    if (matches(['tắm', 'phong tam', 'bath']) || name == 'tam') {
+      return LucideIcons.bath;
+    }
+    if (matches(['phòng ăn', 'phong an', 'dining']) || name == 'an') {
+      return LucideIcons.utensilsCrossed;
+    }
+    if (matches(['phòng thờ', 'phong tho', 'altar']) || name == 'tho') {
+      return LucideIcons.landmark;
+    }
+    if (matches([
+      'hành lang',
+      'hanh lang',
+      'hallway',
+      'stairs',
+      'cầu thang',
+      'cau thang',
+    ])) {
       return LucideIcons.footprints;
     }
-    if (lower.contains('gara') ||
-        lower.contains('garage') ||
-        lower.contains('xe') ||
-        lower.contains('room_11')) {
+    if (matches(['gara', 'nhà xe', 'nha xe', 'garage'])) {
       return LucideIcons.warehouse;
     }
     return LucideIcons.doorOpen;
   }
 
-  Color _getRoomGlow(BuildContext context, String code) {
-    final lower = code.toLowerCase();
-    if (lower.contains('khach') || lower.contains('living')) {
-      return const Color(0xFFF59E0B);
-    }
-    if (lower.contains('ngu') || lower.contains('bed')) {
-      return const Color(0xFF8B5CF6);
-    }
-    if (lower.contains('bep') || lower.contains('kitchen')) {
-      return const Color(0xFFF97316);
-    }
-    if (lower.contains('tam') || lower.contains('bath')) {
-      return const Color(0xFF06B6D4);
-    }
-    if (lower.contains('cong') ||
-        lower.contains('balcony') ||
-        lower.contains('san')) {
-      return const Color(0xFF10B981);
-    }
-    if (lower.contains('lam_viec') ||
-        lower.contains('work') ||
-        lower.contains('office')) {
-      return const Color(0xFF3B82F6);
-    }
-    return context.zenColors.primary;
-  }
+  Color _getRoomGlow(BuildContext context, IconData icon) => switch (icon) {
+    LucideIcons.sofa => const Color(0xFFF59E0B),
+    LucideIcons.bed => const Color(0xFF8B5CF6),
+    LucideIcons.utensils => const Color(0xFFF97316),
+    LucideIcons.bath => const Color(0xFF06B6D4),
+    LucideIcons.fence => const Color(0xFF10B981),
+    LucideIcons.lampDesk => const Color(0xFF3B82F6),
+    _ => context.zenColors.primary,
+  };
 
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final IconData roomIcon = _getRoomIcon(roomCode);
-    final Color roomColor = _getRoomGlow(context, roomCode);
+    final IconData roomIcon = iconFor(roomCode);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final Color roomColor = _getRoomGlow(context, roomIcon);
 
     return RepaintBoundary(
       child: BouncingButton(
@@ -138,22 +125,30 @@ class RoomTabWidget extends StatelessWidget {
               children: [
                 AnimatedScale(
                   scale: isSelected ? 1.05 : 1.0,
-                  duration: const Duration(milliseconds: 220),
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
                   child: Icon(
                     roomIcon,
                     size: 17,
-                    color: isDark ? roomColor : Color.lerp(roomColor, AppColors.lightText, 0.38),
+                    color: isDark
+                        ? roomColor
+                        : Color.lerp(roomColor, AppColors.lightText, 0.38),
                   ),
                 ),
                 const SizedBox(width: 7),
                 Flexible(
                   child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     style: TextStyle(
                       color: isDark ? AppColors.darkText : AppColors.lightText,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: isSelected
+                          ? FontWeight.w800
+                          : FontWeight.w600,
                       fontSize: 13,
                       letterSpacing: 0.2,
                     ),

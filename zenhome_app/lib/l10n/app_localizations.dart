@@ -7477,6 +7477,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Network in your device settings to check the connection.'**
   String get dns_settings_unavailable;
+
+  /// No description provided for @sceneIconLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{id, select, book{Reading} power_settings_new{Power} movie{Movie} dinner_dining{Dinner} sports_esports{Games} nights_stay{Night} work{Work} music_note{Music} fitness_center{Workout} coffee{Coffee} local_bar{Drinks} directions_run{Walking} home_filled{Home} other{Default}}'**
+  String sceneIconLabel(String id);
+
+  /// No description provided for @sceneActionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 action} other{{count} actions}}'**
+  String sceneActionCount(int count);
+
+  /// No description provided for @sceneNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene name'**
+  String get sceneNameLabel;
+
+  /// No description provided for @timerExpandPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more durations'**
+  String get timerExpandPresets;
+
+  /// No description provided for @timerCollapsePresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer durations'**
+  String get timerCollapsePresets;
+
+  /// No description provided for @sceneFamilyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone in this home can run this scene.'**
+  String get sceneFamilyHint;
 }
 
 class _AppLocalizationsDelegate

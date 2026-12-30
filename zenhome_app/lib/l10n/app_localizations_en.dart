@@ -4130,4 +4130,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dns_settings_unavailable =>
       'Open Network in your device settings to check the connection.';
+
+  @override
+  String sceneIconLabel(String id) {
+    String _temp0 = intl.Intl.selectLogic(id, {
+      'book': 'Reading',
+      'power_settings_new': 'Power',
+      'movie': 'Movie',
+      'dinner_dining': 'Dinner',
+      'sports_esports': 'Games',
+      'nights_stay': 'Night',
+      'work': 'Work',
+      'music_note': 'Music',
+      'fitness_center': 'Workout',
+      'coffee': 'Coffee',
+      'local_bar': 'Drinks',
+      'directions_run': 'Walking',
+      'home_filled': 'Home',
+      'other': 'Default',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String sceneActionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count actions',
+      one: '1 action',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sceneNameLabel => 'Scene name';
+
+  @override
+  String get timerExpandPresets => 'Show more durations';
+
+  @override
+  String get timerCollapsePresets => 'Show fewer durations';
+
+  @override
+  String get sceneFamilyHint => 'Everyone in this home can run this scene.';
 }

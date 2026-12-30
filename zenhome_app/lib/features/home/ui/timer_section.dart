@@ -1,6 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:zenhome_app/core/services/home_access_service.dart';
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,8 +17,8 @@ import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
-import 'package:zenhome_app/core/widgets/bouncing_button.dart';
-import 'package:zenhome_app/core/widgets/luxury_slider.dart';
+import 'package:zenhome_app/features/home/ui/components/home_icons.dart';
+import 'package:zenhome_app/features/home/ui/components/timer_duration_picker.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
 import 'package:zenhome_app/l10n/app_localizations.dart';
 
@@ -49,24 +48,18 @@ class TimerSection extends ConsumerStatefulWidget {
   ConsumerState<TimerSection> createState() => _TimerSectionState();
 }
 
-class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerProviderStateMixin {
+class _TimerSectionState extends ConsumerState<TimerSection> {
   List<String> _timerDevices = [];
   String _timerAction = 'delay_off';
-  double _timerMinutes = 30;
+  final _timerMinutes = ValueNotifier<int>(30);
   List<Map<String, dynamic>> _timerHistory = [];
   StreamSubscription<QuerySnapshot>? _timersSubscription;
-  late AnimationController _sliderAnimController;
-  Animation<double>? _sliderAnimation;
   bool _selectedInitialDevice = false;
   bool _startingTimer = false;
 
   @override
   void initState() {
     super.initState();
-    _sliderAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 380),
-    );
     _loadTimerHistory();
     _subscribeToFirestoreTimers();
   }
@@ -90,7 +83,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
   }
 
   void _showCustomTimeDialog() {
-    int currentTotalMinutes = _timerMinutes.round();
+    int currentTotalMinutes = _timerMinutes.value;
     int initialHours = (currentTotalMinutes ~/ 60).clamp(0, 24);
     int initialMinutes = (currentTotalMinutes % 60).clamp(0, 59);
     if (initialHours == 0 && initialMinutes == 0) {
@@ -489,7 +482,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                         accentColor: AppColors.amberGlow,
                         onPressed: totalMins >= 1 && totalMins <= 1440
                             ? () {
-                                _animateToMinutes(totalMins.toDouble());
+                                _timerMinutes.value = totalMins;
                                 Navigator.pop(ctx);
                               }
                             : null,
@@ -512,22 +505,9 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     });
   }
 
-  void _animateToMinutes(double targetMinutes) {
-    _sliderAnimController.stop();
-    final double start = _timerMinutes;
-    _sliderAnimation = Tween<double>(begin: start, end: targetMinutes).animate(
-      CurvedAnimation(parent: _sliderAnimController, curve: Curves.easeOutCubic),
-    )..addListener(() {
-        setState(() {
-          _timerMinutes = _sliderAnimation!.value;
-        });
-      });
-    _sliderAnimController.forward(from: 0.0);
-  }
-
   @override
   void dispose() {
-    _sliderAnimController.dispose();
+    _timerMinutes.dispose();
     _timersSubscription?.cancel();
     super.dispose();
   }
@@ -583,16 +563,6 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
 
   bool _isMultiDeviceMode = false;
 
-  IconData _getDeviceIcon(String iconStr) {
-    switch (iconStr) {
-      case 'lightbulb_rounded': return LucideIcons.lightbulb;
-      case 'mode_fan_off': return LucideIcons.fan;
-      case 'bedtime_rounded': return LucideIcons.moon;
-      case 'water_drop': return LucideIcons.droplet;
-      default: return LucideIcons.boxes;
-    }
-  }
-
   void _showDevicePicker(List<String> dynamicDeviceTopicsList, SmartConfig activeConfig) {
     final zenOuter = context.zenColors;
     showZenGlassBottomSheet(
@@ -621,7 +591,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                           children: [
                             Expanded(
                               child: Text(
-                                context.tr('select_device') ?? 'Chọn thiết bị hẹn giờ',
+                                context.tr('select_device'),
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
@@ -751,7 +721,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       itemCount: dynamicDeviceTopicsList.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
                       itemBuilder: (ctx, idx) {
                         final topic = dynamicDeviceTopicsList[idx];
                         final devId = topic.split('/').last;
@@ -759,10 +729,8 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                         final bool isSelected = _timerDevices.contains(topic);
                         final bool isOn = states[devId] ?? false;
 
-                        final DeviceConfig? devObj = activeConfig.devices.firstWhere(
-                          (d) => d.id == devId,
-                          orElse: () => DeviceConfig(id: devId, pin: -1, room: '', name: devName, icon: 'lightbulb_rounded'),
-                        );
+                        final devObj = activeConfig.devices
+                            .where((d) => d.id == devId).firstOrNull;
 
                         return ZenLiquidGlass(
                           blurSigma: 0,
@@ -813,7 +781,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                                         : Colors.white.withOpacity(0.75)),
                                 customShadows: const [],
                                 child: Icon(
-                                  _getDeviceIcon(devObj?.icon ?? 'lightbulb_rounded'),
+                                  HomeIcons.device(devObj?.icon),
                                   size: 21,
                                   color: isOn
                                       ? AppColors.amberGlow
@@ -1007,8 +975,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                     fontWeight: FontWeight.w700,
                     color: isDark ? AppColors.darkText : AppColors.lightText,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  softWrap: true,
                 ),
               ],
             ),
@@ -1084,11 +1051,13 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
         needsSave = true;
         String targetId = activeConfig.userId;
         if (parsedItem['isShared'] == true && _canManageTimer(parsedItem) && targetId.isNotEmpty && targetId != 'guest') {
+          if (!mounted) return;
           if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', parsedItem['id'], 'update', {'status': 'completed'})) return;
         }
       }
     }
     
+    if (!mounted) return;
     setState(() {
       _timerHistory = finalList;
       _timerHistory.sort((a, b) => b['id'].compareTo(a['id']));
@@ -1130,7 +1099,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
       showFloatingToast(
         context,
         context.tr('error'),
-        context.tr('member_disabled_msg') ?? 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển!',
+        context.tr('member_disabled_msg'),
         isError: true,
       );
       return;
@@ -1149,11 +1118,11 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
 
 
     if (_timerDevices.isEmpty) {
-      showFloatingToast(context, context.tr('error'), context.tr('err_select_device') ?? 'Vui lòng chọn ít nhất một thiết bị!', isError: true);
+      showFloatingToast(context, context.tr('error'), context.tr('err_select_device'), isError: true);
       return;
     }
 
-    int mins = _timerMinutes.toInt();
+    final mins = _timerMinutes.value;
     String targetId = activeConfig.userId;
     final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final currentName = FirebaseAuth.instance.currentUser?.displayName ?? 
@@ -1205,11 +1174,11 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     _saveTimerHistory();
 
     if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null && targetId.isNotEmpty && targetId != 'guest') {
-      String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member') ?? 'Một thành viên';
+      String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member');
       FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
         'type': 'automation_edit',
         'author': name,
-        'actionName': context.tr('act_add_timer') ?? 'vừa thêm một đếm ngược mới',
+        'actionName': context.tr('act_add_timer'),
         'timestamp': FieldValue.serverTimestamp(),
       });
     }
@@ -1250,14 +1219,15 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
         if (!mounted) return;
         String targetId = activeConfig.userId;
         if (timerItem['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
+          final strings = context.l10n;
           if (!await HomeAccessService.saveAutomation(context, activeConfig, 'timers', timerItem['id'], 'update', {'status': 'canceled'})) return;
           
           if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
-            String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member') ?? 'Một thành viên';
+            String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? strings.a_member;
             FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
               'type': 'automation_edit',
               'author': name,
-              'actionName': context.tr('act_cancel_timer') ?? 'vừa hủy một đếm ngược',
+              'actionName': strings.act_cancel_timer,
               'timestamp': FieldValue.serverTimestamp(),
             });
           }
@@ -1293,35 +1263,18 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
         Row(
           children: [
-            ZenLiquidGlass(
-              blurSigma: 8,
-              borderRadius: 11,
-              padding: const EdgeInsets.all(7),
-              glowColor: AppColors.amberGlow,
-              surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.20 : 0.12),
-              customGradient: LinearGradient(
-                colors: [
-                  AppColors.amberGlow.withOpacity(isDark ? 0.28 : 0.18),
-                  AppColors.amberDeep.withOpacity(isDark ? 0.12 : 0.06),
-                ],
+            Icon(LucideIcons.timer, size: 22, color: zen.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.tr('timer'),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontSize: 19, fontWeight: FontWeight.w800,
               ),
-              child: const Icon(LucideIcons.hourglass, color: AppColors.amberGlow, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              context.tr('timer_title'),
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-                color: isDark ? AppColors.darkText : AppColors.lightText,
-              ),
-            ),
+            )),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         if (dynamicDeviceTopicsList.isEmpty)
           ZenGlassCard(
@@ -1351,10 +1304,9 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
             ),
           )
         else
-          ZenGlassCard(
-            borderRadius: 26,
-            padding: const EdgeInsets.all(20),
-            blurSigma: 16,
+          ZenGlassCard.lightweight(
+            borderRadius: 22,
+            padding: const EdgeInsets.all(14),
             glowColor: zen.primary,
             isActive: false,
             child: Column(
@@ -1364,363 +1316,40 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
                 _buildSelector(
                   title: context.tr('select_device'),
                   valueText: _timerDevices.isEmpty
-                      ? (context.tr('select_device') ?? 'Chọn thiết bị')
+                      ? context.tr('select_device')
                       : (_timerDevices.length == 1
                           ? getDeviceNameHelper(context, _timerDevices.first, activeConfig)
-                          : '${_timerDevices.length} ${context.tr('devices_selected') ?? 'thiết bị đã chọn'} (${_timerDevices.map((t) => getDeviceNameHelper(context, t, activeConfig)).join(', ')})'),
-                  icon: LucideIcons.laptopMinimal,
+                          : '${_timerDevices.length} ${context.tr('devices_selected')} (${_timerDevices.map((t) => getDeviceNameHelper(context, t, activeConfig)).join(', ')})'),
+                  icon: HomeIcons.selection(_timerDevices, activeConfig.devices),
                   onTap: () => _showDevicePicker(dynamicDeviceTopicsList, activeConfig),
                 ),
                 const SizedBox(height: 14),
 
-                // ON / OFF Action Mode Selector Pills (ZenGlassPill with blurSigma: 0)
-                Row(
-                  children: [
-                    Expanded(
-                      child: ZenGlassPill(
-                        blurSigma: 0,
-                        borderRadius: 16,
-                        isSelected: _timerAction == 'delay_off',
-                        color: AppColors.roseGlow,
-                        glowColor: AppColors.roseGlow,
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _timerAction = 'delay_off');
-                        },
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.power,
-                                  size: 15,
-                                  color: _timerAction == 'delay_off'
-                                      ? AppColors.roseGlow
-                                      : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      context.tr('timer_action_off'),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _timerAction == 'delay_off'
-                                            ? AppColors.roseGlow
-                                            : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '(${context.tr('state_currently_on') ?? 'Đang bật'})',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: _timerAction == 'delay_off'
-                                      ? AppColors.roseGlow.withOpacity(0.9)
-                                      : (isDark
-                                          ? AppColors.darkTextMuted.withOpacity(0.75)
-                                          : AppColors.lightTextMuted.withOpacity(0.75)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ZenGlassPill(
-                        blurSigma: 0,
-                        borderRadius: 16,
-                        isSelected: _timerAction == 'delay_on',
-                        color: AppColors.emeraldGlow,
-                        glowColor: AppColors.emeraldGlow,
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _timerAction = 'delay_on');
-                        },
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.circleCheck,
-                                  size: 15,
-                                  color: _timerAction == 'delay_on'
-                                      ? (isDark ? AppColors.emeraldGlow : AppColors.emeraldDeep)
-                                      : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      context.tr('timer_action_on'),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _timerAction == 'delay_on'
-                                            ? (isDark ? AppColors.emeraldGlow : AppColors.emeraldDeep)
-                                            : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '(${context.tr('state_currently_off') ?? 'Đang tắt'})',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: _timerAction == 'delay_on'
-                                      ? (isDark ? AppColors.emeraldGlow : AppColors.emeraldDeep).withOpacity(0.9)
-                                      : (isDark
-                                          ? AppColors.darkTextMuted.withOpacity(0.75)
-                                          : AppColors.lightTextMuted.withOpacity(0.75)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                TimerActionChoice(
+                  turnOff: _timerAction == 'delay_off',
+                  onChanged: (turnOff) => setState(() {
+                    _timerAction = turnOff ? 'delay_off' : 'delay_on';
+                  }),
                 ),
-                const SizedBox(height: 18),
-
-                // Digital Timer Display (ZenGlassPill with blurSigma: 0)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _timerAction == 'delay_off'
-                            ? context.tr('time_off_label')
-                            : context.tr('time_on_label'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ZenGlassPill(
-                      blurSigma: 0,
-                      borderRadius: 15,
-                      isSelected: true,
-                      color: AppColors.amberGlow,
-                      glowColor: AppColors.amberGlow,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      onTap: _showCustomTimeDialog,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          if (_timerMinutes.round() >= 60) ...[
-                            Text(
-                              '${_timerMinutes.round() ~/ 60}',
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: amberText,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              context.tr('hours'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: amberText.withOpacity(0.88),
-                              ),
-                            ),
-                            if (_timerMinutes.round() % 60 > 0) ...[
-                              const SizedBox(width: 4),
-                              Text(
-                                '${_timerMinutes.round() % 60}',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: amberText,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                'm',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: amberText.withOpacity(0.88),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(width: 6),
-                            Text(
-                              '(${_timerMinutes.round()}m)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: amberText.withOpacity(0.70),
-                              ),
-                            ),
-                          ] else ...[
-                            Text(
-                              '${_timerMinutes.round()}',
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: amberText,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              context.tr('minutes'),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: amberText.withOpacity(0.88),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 6),
-                          Icon(
-                            LucideIcons.calendarCog,
-                            size: 14,
-                            color: amberText.withOpacity(0.80),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 14),
+                TimerDurationPicker(
+                  minutes: _timerMinutes,
+                  label: context.tr(_timerAction == 'delay_off'
+                      ? 'time_off_label' : 'time_on_label'),
+                  onCustom: _showCustomTimeDialog,
                 ),
-                const SizedBox(height: 10),
-
-                // Thanh trượt thời gian phong cách Luxury Smart Home đẳng cấp
-                LuxurySlider(
-                  value: _timerMinutes.clamp(1.0, (_timerMinutes > 720 ? _timerMinutes : 720).toDouble()),
-                  min: 1,
-                  max: (_timerMinutes > 720 ? _timerMinutes : 720).toDouble(),
-                  activeGradient: const [Color(0xFFF59E0B), Color(0xFFEA580C)],
-                  glowColor: AppColors.amberGlow,
-                  milestoneValues: const [15, 30, 60, 120, 240, 480, 720],
-                  milestoneLabelBuilder: (m) => m < 60 ? '${m}m' : '${m ~/ 60}h',
-                  onChanged: (val) {
-                    _sliderAnimController.stop();
-                    setState(() => _timerMinutes = val);
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                // Quick Minutes & Hours Glass Pills (blurSigma: 0)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [5, 10, 15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720].map((mins) {
-                      bool isSelected = _timerMinutes.round() == mins;
-                      String chipLabel;
-                      if (mins < 60) {
-                        chipLabel = '${mins}m';
-                      } else if (mins % 60 == 0) {
-                        chipLabel = '${mins ~/ 60} ${context.tr('hours')}';
-                      } else {
-                        chipLabel = '${(mins / 60).toStringAsFixed(1)} ${context.tr('hours')}';
-                      }
-                      return ZenGlassPill(
-                        blurSigma: 0,
-                        borderRadius: 12,
-                        margin: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        isSelected: isSelected,
-                        color: AppColors.amberGlow,
-                        glowColor: AppColors.amberGlow,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          _animateToMinutes(mins.toDouble());
-                        },
-                        child: Text(
-                          chipLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                            color: isSelected
-                                ? amberText
-                                : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Start Timer Luminous Glass Button synced with context.zenColors
-                BouncingButton(
-                  onTap: _startingTimer ? null : _executeTimer,
-                  child: ZenLiquidGlass(
-                    blurSigma: 0,
-                    width: double.infinity,
-                    height: 50,
-                    borderRadius: 16,
-                    glowColor: zen.primary,
-                    rimWidth: 1.35,
-                    surfaceColor: zen.primary,
-                    customGradient: zen.navPillGradient,
-                    customShadows: [
-                      BoxShadow(
-                        color: zen.primary.withOpacity(isDark ? 0.38 : 0.25),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                    alignment: Alignment.center,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.play, color: Colors.white, size: 22),
-                        const SizedBox(width: 6),
-                        Text(
-                          context.tr('timer_start'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 50),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
+                    onPressed: _startingTimer ? null : _executeTimer,
+                    icon: const Icon(LucideIcons.play, size: 20),
+                    label: Text(context.tr('timer_start'), textAlign: TextAlign.center),
                   ),
                 ),
               ],
@@ -1730,8 +1359,8 @@ class _TimerSectionState extends ConsumerState<TimerSection> with SingleTickerPr
         // Timer History / Active Countdown List Section
         if (_timerHistory.isNotEmpty) ...[
           const SizedBox(height: 26),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 context.tr('timer_history'),

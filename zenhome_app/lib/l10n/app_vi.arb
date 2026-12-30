@@ -1775,5 +1775,11 @@
   "dns_no_network": "Chưa có kết nối Internet để kiểm tra.",
   "dns_recovered": "Đã tìm được địa chỉ máy chủ. Bạn có thể thử lại thao tác.",
   "dns_return": "Quay lại",
-  "dns_settings_unavailable": "Mở phần Mạng trong Cài đặt của thiết bị để kiểm tra."
+  "dns_settings_unavailable": "Mở phần Mạng trong Cài đặt của thiết bị để kiểm tra.",
+  "sceneIconLabel": "{id, select, book{Đọc sách} power_settings_new{Nguồn} movie{Xem phim} dinner_dining{Bữa ăn} sports_esports{Chơi game} nights_stay{Ban đêm} work{Làm việc} music_note{Nghe nhạc} fitness_center{Tập luyện} coffee{Cà phê} local_bar{Đồ uống} directions_run{Đi bộ} home_filled{Về nhà} other{Mặc định}}",
+  "sceneActionCount": "{count} thao tác",
+  "sceneNameLabel": "Tên ngữ cảnh",
+  "timerExpandPresets": "Hiện thêm mốc thời gian",
+  "timerCollapsePresets": "Thu gọn các mốc thời gian",
+  "sceneFamilyHint": "Mọi thành viên trong nhà đều có thể chạy ngữ cảnh này."
 }
