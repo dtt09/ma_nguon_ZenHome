@@ -12,7 +12,9 @@ node docs/ui-app/kiem-tra.cjs --runs
 node --test zenhome_app/tool/ui_frames.test.cjs
 ```
 
-Bộ kiểm tra đọc dữ liệu cục bộ và báo lỗi khi thiếu lượt, sai chuỗi thao tác, sai thứ tự khung hình, sai tần số hay có trường ngoài dự kiến. Dùng `--json` để xử lý kết quả bằng công cụ khác.
+Bộ kiểm tra đọc dữ liệu cục bộ và báo lỗi khi thiếu lượt, sai chuỗi thao tác, sai thứ tự khung hình, sai tần số hay có trường ngoài dự kiến. Bảng đầu gồm 240 thao tác. Bảng bổ sung tách riêng 64 lần vuốt được đo khi đảo thứ tự chạy. Dùng `--json` để xử lý kết quả bằng công cụ khác.
+
+Trang đối chiếu đã được kiểm tra trên Edge ở chiều rộng 320, 390, 720 và 1.280 px. Cả 11 cặp ảnh ở từng chiều rộng đều mở đúng kích thước gốc. Các cấu hình này kiểm tra trang xem ảnh. Kích thước Android dùng để đánh giá app được ghi riêng dưới đây.
 
 ## Mở máy ảo riêng
 

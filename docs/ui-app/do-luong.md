@@ -42,6 +42,23 @@ Tổng cộng **8.622 khung** trong 240 thao tác. Chênh lệch tính từ tỷ
 
 Đây là tỷ lệ theo toàn bộ số khung ghi được từ ba lượt, không phải trung bình của ba phần trăm. Chỉ số này không bao gồm thời gian chờ trước khi dựng, những lần hệ thống chưa kịp tạo khung hoặc khâu ghép hình cuối của Android. Không thể đổi trực tiếp thành FPS, số khung người dùng nhìn thấy bị rớt hoặc độ trễ từ chạm tới phản hồi.
 
+<a id="dao-thu-tu"></a>
+
+## Kiểm tra riêng thao tác vuốt bằng cách đảo thứ tự chạy
+
+Phép đo chính ghi nhận p95 vẽ khi vuốt tăng ở bản thử. Để kiểm tra ảnh hưởng của thứ tự đo, đã chạy thêm **4 cặp, 64 lần vuốt, 2.843 khung**. Hai cặp chạy bản gốc trước, hai cặp chạy bản thử trước. Mỗi lần cài lại đúng APK, giữ phiên nhà mẫu, chờ Hub trực tuyến rồi làm nóng bằng một cặp vuốt. Sau đó ghi 8 lần vuốt như trong phép đo chính. Cả 64 ảnh đều cho thấy đúng tab đích. Dữ liệu bổ sung được [lưu riêng](data/vuot.json).
+
+| Cặp | Thứ tự | Gốc · p95 vẽ | Thử · p95 vẽ | Gốc · vượt chu kỳ | Thử · vượt chu kỳ |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Gốc → thử | 29,89 ms | 22,25 ms | 29,3% | 21,9% |
+| 2 | Thử → gốc | 23,43 ms | 26,89 ms | 25,1% | 22,0% |
+| 3 | Thử → gốc | 23,92 ms | 24,25 ms | 18,6% | 24,5% |
+| 4 | Gốc → thử | 27,15 ms | 24,54 ms | 26,2% | 24,4% |
+
+Trung vị p95 vẽ của bốn lượt là **25,54 ms ở bản gốc** và **24,39 ms ở bản thử**. Với bốn giá trị, lấy trung bình hai giá trị ở giữa sau khi sắp xếp. Tỷ lệ khung vượt chu kỳ lần lượt là 340/1.369 (24,8%) và 342/1.474 (23,2%). Bản chạy sau có p95 vẽ thấp hơn ở cả bốn cặp, bất kể giao diện nào chạy sau. Thứ tự và môi trường có thể ảnh hưởng đáng kể. Không gộp phép thử này với bảng chính.
+
+**Kết luận cho thao tác vuốt** là chưa xác định được bản nào mượt hơn một cách ổn định. Cả hai bản đều cần đo trên máy thật. Khi làm lại, kiểm soát nhiệt độ, tải nền và thời gian nghỉ, thay đổi thứ tự giữa các lượt và so từng cặp.
+
 ## Điều kiện đo ngày 30/12/2026
 
 - Bản gốc dùng mã giao diện [c086803](https://github.com/dtt09/ma_nguon_ZenHome/commit/c0868035cfc1283552aff8a1d682bea16da2769f). Bản thử dùng [fbd46d4](https://github.com/dtt09/ma_nguon_ZenHome/commit/fbd46d4) trên nền `1.9.2+217`. Mã cài thử 234 và 236 chỉ phân biệt APK nội bộ. Phiên bản phát hành trong kho mã được giữ nguyên.
@@ -49,7 +66,7 @@ Tổng cộng **8.622 khung** trong 240 thao tác. Chênh lệch tính từ tỷ
 - Dữ liệu giả lập gồm một nhà, Phòng khách, Quạt bàn bật, Đèn đọc sách tắt, hai ngữ cảnh chia sẻ với hai thao tác mỗi cảnh. Quyền chủ nhà. Hub trực tuyến. Quyền vị trí tắt. Tên và trạng thái trong ảnh là dữ liệu mẫu.
 - Hai bản dùng cùng cấu hình Dev cục bộ cho Firebase Auth, Firestore, máy chủ thử và luồng trạng thái Hub chỉ đọc. Một bản Dev mới hơn được dùng để khởi tạo lại đăng nhập vào bộ dữ liệu mẫu khi cần. Không có phần cứng thật trong phép thử. Chỉ chọn thời lượng, không bấm bắt đầu đếm ngược. Thời gian đăng nhập, mạng và phản hồi thiết bị nằm ngoài phép đo này.
 - Phép đo chính thực hiện theo lô trên cùng máy chủ Windows, bản gốc trước rồi đến bản thử. Giao diện được làm nóng trước khi ghi. Mức tải máy và nhiệt độ chưa được kiểm soát, nên chênh lệch nhỏ cần được xác minh bằng phép thử luân phiên A/B trên điện thoại thật.
-- Giữ trọn 3 lượt hoàn chỉnh cho mỗi bên. Loại cả lượt khi dịch vụ thử, phiên lệnh bị gián đoạn, khi chưa xác nhận được ứng dụng ở tiền cảnh hoặc khi thiếu mẫu sau thao tác. Các thử nghiệm thăm dò trên bản Dev `+229`, lần đo ngoại tuyến, bản trung gian 235 và các lượt không đủ bốn kịch bản đều không nằm trong bảng.
+- Giữ 3 lượt hoàn chỉnh cho mỗi bên. Loại cả lượt nếu dịch vụ thử hoặc phiên lệnh bị gián đoạn, chưa xác nhận được ứng dụng ở tiền cảnh hoặc thiếu mẫu sau thao tác. Các thử nghiệm thăm dò trên bản Dev `+229`, lần đo ngoại tuyến, bản trung gian 235 và các lượt không đủ bốn kịch bản đều không nằm trong bảng.
 
 ## Quy trình lặp lại
 

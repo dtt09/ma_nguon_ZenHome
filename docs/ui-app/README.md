@@ -4,7 +4,7 @@
 
 [11 cặp ảnh](anh.md) · [Quy tắc bố trí và biểu tượng](bo-tri-va-bieu-tuong.md) · [Đối chiếu 9 ứng dụng](doi-chieu.md) · [Số đo](do-luong.md) · [Hướng dẫn giả lập](gia-lap.md)
 
-Khi xem trên máy, mở [xem.html](xem.html) cùng thư mục `images` để đổi màn hình, cỡ chữ hoặc nền tối. GitHub hiển thị mã nguồn HTML. Các ảnh dưới đây có thể xem trực tiếp trên GitHub.
+Khi xem trên máy, mở [xem.html](xem.html) cùng thư mục `images` để đổi màn hình, cỡ chữ hoặc nền tối. GitHub hiển thị mã nguồn HTML. [Bộ 26 ảnh](anh.md) xem trực tiếp được trên GitHub, gồm 11 cặp trước và sau, ba ảnh khi chọn thao tác và một ảnh khi ngắt kết nối.
 
 ## 1. Đưa công tắc lên trước
 
@@ -15,7 +15,7 @@ Khi xem trên máy, mở [xem.html](xem.html) cùng thư mục `images` để đ
 - Trên cùng màn hình 720 × 1520 px, tâm công tắc quạt đi từ khoảng y = 560 px lên 370 px. Với mật độ 2 px/dp, công tắc **cao hơn 95 dp**. Đây là thay đổi vị trí trên màn hình mẫu. Cần thử với người dùng để biết họ tìm nhanh hơn bao nhiêu.
 - Bộ chọn nhà giữ vị trí trên cùng. Với một phòng, dùng tên phòng làm tiêu đề, đặt số thiết bị và vai trò ngay dưới. Với nhiều phòng, giữ dải lọc phòng. Chuông thông báo và hồ sơ nằm cùng hàng khi đủ chỗ.
 - Hai thẻ ngữ cảnh hiện trọn hàng. Hình sách mở và nút nguồn phân biệt Đọc sách với Tắt tất cả. Chữ trạng thái và vị trí công tắc giúp phân biệt bật, tắt dù thiếu màu.
-- Thẻ thời tiết nằm sau các điều khiển. Khi chưa có quyền vị trí, hiển thị lý do và giữ nút làm mới. Chỉ yêu cầu quyền khi người dùng bấm nút này. Khi đã có quyền, thẻ tự cập nhật.
+- Thẻ thời tiết nằm sau các điều khiển. Khi chưa có quyền vị trí, thẻ hiển thị lý do và giữ nút làm mới. Chỉ yêu cầu quyền khi người dùng bấm nút này. Nếu hệ thống không trả lời bước kiểm tra trong 5 giây, thẻ hiện “Không rõ vị trí” và cho thử lại. Khi đã có quyền, thẻ tự cập nhật.
 
 ## 2. Giữ đúng biểu tượng từ lúc chọn đến lúc ra lệnh
 
@@ -59,9 +59,11 @@ Trên giả lập Android 14 ở 60 Hz, đã kiểm tra **240 thao tác, 8.622 k
 | Chạm tab | 26,9% | **17,6%** | Tỷ lệ vượt chu kỳ giảm nhưng p95 khâu vẽ gần như cũ. Kiểm tra độ trễ lần chạm đầu. |
 | Vuốt trang | 23,1% | **24,4%** | Chưa có bằng chứng vuốt mượt hơn. Ưu tiên kiểm tra riêng thao tác này trước khi phát hành. |
 
-**Ưu tiên kỹ thuật tiếp theo là vuốt trang.** Trong phép đo chính, p95 khâu vẽ khi vuốt tăng từ 17,96 lên 23,63 ms. Hẹn giờ cải thiện rõ hơn, nhưng cả bốn thao tác đều còn vượt mục tiêu. [Xem từng lượt, điều kiện chạy và cách tính](do-luong.md). Kết quả chỉ áp dụng cho cấu hình giả lập này.
+**Ưu tiên kỹ thuật tiếp theo là vuốt trang.** Trong phép đo chính, p95 khâu vẽ khi vuốt tăng từ 17,96 lên 23,63 ms. Khi [đảo thứ tự chạy ở 64 lần vuốt bổ sung](do-luong.md#dao-thu-tu), bản chạy sau có p95 vẽ thấp hơn ở cả bốn cặp. Chưa thể kết luận giao diện nào vuốt mượt hơn. Hẹn giờ cải thiện rõ hơn, nhưng cả bốn thao tác đều còn vượt mục tiêu. [Xem từng lượt, điều kiện chạy và cách tính](do-luong.md). Kết quả chỉ áp dụng cho cấu hình giả lập này.
 
 ## 6. Thứ tự thực hiện tiếp
+
+**Cần xử lý trước khi phát hành.** Khi ngắt luồng báo trạng thái, nhãn Hub chuyển sang Ngoại tuyến nhưng hai thẻ vẫn hiện quạt BẬT, đèn TẮT. [Ảnh kiểm tra mất kết nối](anh.md#ngoai-tuyen) cho thấy vì sao phải phân biệt giá trị gần nhất với trạng thái vừa được xác nhận.
 
 | Ưu tiên | Phạm vi | Điều kiện để đi tiếp |
 | --- | --- | --- |

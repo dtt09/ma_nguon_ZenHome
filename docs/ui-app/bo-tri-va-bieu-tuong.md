@@ -35,6 +35,8 @@ Dùng cùng họ nét Lucide đã có trong app. Ưu tiên hình dạng dễ nh�
 
 ## Kiểm tra trước khi mở rộng
 
+Đã kiểm tra cây trợ năng Android ở 360 dp, nền sáng, chữ 100%. Hai thẻ có nhãn “Đọc sách Đã chia sẻ 2 thao tác” và “Tắt tất cả Đã chia sẻ 2 thao tác”. Mỗi nút tùy chọn có tên riêng gắn với tên cảnh. Hai nút này và chuông thông báo đều có vùng chạm 96 × 96 px, tương đương 48 × 48 dp ở mật độ 320 dpi. Cần thử thêm thứ tự đọc và thao tác thực tế bằng TalkBack.
+
 - **Không dựa vào màu.** Bật thang xám, chọn đúng quạt, phân biệt đang bật với đang tắt, nhận ra thao tác sắp gửi. Lặp lại với nền tối và TalkBack.
 - **Không gửi nhầm.** Kiểm tra menu, kéo thả và vuốt chuyển trang với 1, 2, 3 và 12 cảnh. Mỗi lần sắp xếp chỉ thay thứ tự một lần. Mọi lần mở menu phải có 0 lệnh điều khiển.
 - **Chữ lớn và tên gần giống.** Thử “Đèn phòng ngủ bên trái” và “Đèn phòng ngủ bên phải”, tên phòng tùy chỉnh, 320 dp ở 130% và 200%. Kiểm tra dòng cuối có thể cuộn qua thanh điều hướng và bàn phím.

@@ -102,4 +102,16 @@
 | --- | --- | --- |
 | <img src="images/new-book-selected.png" width="230" alt="Sách mở có viền chọn và nhãn Đọc sách"> | <img src="images/new-scene-lamp.png" width="230" alt="Bỏ qua quạt, bật đèn, bộ đếm báo một trong hai thiết bị"> | <img src="images/new-more-timer.png" width="230" alt="Bốn mốc nhanh và chín mốc mở rộng tới 12 giờ"> |
 
+<a id="ngoai-tuyen"></a>
+
+## Khi Hub chuyển sang ngoại tuyến
+
+| Đang nhận trạng thái | Đã ngắt luồng trạng thái |
+| --- | --- |
+| <img src="images/new-home.png" width="270" alt="Hub trực tuyến, quạt bật và đèn tắt"> | <img src="images/new-offline-home.png" width="270" alt="Hub báo ngoại tuyến nhưng thẻ vẫn ghi quạt bật, đèn tắt"> |
+
+Sau khi dừng luồng báo trạng thái của Hub mẫu và đợi đến khi nhãn chuyển sang Ngoại tuyến, hai thẻ vẫn hiển thị BẬT và TẮT với cách trình bày cũ. Trong cây trợ năng Android, hai thẻ vẫn nhận chạm. Thử nghiệm này không phát lệnh và không xác định khả năng giao lệnh qua kênh khác.
+
+**Việc cần làm trước khi phát hành** là xác định kênh nào còn xác nhận được trạng thái. Nếu dữ liệu đã cũ, ghi “Lần cuối ghi nhận” cùng thời điểm, hoặc “Chưa rõ” khi chưa từng nhận phản hồi. Khi có đường điều khiển hợp lệ, phân biệt “Đang gửi” với trạng thái đã xác nhận. Kiểm thử riêng mất mạng toàn bộ, còn mạng nội bộ và kết nối lại sau khi hết thời gian chờ.
+
 [Quay về kế hoạch](README.md) · [Bố trí và biểu tượng](bo-tri-va-bieu-tuong.md) · [Số đo](do-luong.md)

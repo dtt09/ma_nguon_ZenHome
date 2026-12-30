@@ -33,7 +33,7 @@
     main { width: min(1080px, 100%); margin: auto; padding: 25px clamp(16px, 4vw, 44px) 32px }
     header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; border-bottom: 1px solid var(--line); padding-bottom: 16px }
     header strong { color: var(--accent); font-size: 21px; letter-spacing: -.7px }
-    h1 { font-size: clamp(24px, 3.2vw, 32px); line-height: 1.23; letter-spacing: -.85px; margin: 20px 0 14px }
+    h1 { font-size: clamp(24px, 3.2vw, 32px); line-height: 1.23; letter-spacing: -.85px; margin: 20px 0 14px; text-wrap: balance }
     h2 { margin: 0 0 10px; font-size: 17px; line-height: 1.4 }
     p, figure { margin: 0 }
     p, header span, small { color: var(--sub) }
@@ -55,6 +55,8 @@
     .copy p + p { margin-top: 13px }
     .copy a, footer a { color: var(--accent); text-underline-offset: 3px }
     .copy a { display: inline-block; margin-top: 20px; font-weight: 600 }
+    #examples { display: grid; gap: 5px; margin-top: 16px }
+    #examples a { margin: 0; padding-block: 4px }
     footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px }
     .mobile { display: none }
     @media (max-width: 820px) {
@@ -80,6 +82,7 @@
   <main>
     <header><strong>ZenHome</strong><span>Ảnh chụp từ giả lập Android 14 · Nhà mẫu</span></header>
     <h1>So sánh bố trí và biểu tượng</h1>
+    <noscript><p><a href="anh.md">Xem danh sách ảnh trước và sau</a></p></noscript>
     <div class="toolbar">
       <div class="switch" id="screens" role="group" aria-label="Màn hình">
         <button type="button" data-page="home" aria-pressed="true">Trang chủ</button>
@@ -97,19 +100,20 @@
       <figure class="main">
         <figcaption>Bản gốc</figcaption>
         <a href="images/main-home.png" target="_blank" rel="noopener">
-          <img src="images/main-home.png" width="720" height="1520" alt="Trang chủ bản gốc">
+          <img width="720" height="1520" alt="Trang chủ bản gốc">
         </a>
       </figure>
       <figure class="new">
         <figcaption class="proposed">Bản thử</figcaption>
         <a href="images/new-home.png" target="_blank" rel="noopener">
-          <img src="images/new-home.png" width="720" height="1520" alt="Trang chủ bản thử">
+          <img width="720" height="1520" alt="Trang chủ bản thử">
         </a>
       </figure>
       <div class="copy" aria-live="polite" aria-atomic="true">
         <h2 id="heading"></h2>
         <p id="finding"></p>
         <p id="decision"></p>
+        <div id="examples"></div>
         <a href="bo-tri-va-bieu-tuong.md">Quy tắc bố trí và biểu tượng</a>
       </div>
     </section>
@@ -146,6 +150,12 @@
       'large-timer': ['Đọc trọn tên chức năng', 'Nhãn Tự động hóa bị rút gọn và tiêu đề đếm ngược tràn mép phải ở cỡ chữ 200%.', 'Xếp hai mục Tiện ích theo chiều dọc. Dùng tiêu đề Hẹn giờ ngắn và giữ đủ tên quạt cùng phòng.']
     };
     const display = document.getElementById('display');
+    const examples = {
+      home: [['new-offline-home', 'Xem khi Hub ngoại tuyến']],
+      scenes: [['new-book-selected', 'Xem hình Đọc sách được chọn']],
+      create: [['new-book-selected', 'Xem hình Đọc sách được chọn'], ['new-scene-lamp', 'Xem cảnh chỉ bật đèn']],
+      timer: [['new-more-timer', 'Xem đủ 13 mốc thời lượng']]
+    };
     const view = document.getElementById('comparison');
     const buttons = document.querySelectorAll('#screens button');
     const panes = document.querySelectorAll('#panes button');
@@ -170,6 +180,14 @@
       ['heading', 'finding', 'decision'].forEach((id, i) => {
         document.getElementById(id).textContent = notes[file][i];
       });
+      document.getElementById('examples').replaceChildren(...examples[current].map(([file, text]) => {
+        const anchor = document.createElement('a');
+        anchor.href = 'images/' + file + '.png';
+        anchor.target = '_blank';
+        anchor.rel = 'noopener';
+        anchor.textContent = text;
+        return anchor;
+      }));
       history.replaceState(null, '', '#' + current + '/' + mode);
     }
 
@@ -188,8 +206,12 @@
       for (const other of panes) other.setAttribute('aria-pressed', other === button);
     });
     display.addEventListener('change', render);
-    const [page, mode] = location.hash.slice(1).split('/');
-    selectPage(Object.hasOwn(groups, page) ? page : 'home', mode);
+    function readHash() {
+      const [page, mode] = location.hash.slice(1).split('/');
+      selectPage(Object.hasOwn(groups, page) ? page : 'home', mode);
+    }
+    window.addEventListener('hashchange', readHash);
+    readHash();
   </script>
 </body>
 </html>
