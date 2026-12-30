@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>ZenHome · Đối chiếu giao diện</title>
+  <style>
+    :root {
+      --paper: #f3f6f5;
+      --ink: #122e32;
+      --sub: #446064;
+      --line: #cfdcda;
+      --surface: #fff;
+      --accent: #006b61;
+      --active: #d4ede6;
+      --ring: #1467bd;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #0b191f;
+        --ink: #e7f7f5;
+        --sub: #b1c9c8;
+        --line: #395052;
+        --surface: #11282f;
+        --accent: #77ddca;
+        --active: #153f3e;
+        --ring: #90c9ff;
+      }
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.55 system-ui, sans-serif }
+    main { width: min(1080px, 100%); margin: auto; padding: 25px clamp(16px, 4vw, 44px) 32px }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; border-bottom: 1px solid var(--line); padding-bottom: 16px }
+    header strong { color: var(--accent); font-size: 21px; letter-spacing: -.7px }
+    h1 { font-size: clamp(24px, 3.2vw, 32px); line-height: 1.23; letter-spacing: -.85px; margin: 20px 0 14px }
+    h2 { margin: 0 0 10px; font-size: 17px; line-height: 1.4 }
+    p, figure { margin: 0 }
+    p, header span, small { color: var(--sub) }
+    header span, small { font-size: 13px }
+    .toolbar, .switch { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+    .toolbar { justify-content: space-between; gap: 12px 14px; margin: 16px 0 22px }
+    button, select { cursor: pointer; appearance: auto; min-height: 44px; font: inherit; font-size: 14px; font-weight: 600; padding: 8px 13px; border-radius: 11px; color: inherit; border: 1px solid var(--line); background: var(--surface) }
+    button[aria-pressed="true"] { color: var(--accent); background: var(--active); box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent) }
+    button:hover, select:hover { border-color: var(--accent) }
+    select { max-width: 100%; padding-right: 7px; font-weight: 500 }
+    :focus-visible { outline: 3px solid var(--ring); outline-offset: 3px }
+    .grid { display: grid; grid-template-columns: 1fr 1fr minmax(210px, .94fr); gap: clamp(16px, 2.5vw, 32px); align-items: start }
+    figure { min-width: 0 }
+    figure a { display: block; border-radius: 17px }
+    img { width: 100%; height: auto; display: block; border-radius: 17px; outline: 1px solid var(--line); outline-offset: -1px }
+    figcaption { font-size: 14px; font-weight: 650; margin-bottom: 9px; display: flex; align-items: center; gap: 8px }
+    .proposed { color: var(--accent) }
+    .copy { margin-top: 30px; padding: 17px 0; border-top: 2px solid var(--accent); font-size: 15px }
+    .copy p + p { margin-top: 13px }
+    .copy a, footer a { color: var(--accent); text-underline-offset: 3px }
+    .copy a { display: inline-block; margin-top: 20px; font-weight: 600 }
+    footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px }
+    .mobile { display: none }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+      .copy { grid-column: 1 / -1; margin-top: 0; padding-bottom: 0 }
+    }
+    @media (max-width: 535px) {
+      main { padding-top: 12px }
+      h1 { margin: 14px 0 10px }
+      .grid { grid-template-columns: minmax(0, 1fr) }
+      .mobile { display: flex; margin-bottom: 12px }
+      .grid[data-pane="new"] .main, .grid[data-pane="main"] .new { display: none }
+      figure figcaption { display: none }
+      figure { width: min(100%, 360px); margin: auto }
+      .toolbar .switch { width: 100%; display: grid; grid-template-columns: 1fr 1fr }
+      .toolbar select { width: 100% }
+      .toolbar { margin: 12px 0 }
+      button { padding-inline: 8px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><strong>ZenHome</strong><span>Ảnh chụp từ giả lập Android 14 · Nhà mẫu</span></header>
+    <h1>So sánh bố trí và biểu tượng</h1>
+    <div class="toolbar">
+      <div class="switch" id="screens" role="group" aria-label="Màn hình">
+        <button type="button" data-page="home" aria-pressed="true">Trang chủ</button>
+        <button type="button" data-page="scenes" aria-pressed="false">Ngữ cảnh</button>
+        <button type="button" data-page="create" aria-pressed="false">Chọn biểu tượng</button>
+        <button type="button" data-page="timer" aria-pressed="false">Hẹn giờ</button>
+      </div>
+      <select id="display" aria-label="Kích thước, cỡ chữ và chế độ hiển thị"></select>
+    </div>
+    <div class="switch mobile" id="panes" role="group" aria-label="Phiên bản">
+      <button type="button" data-pane="main" aria-pressed="false">Bản gốc</button>
+      <button type="button" data-pane="new" aria-pressed="true">Bản thử</button>
+    </div>
+    <section class="grid" id="comparison" data-pane="new" aria-label="Ảnh trước và sau">
+      <figure class="main">
+        <figcaption>Bản gốc</figcaption>
+        <a href="images/main-home.png" target="_blank" rel="noopener">
+          <img src="images/main-home.png" width="720" height="1520" alt="Trang chủ bản gốc">
+        </a>
+      </figure>
+      <figure class="new">
+        <figcaption class="proposed">Bản thử</figcaption>
+        <a href="images/new-home.png" target="_blank" rel="noopener">
+          <img src="images/new-home.png" width="720" height="1520" alt="Trang chủ bản thử">
+        </a>
+      </figure>
+      <div class="copy" aria-live="polite" aria-atomic="true">
+        <h2 id="heading"></h2>
+        <p id="finding"></p>
+        <p id="decision"></p>
+        <a href="bo-tri-va-bieu-tuong.md">Quy tắc bố trí và biểu tượng</a>
+      </div>
+    </section>
+    <footer>
+      <small>Chọn ảnh để xem kích thước gốc. Các công tắc trong ảnh chỉ minh họa trạng thái.</small>
+      <small><a href="README.md">Kế hoạch</a> · <a href="doi-chieu.md">Đối chiếu 9 ứng dụng</a> · <a href="do-luong.md">Số đo</a></small>
+    </footer>
+  </main>
+  <script>
+    const displays = {
+      regular: ['360 dp · Chữ 100%', 720, 1520],
+      small: ['320 dp · Chữ 130%', 640, 1280],
+      large: ['320 dp · Chữ 200%', 640, 1280],
+      wide: ['412 dp · Chữ 100%', 824, 1784],
+      dark: ['360 dp · Nền tối', 720, 1520]
+    };
+    const groups = {
+      home: ['regular', 'small', 'large', 'wide', 'dark'],
+      scenes: ['regular'],
+      create: ['regular', 'large'],
+      timer: ['regular', 'small', 'large']
+    };
+    const notes = {
+      home: ['Tìm công tắc ngay khi mở', 'Bản gốc nhắc lại tên nhà và tên phòng ở nhiều vị trí. Quạt và đèn bị đẩy xuống dưới.', 'Bản thử giữ một tiêu đề phòng, đặt trạng thái dưới tên thiết bị và đưa hai cảnh vào trọn một hàng.'],
+      'small-home': ['Ưu tiên thiết bị trên màn hẹp', 'Với chữ 130%, bản gốc dành phần lớn màn đầu cho thông tin chung và thẻ quạt.', 'Rút gọn phần đầu để có thêm chỗ cho thẻ đèn và trạng thái của nó.'],
+      'large-home': ['Đọc trạng thái với chữ lớn', 'Ở mức 200%, cả kết nối Hub và trạng thái quạt đều dễ bị khuất.', 'Tách trạng thái Hub khỏi tên nhà khi thiếu chỗ. Ưu tiên cỡ chữ người dùng đã chọn, chấp nhận cần cuộn thêm.'],
+      'wide-home': ['Giữ cùng thứ tự đọc', 'Khi chiều ngang tăng, mỗi thẻ có thêm chỗ cho tên và công tắc.', 'Căn lưới theo chiều rộng thực tế, giữ các nhóm điều khiển ở cùng thứ tự trên điện thoại nhỏ và lớn.'],
+      'dark-home': ['Đọc được khi giảm màu', 'Ở nền tối, người dùng vẫn cần phân biệt quạt bật, đèn tắt và hai cảnh khác nhau.', 'Kết hợp chữ, vị trí công tắc và hình của từng cảnh. Màu nhấn chỉ bổ sung thông tin.'],
+      scenes: ['Phân biệt chạy và chỉnh sửa', 'Hai thẻ cũ dùng cùng hình lấp lánh. Cạnh phải của thẻ thứ hai bị cắt trên màn hình mẫu.', 'Dùng sách mở và nút nguồn. Dấu ba chấm nằm ở góc riêng. Biểu tượng chia sẻ đi cùng số thao tác.'],
+      create: ['Chọn hình trong một lưới', 'Dải cuộn cũ chỉ lộ một phần lựa chọn. Tên phòng xuất hiện hai lần trong một dòng thiết bị.', 'Hiện 14 hình cùng tên lựa chọn hiện tại. Mỗi thiết bị có ba lệnh rõ ràng, gồm cả Bỏ qua.'],
+      'create-large': ['Giữ chỗ cho nút lưu', 'Chữ lớn khiến tên phần và số lượng chiếm thêm hàng. Dải chọn hình cũ vẫn phải vuốt ngang.', 'Cho các hình xuống hàng theo chiều rộng. Nội dung cuộn dọc, vùng đóng và lưu nằm dưới biểu mẫu.'],
+      timer: ['Đặt đúng thời lượng', 'Quạt bàn từng mang hình máy tính. Mốc 15 và 30 phút xuất hiện hai lần.', 'Giữ hình quạt, đặt bốn mốc thường dùng cạnh nhau và gom chín mốc khác vào nút ba chấm.'],
+      'small-timer': ['Giữ rõ đích điều khiển', 'Ở 130%, tên phòng từng bị cắt giữa chữ. Người dùng có thể chọn nhầm nếu hai phòng đều có quạt.', 'Cho tên thiết bị và phòng xuống dòng. Cỡ chữ và chiều rộng quyết định cách xếp các lựa chọn.'],
+      'large-timer': ['Đọc trọn tên chức năng', 'Nhãn Tự động hóa bị rút gọn và tiêu đề đếm ngược tràn mép phải ở cỡ chữ 200%.', 'Xếp hai mục Tiện ích theo chiều dọc. Dùng tiêu đề Hẹn giờ ngắn và giữ đủ tên quạt cùng phòng.']
+    };
+    const display = document.getElementById('display');
+    const view = document.getElementById('comparison');
+    const buttons = document.querySelectorAll('#screens button');
+    const panes = document.querySelectorAll('#panes button');
+    let current = 'home';
+
+    function render() {
+      const mode = display.value;
+      const key = mode === 'regular' ? current : mode + '-' + current;
+      const file = key === 'large-create' ? 'create-large' : key;
+      const [preset, width, height] = displays[mode];
+      const name = document.querySelector('#screens [aria-pressed="true"]').textContent;
+      for (const side of ['main', 'new']) {
+        const box = view.querySelector('.' + side);
+        const image = box.querySelector('img');
+        const url = 'images/' + side + '-' + file + '.png';
+        image.width = width;
+        image.height = height;
+        image.alt = [name, box.querySelector('figcaption').textContent, preset].join(' · ');
+        image.src = url;
+        box.querySelector('a').href = url;
+      }
+      ['heading', 'finding', 'decision'].forEach((id, i) => {
+        document.getElementById(id).textContent = notes[file][i];
+      });
+      history.replaceState(null, '', '#' + current + '/' + mode);
+    }
+
+    function selectPage(page, preferred) {
+      current = page;
+      for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.page === page);
+      display.replaceChildren(...groups[page].map(key => new Option(displays[key][0], key)));
+      display.disabled = groups[page].length === 1;
+      display.value = groups[page].includes(preferred) ? preferred : 'regular';
+      render();
+    }
+
+    for (const button of buttons) button.addEventListener('click', () => selectPage(button.dataset.page, display.value));
+    for (const button of panes) button.addEventListener('click', () => {
+      view.dataset.pane = button.dataset.pane;
+      for (const other of panes) other.setAttribute('aria-pressed', other === button);
+    });
+    display.addEventListener('change', render);
+    const [page, mode] = location.hash.slice(1).split('/');
+    selectPage(Object.hasOwn(groups, page) ? page : 'home', mode);
+  </script>
+</body>
+</html>
