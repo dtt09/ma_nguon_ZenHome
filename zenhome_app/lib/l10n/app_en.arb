@@ -160,7 +160,7 @@
   "app_title": "Zen Home",
   "no_device": "No devices available.",
   "gps_disabled": "GPS is disabled",
-  "gps_denied": "GPS permission denied",
+  "gps_denied": "Location access not granted",
   "gps_unknown": "Unknown location",
   "error": "Error",
   "completed": "Completed",

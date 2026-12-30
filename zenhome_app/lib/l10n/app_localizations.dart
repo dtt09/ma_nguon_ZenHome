@@ -1061,7 +1061,7 @@ abstract class AppLocalizations {
   /// No description provided for @gps_denied.
   ///
   /// In en, this message translates to:
-  /// **'GPS permission denied'**
+  /// **'Location access not granted'**
   String get gps_denied;
 
   /// No description provided for @gps_unknown.

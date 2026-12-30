@@ -495,7 +495,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get gps_disabled => 'GPS đang tắt';
 
   @override
-  String get gps_denied => 'Bị từ chối quyền GPS';
+  String get gps_denied => 'Chưa cấp quyền vị trí';
 
   @override
   String get gps_unknown => 'Không rõ vị trí';

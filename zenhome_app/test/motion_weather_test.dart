@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:zenhome_app/core/providers/mqtt_provider.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/animations/telegram_theme_transition.dart';
@@ -15,11 +16,164 @@ class _HotRoom extends MqttIndoorTemp {
   String build() => '52.5';
 }
 
+class _LocationStub extends GeolocatorPlatform {
+  bool enabled = true;
+  Completer<bool>? service;
+  int requests = 0;
+  Future<LocationPermission> Function() check = () async =>
+      LocationPermission.denied;
+  Future<LocationPermission> Function() request = () async =>
+      LocationPermission.deniedForever;
+
+  @override
+  Future<bool> isLocationServiceEnabled() =>
+      service?.future ?? Future.value(enabled);
+
+  @override
+  Future<LocationPermission> checkPermission() => check();
+
+  @override
+  Future<LocationPermission> requestPermission() {
+    requests++;
+    return request();
+  }
+}
+
+_LocationStub _stubLocation() {
+  final original = GeolocatorPlatform.instance;
+  final location = _LocationStub();
+  GeolocatorPlatform.instance = location;
+  addTearDown(() => GeolocatorPlatform.instance = original);
+  return location;
+}
+
+Future<_LocationStub> _showWeather(
+  WidgetTester tester, {
+  Completer<bool>? service,
+}) async {
+  final location = _stubLocation()..service = service;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [mqttIndoorTempProvider.overrideWith(_HotRoom.new)],
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        locale: const Locale('vi'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: WeatherCard()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return location;
+}
+
 void main() {
+  testWidgets(
+    'A missing GPS service response never leaves the first screen busy',
+    (tester) async {
+      final service = Completer<bool>();
+      final location = await _showWeather(tester, service: service);
+      expect(find.text('Đang định vị...'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Không rõ vị trí'), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNotNull,
+      );
+      service.complete(false);
+      await tester.pumpAndSettle();
+      expect(location.requests, 0);
+      expect(find.text('Không rõ vị trí'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Only refresh may ask for location and denial allows retry', (
+    tester,
+  ) async {
+    final location = await _showWeather(tester);
+    final refresh = find.byIcon(LucideIcons.refreshCw);
+    expect(location.requests, 0);
+    expect(find.text('Chưa cấp quyền vị trí'), findsOneWidget);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(location.requests, 1);
+    expect(find.text('Chưa cấp quyền vị trí'), findsOneWidget);
+    location.enabled = false;
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('GPS đang tắt'), findsOneWidget);
+    expect(location.requests, 1);
+  });
+
+  testWidgets(
+    'An unanswered permission check unlocks refresh and ignores late replies',
+    (tester) async {
+      final location = await _showWeather(tester);
+      final check = Completer<LocationPermission>();
+      location.check = () => check.future;
+      await tester.tap(find.byIcon(LucideIcons.refreshCw));
+      await tester.pump();
+      expect(find.text('Đang định vị...'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Không rõ vị trí'), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNotNull,
+      );
+      check.complete(LocationPermission.denied);
+      await tester.pumpAndSettle();
+      expect(location.requests, 0);
+      expect(find.text('Không rõ vị trí'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'An unanswered system prompt expires without opening another prompt',
+    (tester) async {
+      final location = await _showWeather(tester);
+      final request = Completer<LocationPermission>();
+      location.request = () => request.future;
+      final refresh = find.byIcon(LucideIcons.refreshCw);
+      await tester.tap(refresh);
+      await tester.pump();
+      await tester.tap(refresh);
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(location.requests, 1);
+      expect(find.text('Chưa cấp quyền vị trí'), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNotNull,
+      );
+      request.complete(LocationPermission.whileInUse);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Leaving the dashboard cancels follow-up permission work', (
+    tester,
+  ) async {
+    final location = await _showWeather(tester);
+    final check = Completer<LocationPermission>();
+    location.check = () => check.future;
+    await tester.tap(find.byIcon(LucideIcons.refreshCw));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    check.complete(LocationPermission.denied);
+    await tester.pumpAndSettle();
+    expect(location.requests, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final compact in [false, true]) {
     testWidgets('Weather readings reflow and settle (compact: $compact)', (
       tester,
     ) async {
+      _stubLocation();
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(compact ? 320 : 430, 840);
       addTearDown(tester.view.resetPhysicalSize);

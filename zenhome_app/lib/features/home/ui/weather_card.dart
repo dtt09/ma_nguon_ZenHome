@@ -20,7 +20,9 @@ class WeatherCard extends StatefulWidget {
 }
 
 class _WeatherCardState extends State<WeatherCard> {
-  String _currentCity = '';
+  static const _lookupTimeout = Duration(seconds: 5);
+  String? _city;
+  String _status = 'fetching_gps';
   String _outdoorTemp = '--';
   bool _isLoading = false;
 
@@ -28,95 +30,99 @@ class _WeatherCardState extends State<WeatherCard> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        setState(() {
-          _currentCity = context.tr('fetching_gps');
-        });
-        _getWeatherFromGPS();
-      }
+      if (mounted) _getWeatherFromGPS();
     });
   }
 
-  Future<void> _getWeatherFromGPS() async {
+  Future<void> _getWeatherFromGPS({bool requestAccess = false}) async {
     if (_isLoading) return;
-    setState(() => _isLoading = true);
-
+    setState(() {
+      _isLoading = true;
+      _city = null;
+      _outdoorTemp = '--';
+      _status = 'fetching_gps';
+    });
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) {
-          setState(() {
-            _currentCity = context.tr('gps_disabled');
-            _isLoading = false;
-          });
-        }
+      final enabled = await Geolocator.isLocationServiceEnabled().timeout(
+        _lookupTimeout,
+      );
+      if (!mounted) return;
+      if (!enabled) {
+        _status = 'gps_disabled';
         return;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (mounted) {
-          setState(() {
-            _currentCity = context.tr('gps_denied');
-            _isLoading = false;
-          });
+      // A passive card may use an existing grant. Only an explicit refresh
+      // can launch the OS permission dialog.
+      var permission = await Geolocator.checkPermission().timeout(
+        _lookupTimeout,
+      );
+      if (!mounted) return;
+      if (requestAccess && permission == LocationPermission.denied) {
+        try {
+          permission = await Geolocator.requestPermission().timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => LocationPermission.denied,
+          );
+        } on Exception {
+          permission = LocationPermission.denied;
         }
+        if (!mounted) return;
+      }
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        _status = 'gps_denied';
         return;
       }
 
-      Position position = await Geolocator.getCurrentPosition(
+      final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 5),
+          timeLimit: _lookupTimeout,
         ),
-      );
-
+      ).timeout(_lookupTimeout);
       if (!mounted) return;
-      String unknownLoc = context.tr('gps_unknown');
+
+      String? city;
       try {
-        List<geocoding.Placemark> placemarks = await geocoding
-            .placemarkFromCoordinates(position.latitude, position.longitude);
-        if (placemarks.isNotEmpty) {
-          geocoding.Placemark place = placemarks[0];
-          String loc =
-              place.locality ??
-              place.subAdministrativeArea ??
-              place.administrativeArea ??
-              unknownLoc;
-          if (loc.isEmpty) loc = unknownLoc;
-          if (mounted) setState(() => _currentCity = loc);
-        } else if (mounted) {
-          setState(() => _currentCity = unknownLoc);
+        final places = await geocoding
+            .placemarkFromCoordinates(position.latitude, position.longitude)
+            .timeout(_lookupTimeout);
+        if (places.isNotEmpty) {
+          final place = places.first;
+          city =
+              [
+                    place.locality,
+                    place.subAdministrativeArea,
+                    place.administrativeArea,
+                  ]
+                  .whereType<String>()
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .firstOrNull;
         }
-      } catch (e) {
-        if (mounted) setState(() => _currentCity = unknownLoc);
+      } on Exception {
+        // The forecast can still use coordinates without a locality name.
       }
+      if (!mounted) return;
+      setState(() {
+        _city = city;
+        _status = 'gps_unknown';
+      });
 
       final url = Uri.parse(
         'https://api.open-meteo.com/v1/forecast?latitude=${position.latitude}&longitude=${position.longitude}&current_weather=true',
       );
-      final response = await http.get(url).timeout(const Duration(seconds: 5));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (mounted) {
-          setState(() {
-            _outdoorTemp = '${data['current_weather']['temperature'].round()}';
-          });
+      final response = await http.get(url).timeout(_lookupTimeout);
+      if (mounted && response.statusCode == 200) {
+        if (jsonDecode(response.body) case {
+          'current_weather': {'temperature': num temp},
+        } when temp.isFinite) {
+          setState(() => _outdoorTemp = temp.round().toString());
         }
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _outdoorTemp = '--';
-          if (_currentCity == context.tr('fetching_gps')) {
-            _currentCity = context.tr('gps_unknown');
-          }
-        });
-      }
+    } on Exception {
+      _status = 'gps_unknown';
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -140,13 +146,18 @@ class _WeatherCardState extends State<WeatherCard> {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(_currentCity, style: theme.textTheme.bodyMedium),
+                child: Text(
+                  _city ?? context.tr(_status),
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
               IconButton(
                 tooltip: MaterialLocalizations.of(
                   context,
                 ).refreshIndicatorSemanticLabel,
-                onPressed: _isLoading ? null : _getWeatherFromGPS,
+                onPressed: _isLoading
+                    ? null
+                    : () => _getWeatherFromGPS(requestAccess: true),
                 icon: AnimatedRotation(
                   turns: _isLoading ? 0.5 : 0,
                   duration: MediaQuery.disableAnimationsOf(context)
@@ -246,7 +257,7 @@ class _TemperatureReading extends StatelessWidget {
             if (warning)
               Icon(LucideIcons.triangleAlert, size: 16, color: color),
           ],
-        )
+        ),
       ],
     );
   }

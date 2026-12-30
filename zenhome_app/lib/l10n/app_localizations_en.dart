@@ -495,7 +495,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gps_disabled => 'GPS is disabled';
 
   @override
-  String get gps_denied => 'GPS permission denied';
+  String get gps_denied => 'Location access not granted';
 
   @override
   String get gps_unknown => 'Unknown location';

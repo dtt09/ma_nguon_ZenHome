@@ -160,7 +160,7 @@
   "app_title": "Nhà Thông Minh",
   "no_device": "Chưa có thiết bị nào.",
   "gps_disabled": "GPS đang tắt",
-  "gps_denied": "Bị từ chối quyền GPS",
+  "gps_denied": "Chưa cấp quyền vị trí",
   "gps_unknown": "Không rõ vị trí",
   "error": "Lỗi",
   "completed": "Hoàn thành",
