@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'zen_system_bars.dart';
+
 part 'zen_tokens.dart';
 
 /// Persisted by enum name. Keep names and keys stable across upgrades.
@@ -537,6 +539,7 @@ class AppTheme {
       iconTheme: IconThemeData(color: c.textPrimary, size: 24),
       primaryIconTheme: IconThemeData(color: c.textPrimary, size: 24),
       appBarTheme: AppBarThemeData(
+        systemOverlayStyle: ZenSystemBars.styleFor(brightness),
         centerTitle: false,
         backgroundColor: c.canvas,
         surfaceTintColor: Colors.transparent,

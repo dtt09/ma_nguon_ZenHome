@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -106,14 +108,36 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
+        keepBarsTransparent()
+        // Set icon contrast for the launch frame. Flutter owns it afterwards,
+        // including when the selected app theme differs from the system theme.
+        val lightSurface = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
+            Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightSurface
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                isAppearanceLightNavigationBars = lightSurface
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { splashScreenView ->
                 splashScreenView.remove()
             }
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        // Flutter's platform plugin restores its legacy layout on resume,
+        // while SystemUiMode.edgeToEdge is a no-op before Android 10.
+        restoreLegacyEdgeLayout()
+    }
+
+    private fun restoreLegacyEdgeLayout() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // This adds the three layout flags without hiding any system UI
+            // or overwriting the icon brightness chosen by Flutter.
+            WindowCompat.setDecorFitsSystemWindows(window, false)
         }
     }
 
@@ -140,7 +164,34 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
         super.onWindowFocusChanged(hasFocus)
         // An in-app dialog can briefly move focus away while the activity is
         // still visible. Keep the same preference across that transition.
-        if (resumed && hasFocus) updateRefreshPreference()
+        if (resumed && hasFocus) {
+            restoreLegacyEdgeLayout()
+            keepBarsTransparent()
+            updateRefreshPreference()
+        }
+    }
+
+    // Older ROMs can restore a black strip or hairline after the IME or
+    // another activity loses focus. Never hide the user's navigation buttons.
+    @Suppress("DEPRECATION")
+    private fun keepBarsTransparent() {
+        if (Build.VERSION.SDK_INT < 35 || applicationInfo.targetSdkVersion < 35) {
+            if (window.statusBarColor != Color.TRANSPARENT) {
+                window.statusBarColor = Color.TRANSPARENT
+            }
+            if (window.navigationBarColor != Color.TRANSPARENT) {
+                window.navigationBarColor = Color.TRANSPARENT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                window.navigationBarDividerColor != Color.TRANSPARENT
+            ) {
+                window.navigationBarDividerColor = Color.TRANSPARENT
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (window.isNavigationBarContrastEnforced) window.isNavigationBarContrastEnforced = false
+            if (window.isStatusBarContrastEnforced) window.isStatusBarContrastEnforced = false
+        }
     }
 
     override fun onDisplayChanged(displayId: Int) = updateRefreshPreference()

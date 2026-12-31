@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:zenhome_app/core/providers/theme_provider.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
+import 'package:zenhome_app/core/theme/zen_system_bars.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -88,12 +89,7 @@ void main() async {
     }
   }
   
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarDividerColor: Colors.transparent,
-    statusBarColor: Colors.transparent,
-  ));
+  ZenSystemBars.initialize();
   
 
   final container = ProviderContainer();
@@ -247,9 +243,11 @@ class ZenHomeApp extends ConsumerWidget {
       theme: AppTheme.getLightTheme(currentPreset),
       darkTheme: AppTheme.getDarkTheme(currentPreset),
       builder: (context, child) {
-        return ConnectivityBannerWrapper(
-          child: TelegramThemeTransition(
-            child: child ?? const SizedBox(),
+        return ZenSystemBars(
+          child: ConnectivityBannerWrapper(
+            child: TelegramThemeTransition(
+              child: child ?? const SizedBox(),
+            ),
           ),
         );
       },
