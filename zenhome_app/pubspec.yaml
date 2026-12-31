@@ -61,7 +61,20 @@ flutter:
   uses-material-design: true
   generate: true
 
+  fonts:
+    - family: Be Vietnam Pro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700
+
   assets:
+    - assets/fonts/OFL.txt
     - public/lucide-license.txt
     - public/zenhome_logo_real.png
     - public/zenhome_logo_padded.png
