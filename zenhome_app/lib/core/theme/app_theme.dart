@@ -1,387 +1,167 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Danh sách 6 Chủ đề Đẳng cấp (Zen Luxury Color Presets)
+part 'zen_tokens.dart';
+
+/// Persisted by enum name. Keep names and keys stable across upgrades.
 enum AppThemePreset {
-  emeraldZen,        // Ngọc Lục Bảo Hoàng Gia (Zen Teal - Mặc định)
-  midnightSapphire,  // Lam Biển Sâu Sapphire
-  amethystTwilight,  // Thạch Anh Tím Hoàng Hôn
-  champagneGold,     // Hoàng Kim Hổ Phách Sang Trọng
-  rubyCoral,         // Hồng Ngọc San Hô Tinh Tế
-  obsidianCyber,     // Titanium Công Nghệ Tối Giản
+  emeraldZen,
+  midnightSapphire,
+  amethystTwilight,
+  champagneGold,
+  rubyCoral,
+  obsidianCyber,
 }
 
-/// Cấu hình chi tiết cho từng Theme Preset
+@immutable
 class ThemePresetConfig {
   final AppThemePreset preset;
-  final String key;
-  final String titleVi;
-  final String titleEn;
-  final Color primary;
-  final Color primaryDark;
-  final Color primaryLight;
-  final Color primaryAccent;
-  final LinearGradient brandHero;
-  final LinearGradient navPillGradient;
-  final Color previewColor;
+  final String key, titleVi, titleEn;
   final IconData icon;
-
-  // Anti-Collision Dynamic Semantic Tokens (Cảnh báo không bao giờ trùng màu chủ đề)
-  final Color danger;
-  final Color dangerLight;
-  final LinearGradient dangerGradient;
-  final Color warning;
-  final Color warningLight;
-  final LinearGradient warningGradient;
-  final Color success;
-  final Color successLight;
-  final LinearGradient successGradient;
-  final Color info;
-  final Color infoLight;
-  final LinearGradient infoGradient;
-  final Color offline;
-
+  final ZenAccent light, dark;
   const ThemePresetConfig({
     required this.preset,
     required this.key,
     required this.titleVi,
     required this.titleEn,
-    required this.primary,
-    required this.primaryDark,
-    required this.primaryLight,
-    required this.primaryAccent,
-    required this.brandHero,
-    required this.navPillGradient,
-    required this.previewColor,
     required this.icon,
-    required this.danger,
-    required this.dangerLight,
-    required this.dangerGradient,
-    required this.warning,
-    required this.warningLight,
-    required this.warningGradient,
-    required this.success,
-    required this.successLight,
-    required this.successGradient,
-    required this.info,
-    required this.infoLight,
-    required this.infoGradient,
-    required this.offline,
+    required this.light,
+    required this.dark,
   });
-
-  static const List<ThemePresetConfig> presets = [
+  Color get previewColor => light.primary;
+  Color get primary => light.primary;
+  Color get primaryDark => light.pressed;
+  Color get primaryLight => dark.primary;
+  Color get primaryAccent => dark.onSoft;
+  LinearGradient get brandHero => LinearGradient(colors: [primary, primary]);
+  static const presets = <ThemePresetConfig>[
     ThemePresetConfig(
       preset: AppThemePreset.emeraldZen,
       key: 'theme_preset_emerald',
-      titleVi: 'Ngọc Lục Bảo Zen',
-      titleEn: 'Emerald Zen',
-      primary: Color(0xFF0D9488),          // Royal Emerald Teal
-      primaryDark: Color(0xFF042F2E),
-      primaryLight: Color(0xFF14B8A6),
-      primaryAccent: Color(0xFF2DD4BF),
-      previewColor: Color(0xFF0D9488),
+      titleVi: 'Ngọc lục bảo',
+      titleEn: 'Emerald',
       icon: LucideIcons.flower2,
-      brandHero: LinearGradient(
-        colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFF0B7469),
+        Color(0xFF095C53),
+        Color(0xFFE4F2F0),
+        Color(0xFF095C53),
+        Color(0xFF96C8C1),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFF33C2B0),
+        Color(0xFF24A897),
+        Color(0xFF122B29),
+        Color(0xFF5CE0CF),
+        Color(0xFF1F5E57),
       ),
-      // Anti-Collision Semantic Tokens: Success shifts to Vivid Matrix Lime (distinguishes from Teal)
-      danger: Color(0xFFF43F5E),
-      dangerLight: Color(0xFFFB7185),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFE11D48), Color(0xFFF43F5E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFF59E0B),
-      warningLight: Color(0xFFFCD34D),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF00E676),
-      successLight: Color(0xFF69F0AE),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF00C853), Color(0xFF00E676)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF0284C7),
-      infoLight: Color(0xFF38BDF8),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0369A1), Color(0xFF0284C7)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
     ThemePresetConfig(
       preset: AppThemePreset.midnightSapphire,
       key: 'theme_preset_sapphire',
-      titleVi: 'Lam Biển Sapphire',
-      titleEn: 'Midnight Sapphire',
-      primary: Color(0xFF2563EB),          // Royal Electric Blue
-      primaryDark: Color(0xFF1E3A8A),
-      primaryLight: Color(0xFF3B82F6),
-      primaryAccent: Color(0xFF60A5FA),
-      previewColor: Color(0xFF2563EB),
+      titleVi: 'Lam Sapphire',
+      titleEn: 'Sapphire',
       icon: LucideIcons.droplet,
-      brandHero: LinearGradient(
-        colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFF205C94),
+        Color(0xFF194A77),
+        Color(0xFFE6F1FC),
+        Color(0xFF1C4A75),
+        Color(0xFF9EC1E8),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFF76B7F4),
+        Color(0xFF5D9CDC),
+        Color(0xFF12273E),
+        Color(0xFF9DCEFF),
+        Color(0xFF34597C),
       ),
-      // Anti-Collision Semantic Tokens: Info shifts to Glacier Cyan (distinguishes from Sapphire Blue)
-      danger: Color(0xFFEF4444),
-      dangerLight: Color(0xFFF87171),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFDC2626), Color(0xFFEF4444)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFF59E0B),
-      warningLight: Color(0xFFFBBF24),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF10B981),
-      successLight: Color(0xFF34D399),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF059669), Color(0xFF10B981)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF00E5FF),
-      infoLight: Color(0xFF80DEEA),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0097A7), Color(0xFF00E5FF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
     ThemePresetConfig(
       preset: AppThemePreset.amethystTwilight,
       key: 'theme_preset_amethyst',
-      titleVi: 'Thạch Anh Tím',
-      titleEn: 'Amethyst Twilight',
-      primary: Color(0xFF7C3AED),          // Mystic Amethyst Violet
-      primaryDark: Color(0xFF4C1D95),
-      primaryLight: Color(0xFF8B5CF6),
-      primaryAccent: Color(0xFFA78BFA),
-      previewColor: Color(0xFF7C3AED),
+      titleVi: 'Thạch anh',
+      titleEn: 'Amethyst',
       icon: LucideIcons.sparkles,
-      brandHero: LinearGradient(
-        colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFF674599),
+        Color(0xFF513579),
+        Color(0xFFF2ECFA),
+        Color(0xFF53367F),
+        Color(0xFFC7B4E5),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFF6D28D9), Color(0xFF8B5CF6)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFFC1A4F4),
+        Color(0xFFA088DE),
+        Color(0xFF271D3D),
+        Color(0xFFDAC3FF),
+        Color(0xFF654E84),
       ),
-      danger: Color(0xFFF43F5E),
-      dangerLight: Color(0xFFFB7185),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFE11D48), Color(0xFFF43F5E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFF59E0B),
-      warningLight: Color(0xFFFBBF24),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF10B981),
-      successLight: Color(0xFF34D399),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF059669), Color(0xFF10B981)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF06B6D4),
-      infoLight: Color(0xFF67E8F9),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0891B2), Color(0xFF06B6D4)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
     ThemePresetConfig(
       preset: AppThemePreset.champagneGold,
       key: 'theme_preset_gold',
-      titleVi: 'Hoàng Kim Hổ Phách',
-      titleEn: 'Champagne Gold',
-      primary: Color(0xFFD97706),          // Champagne Amber
-      primaryDark: Color(0xFF78350F),
-      primaryLight: Color(0xFFF59E0B),
-      primaryAccent: Color(0xFFFCD34D),
-      previewColor: Color(0xFFF59E0B),
+      titleVi: 'Hổ phách',
+      titleEn: 'Amber',
       icon: LucideIcons.sun,
-      brandHero: LinearGradient(
-        colors: [Color(0xFFB45309), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFF8A540E),
+        Color(0xFF70410B),
+        Color(0xFFFCF1DD),
+        Color(0xFF714008),
+        Color(0xFFE4C18A),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFFB45309), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFFF3BA69),
+        Color(0xFFDBA150),
+        Color(0xFF2C2212),
+        Color(0xFFF9D296),
+        Color(0xFF75552D),
       ),
-      // Anti-Collision Semantic Tokens: Warning shifts to Electric Persimmon Sunset Coral (distinguishes from Gold)
-      danger: Color(0xFFE11D48),
-      dangerLight: Color(0xFFFB7185),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFBE123C), Color(0xFFE11D48)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFFF5722),
-      warningLight: Color(0xFFFF8A65),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFE64A19), Color(0xFFFF5722)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF10B981),
-      successLight: Color(0xFF34D399),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF059669), Color(0xFF10B981)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF0284C7),
-      infoLight: Color(0xFF38BDF8),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0369A1), Color(0xFF0284C7)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
     ThemePresetConfig(
       preset: AppThemePreset.rubyCoral,
       key: 'theme_preset_ruby',
-      titleVi: 'Hồng Ngọc San Hô',
-      titleEn: 'Ruby Coral',
-      primary: Color(0xFFE11D48),          // Passion Ruby Coral
-      primaryDark: Color(0xFF881337),
-      primaryLight: Color(0xFFF43F5E),
-      primaryAccent: Color(0xFFFB7185),
-      previewColor: Color(0xFFF43F5E),
+      titleVi: 'Hồng ngọc',
+      titleEn: 'Ruby',
       icon: LucideIcons.heart,
-      brandHero: LinearGradient(
-        colors: [Color(0xFFBE123C), Color(0xFFF43F5E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFFA3335C),
+        Color(0xFF842349),
+        Color(0xFFFCEBF2),
+        Color(0xFF842349),
+        Color(0xFFE4ADC3),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFFBE123C), Color(0xFFF43F5E)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFFF394B7),
+        Color(0xFFD8739D),
+        Color(0xFF361A27),
+        Color(0xFFFFB7D1),
+        Color(0xFF723B52),
       ),
-      // Anti-Collision Semantic Tokens: Danger shifts to Safety Hazard Flame Orange-Red (distinguishes from Ruby Coral)
-      danger: Color(0xFFFF3D00),
-      dangerLight: Color(0xFFFF6E40),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFDD2C00), Color(0xFFFF5722)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFFFAB00),
-      warningLight: Color(0xFFFFD600),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFFF8F00), Color(0xFFFFAB00)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF00E676),
-      successLight: Color(0xFF69F0AE),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF00C853), Color(0xFF00E676)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF00B0FF),
-      infoLight: Color(0xFF80D8FF),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0091EA), Color(0xFF00B0FF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
     ThemePresetConfig(
       preset: AppThemePreset.obsidianCyber,
       key: 'theme_preset_cyber',
-      titleVi: 'Titanium Công Nghệ',
-      titleEn: 'Titanium Slate',
-      primary: Color(0xFF475569),          // Minimal Titanium Slate
-      primaryDark: Color(0xFF0F172A),
-      primaryLight: Color(0xFF64748B),
-      primaryAccent: Color(0xFF94A3B8),
-      previewColor: Color(0xFF64748B),
+      titleVi: 'Titanium',
+      titleEn: 'Titanium',
       icon: LucideIcons.layers,
-      brandHero: LinearGradient(
-        colors: [Color(0xFF334155), Color(0xFF64748B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      light: ZenAccent(
+        Color(0xFF495D73),
+        Color(0xFF394C62),
+        Color(0xFFE8EEF4),
+        Color(0xFF394C62),
+        Color(0xFFB1C0CF),
       ),
-      navPillGradient: LinearGradient(
-        colors: [Color(0xFF334155), Color(0xFF64748B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+      dark: ZenAccent(
+        Color(0xFFB2C5DB),
+        Color(0xFF92ABC6),
+        Color(0xFF202B39),
+        Color(0xFFD3E1F0),
+        Color(0xFF4B6078),
       ),
-      danger: Color(0xFFEF4444),
-      dangerLight: Color(0xFFF87171),
-      dangerGradient: LinearGradient(
-        colors: [Color(0xFFDC2626), Color(0xFFEF4444)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      warning: Color(0xFFF59E0B),
-      warningLight: Color(0xFFFBBF24),
-      warningGradient: LinearGradient(
-        colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      success: Color(0xFF10B981),
-      successLight: Color(0xFF34D399),
-      successGradient: LinearGradient(
-        colors: [Color(0xFF059669), Color(0xFF10B981)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      info: Color(0xFF0284C7),
-      infoLight: Color(0xFF38BDF8),
-      infoGradient: LinearGradient(
-        colors: [Color(0xFF0369A1), Color(0xFF0284C7)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      offline: Color(0xFF94A3B8),
     ),
   ];
-
   static ThemePresetConfig fromPreset(AppThemePreset preset) {
     return presets.firstWhere(
       (p) => p.preset == preset,
@@ -398,7 +178,7 @@ class ThemePresetConfig {
   }
 }
 
-/// ThemeExtension hỗ trợ truy xuất linh hoạt bảng màu và gradient theo Preset được chọn
+/// Adapter for existing pages. Status colors do not depend on the preset.
 class ZenThemeColorsExtension extends ThemeExtension<ZenThemeColorsExtension> {
   final Color primary;
   final Color primaryDark;
@@ -494,104 +274,89 @@ class ZenThemeColorsExtension extends ThemeExtension<ZenThemeColorsExtension> {
   }
 
   @override
-  ZenThemeColorsExtension lerp(ThemeExtension<ZenThemeColorsExtension>? other, double t) {
+  ZenThemeColorsExtension lerp(
+    ThemeExtension<ZenThemeColorsExtension>? other,
+    double t,
+  ) {
     if (other is! ZenThemeColorsExtension) return this;
     return ZenThemeColorsExtension(
       primary: Color.lerp(primary, other.primary, t)!,
       primaryDark: Color.lerp(primaryDark, other.primaryDark, t)!,
       primaryLight: Color.lerp(primaryLight, other.primaryLight, t)!,
       primaryAccent: Color.lerp(primaryAccent, other.primaryAccent, t)!,
-      brandHero: LinearGradient.lerp(brandHero, other.brandHero, t) ?? brandHero,
-      navPillGradient: LinearGradient.lerp(navPillGradient, other.navPillGradient, t) ?? navPillGradient,
+      brandHero:
+          LinearGradient.lerp(brandHero, other.brandHero, t) ?? brandHero,
+      navPillGradient:
+          LinearGradient.lerp(navPillGradient, other.navPillGradient, t) ??
+          navPillGradient,
       activeGlow: Color.lerp(activeGlow, other.activeGlow, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
       dangerLight: Color.lerp(dangerLight, other.dangerLight, t)!,
-      dangerGradient: LinearGradient.lerp(dangerGradient, other.dangerGradient, t) ?? dangerGradient,
+      dangerGradient:
+          LinearGradient.lerp(dangerGradient, other.dangerGradient, t) ??
+          dangerGradient,
       warning: Color.lerp(warning, other.warning, t)!,
       warningLight: Color.lerp(warningLight, other.warningLight, t)!,
-      warningGradient: LinearGradient.lerp(warningGradient, other.warningGradient, t) ?? warningGradient,
+      warningGradient:
+          LinearGradient.lerp(warningGradient, other.warningGradient, t) ??
+          warningGradient,
       success: Color.lerp(success, other.success, t)!,
       successLight: Color.lerp(successLight, other.successLight, t)!,
-      successGradient: LinearGradient.lerp(successGradient, other.successGradient, t) ?? successGradient,
+      successGradient:
+          LinearGradient.lerp(successGradient, other.successGradient, t) ??
+          successGradient,
       info: Color.lerp(info, other.info, t)!,
       infoLight: Color.lerp(infoLight, other.infoLight, t)!,
-      infoGradient: LinearGradient.lerp(infoGradient, other.infoGradient, t) ?? infoGradient,
+      infoGradient:
+          LinearGradient.lerp(infoGradient, other.infoGradient, t) ??
+          infoGradient,
       offline: Color.lerp(offline, other.offline, t)!,
     );
   }
 }
 
-/// Helper extension trên BuildContext để truy xuất màu chủ đề hiện tại
 extension ZenThemeContext on BuildContext {
-  ZenThemeColorsExtension get zenColors {
-    final ext = Theme.of(this).extension<ZenThemeColorsExtension>();
-    if (ext != null) return ext;
-    final defaultCfg = ThemePresetConfig.presets.first;
-    return ZenThemeColorsExtension(
-      primary: defaultCfg.primary,
-      primaryDark: defaultCfg.primaryDark,
-      primaryLight: defaultCfg.primaryLight,
-      primaryAccent: defaultCfg.primaryAccent,
-      brandHero: defaultCfg.brandHero,
-      navPillGradient: defaultCfg.navPillGradient,
-      activeGlow: defaultCfg.primaryAccent,
-      danger: defaultCfg.danger,
-      dangerLight: defaultCfg.dangerLight,
-      dangerGradient: defaultCfg.dangerGradient,
-      warning: defaultCfg.warning,
-      warningLight: defaultCfg.warningLight,
-      warningGradient: defaultCfg.warningGradient,
-      success: defaultCfg.success,
-      successLight: defaultCfg.successLight,
-      successGradient: defaultCfg.successGradient,
-      info: defaultCfg.info,
-      infoLight: defaultCfg.infoLight,
-      infoGradient: defaultCfg.infoGradient,
-      offline: defaultCfg.offline,
-    );
+  ZenTokens get zenTokens {
+    final theme = Theme.of(this);
+    return theme.extension<ZenTokens>() ??
+        ZenTokens.forTheme(theme.brightness, ThemePresetConfig.presets.first);
   }
+
+  ZenThemeColorsExtension get zenColors =>
+      Theme.of(this).extension<ZenThemeColorsExtension>() ??
+      AppTheme.legacy(zenTokens);
 }
 
-/// Bảng màu & Hệ thống thiết kế chuẩn Zen Luxury Minimalist Smart Home
-/// Phong cách: Obsidian Titanium & Ambient Glassmorphic Luminescence
+/// Legacy aliases retained for modules outside the presentation migration.
 class AppColors {
-  // Brand & Accent Colors mặc định (Emerald Zen)
-  static const Color primary = Color(0xFF0D9488);          // Royal Emerald Teal
-  static const Color primaryDark = Color(0xFF042F2E);      // Midnight Forest Obsidian
-  static const Color primaryLight = Color(0xFF14B8A6);     // Mint Jade Glow
-  static const Color primaryAccent = Color(0xFF2DD4BF);    // Cyber Mint Highlight
-
-  // Functional Accents & Ambient Luminescence
-  static const Color amberGlow = Color(0xFFF59E0B);        // Đèn ấm / Sun Gold
-  static const Color amberDeep = Color(0xFFD97706);
-  static const Color champagneGold = Color(0xFFEAB308);    // Hoàng kim sang trọng
-  static const Color cyanGlow = Color(0xFF06B6D4);         // Quạt / Glacier Breeze
-  static const Color cyanDeep = Color(0xFF0284C7);
-  static const Color emeraldGlow = Color(0xFF10B981);      // Trực tuyến / An toàn
-  static const Color emeraldDeep = Color(0xFF059669);
-  static const Color roseGlow = Color(0xFFF43F5E);         // Cảnh báo / San hô
-  static const Color purpleGlow = Color(0xFF8B5CF6);       // Ngữ cảnh thông minh / Twilight
-  static const Color purpleDeep = Color(0xFF6D28D9);
-
-  // Light Mode Surfaces (Warm Alabaster Silk & Nordic Slate)
-  static const Color lightBg = Color(0xFFF6F8FC);          // Warm Alabaster Silk
-  static const Color lightCard = Color(0xFFFFFFFF);        // Pure Crisp White
-  static const Color lightCardElevated = Color(0xFFF1F5F9);// Subtle Layer Card
-  static const Color lightCardBorder = Color(0xFFCBD5E1);  // High-Contrast Sharp Defined Border (Slate 300)
-  static const Color lightText = Color(0xFF0F172A);        // Slate 900 - High-Contrast Deep Black
-  static const Color lightTextMuted = Color(0xFF475569);   // Slate 600 - WCAG AAA Compliant Readable Muted Text
-
-  // Dark Mode Surfaces (Deep Obsidian Titanium - Clean Slate Grey, Zero Purple Haze)
-  static const Color darkBg = Color(0xFF070A12);          // Deep Obsidian Night
-  static const Color darkCard = Color(0xFF0F1626);        // Titanium Surface
-  static const Color darkCardElevated = Color(0xFF162035);// Higher Layer Floating Card
-  static const Color darkCardBorder = Color(0x1FFFFFFF);   // Muted 12% Hairline Border
-  static const Color darkText = Color(0xFFF8FAFC);        // Slate 50 - Crisp High-Readability Text
-  static const Color darkTextMuted = Color(0xFF94A3B8);   // Slate 400 - Clear Readable Silver Muted Text
-
-  // Luxury Ambient Gradients
+  static const Color primary = Color(0xFF0B7469);
+  static const Color primaryDark = Color(0xFF095C53);
+  static const Color primaryLight = Color(0xFF33C2B0);
+  static const Color primaryAccent = Color(0xFF5CE0CF);
+  static const Color amberGlow = Color(0xFF9A4E09);
+  static const Color amberDeep = Color(0xFF8A5100);
+  static const Color champagneGold = Color(0xFF8A540E);
+  static const Color cyanGlow = Color(0xFF11698E);
+  static const Color cyanDeep = Color(0xFF175C8A);
+  static const Color emeraldGlow = Color(0xFF146B4F);
+  static const Color emeraldDeep = Color(0xFF095C53);
+  static const Color roseGlow = Color(0xFFB4232E);
+  static const Color purpleGlow = Color(0xFF5B459E);
+  static const Color purpleDeep = Color(0xFF4D43A6);
+  static const Color lightBg = Color(0xFFF4F2EE);
+  static const Color lightCard = Color(0xFFFFFFFF);
+  static const Color lightCardElevated = Color(0xFFFAF9F7);
+  static const Color lightCardBorder = Color(0xFFE2DDD5);
+  static const Color lightText = Color(0xFF141918);
+  static const Color lightTextMuted = Color(0xFF596360);
+  static const Color darkBg = Color(0xFF0B0F14);
+  static const Color darkCard = Color(0xFF141B24);
+  static const Color darkCardElevated = Color(0xFF1C2531);
+  static const Color darkCardBorder = Color(0xFF26303D);
+  static const Color darkText = Color(0xFFF0F3F6);
+  static const Color darkTextMuted = Color(0xFFA8B3C1);
   static const LinearGradient brandHero = LinearGradient(
-    colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+    colors: [Color(0xFF0B7469), Color(0xFF095C53)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -603,7 +368,7 @@ class AppColors {
   );
 
   static const LinearGradient weatherDay = LinearGradient(
-    colors: [Color(0xFF0284C7), Color(0xFF0D9488)],
+    colors: [Color(0xFF0284C7), Color(0xFF0B7469)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -627,311 +392,240 @@ class AppColors {
   );
 
   static const LinearGradient deviceDefaultOn = LinearGradient(
-    colors: [Color(0xFF0D9488), Color(0xFF10B981)],
+    colors: [Color(0xFF0B7469), Color(0xFF10B981)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient navPillGradient = LinearGradient(
-    colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+    colors: [Color(0xFF0B7469), Color(0xFF095C53)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 }
 
 class AppTheme {
-  static ThemeData get lightTheme => getLightTheme(AppThemePreset.emeraldZen);
-  static ThemeData get darkTheme => getDarkTheme(AppThemePreset.emeraldZen);
+  static const font = 'Be Vietnam Pro';
+  static const fallback = ['Inter', 'Roboto', 'sans-serif'];
+  static ThemeData get lightTheme => getLightTheme();
+  static ThemeData get darkTheme => getDarkTheme();
+  static ThemeData getLightTheme([
+    AppThemePreset preset = AppThemePreset.emeraldZen,
+  ]) => _get(Brightness.light, preset);
+  static ThemeData getDarkTheme([
+    AppThemePreset preset = AppThemePreset.emeraldZen,
+  ]) => _get(Brightness.dark, preset);
 
-  static ThemeData getLightTheme([AppThemePreset preset = AppThemePreset.emeraldZen]) {
-    final cfg = ThemePresetConfig.fromPreset(preset);
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.lightBg,
-      primaryColor: cfg.primary,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: cfg.primary,
-        brightness: Brightness.light,
-        primary: cfg.primary,
-        onPrimary: Colors.white,
-        primaryContainer: cfg.primaryLight.withValues(alpha: 0.16),
-        onPrimaryContainer: cfg.primaryDark,
-        secondary: cfg.primaryLight,
-        onSecondary: Colors.white,
-        surface: AppColors.lightCard,
-        onSurface: AppColors.lightText,
-        onSurfaceVariant: AppColors.lightTextMuted,
-        outline: AppColors.lightCardBorder,
-        outlineVariant: const Color(0xFFE2E8F0),
-        error: cfg.danger,
-        onError: Colors.white,
-      ),
-      fontFamily: 'Roboto',
-      iconTheme: const IconThemeData(
-        color: AppColors.lightText,
-        size: 24,
-      ),
-      primaryIconTheme: const IconThemeData(
-        color: AppColors.lightText,
-        size: 24,
-      ),
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.bold),
-        displayMedium: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.bold),
-        displaySmall: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.bold),
-        headlineLarge: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w700),
-        headlineMedium: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w700),
-        headlineSmall: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w600),
-        titleLarge: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w600),
-        titleMedium: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w600),
-        titleSmall: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w500),
-        bodyLarge: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.normal),
-        bodyMedium: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.normal),
-        bodySmall: TextStyle(color: AppColors.lightTextMuted, fontWeight: FontWeight.normal),
-        labelLarge: TextStyle(color: AppColors.lightText, fontWeight: FontWeight.w600),
-        labelMedium: TextStyle(color: AppColors.lightTextMuted, fontWeight: FontWeight.w500),
-        labelSmall: TextStyle(color: AppColors.lightTextMuted, fontWeight: FontWeight.w500),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: AppColors.lightText),
-        titleTextStyle: TextStyle(
-          color: AppColors.lightText,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.lightCard,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: AppColors.lightCardBorder.withValues(alpha: 0.55),
-            width: 1.0,
-          ),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.lightCardBorder,
-        thickness: 1,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white.withValues(alpha: 0.78),
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        titleTextStyle: const TextStyle(
-          color: AppColors.lightText,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-        contentTextStyle: const TextStyle(
-          color: AppColors.lightText,
-          fontSize: 14,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(
-            color: const Color(0xFF94A3B8).withValues(alpha: 0.22),
-            width: 1.0,
-          ),
-        ),
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: Colors.white.withValues(alpha: 0.86),
-        surfaceTintColor: Colors.transparent,
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: const Color(0xFF94A3B8).withValues(alpha: 0.22),
-            width: 1.0,
-          ),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: Colors.transparent,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF0F172A).withValues(alpha: 0.90),
-        contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      ),
-      extensions: [
-        ZenThemeColorsExtension(
-          primary: cfg.primary,
-          primaryDark: cfg.primaryDark,
-          primaryLight: cfg.primaryLight,
-          primaryAccent: cfg.primaryAccent,
-          brandHero: cfg.brandHero,
-          navPillGradient: cfg.navPillGradient,
-          activeGlow: cfg.primaryAccent,
-          danger: cfg.danger,
-          dangerLight: cfg.dangerLight,
-          dangerGradient: cfg.dangerGradient,
-          warning: cfg.warning,
-          warningLight: cfg.warningLight,
-          warningGradient: cfg.warningGradient,
-          success: cfg.success,
-          successLight: cfg.successLight,
-          successGradient: cfg.successGradient,
-          info: cfg.info,
-          infoLight: cfg.infoLight,
-          infoGradient: cfg.infoGradient,
-          offline: cfg.offline,
-        ),
-      ],
+  // Existing artwork with white foregrounds stays on a dark base in both modes.
+  static ZenThemeColorsExtension legacy(ZenTokens c) {
+    final dark = c.textInverse != Colors.white;
+    final base = dark
+        ? Color.lerp(c.accentPrimary, Colors.black, .54)!
+        : c.accentPrimary;
+    LinearGradient solid(Color color) => LinearGradient(colors: [color, color]);
+    return ZenThemeColorsExtension(
+      primary: c.accentPrimary,
+      primaryDark: c.accentHoverPressed,
+      primaryLight: c.accentPrimary,
+      primaryAccent: c.accentOnSoft,
+      brandHero: solid(base),
+      navPillGradient: solid(base),
+      activeGlow: c.accentPrimary,
+      danger: c.danger.ink,
+      dangerLight: c.danger.fill,
+      dangerGradient: solid(c.dangerSolid),
+      warning: c.warning.ink,
+      warningLight: c.warning.fill,
+      warningGradient: solid(const Color(0xFF8A5100)),
+      success: c.lan.ink,
+      successLight: c.lan.fill,
+      successGradient: solid(const Color(0xFF146B4F)),
+      info: c.cloud.ink,
+      infoLight: c.cloud.fill,
+      infoGradient: solid(const Color(0xFF175C8A)),
+      offline: c.offline.ink,
     );
   }
 
-  static ThemeData getDarkTheme([AppThemePreset preset = AppThemePreset.emeraldZen]) {
-    final cfg = ThemePresetConfig.fromPreset(preset);
+  static TextTheme _typography(ZenTokens c) {
+    TextStyle type(
+      double size,
+      double height,
+      FontWeight weight, [
+      Color? color,
+    ]) => TextStyle(
+      fontFamily: font,
+      fontFamilyFallback: fallback,
+      fontSize: size,
+      height: height,
+      fontWeight: weight,
+      letterSpacing: 0,
+      color: color ?? c.textPrimary,
+    );
+    final display = type(32, 1.18, FontWeight.w700);
+    final headline = type(24, 1.25, FontWeight.w700);
+    return TextTheme(
+      displayLarge: display,
+      displayMedium: display,
+      displaySmall: display,
+      headlineLarge: headline,
+      headlineMedium: headline,
+      headlineSmall: headline,
+      titleLarge: type(20, 1.28, FontWeight.w700),
+      titleMedium: type(16, 1.32, FontWeight.w600),
+      titleSmall: type(14, 1.35, FontWeight.w600),
+      bodyLarge: type(16, 1.45, FontWeight.w400),
+      bodyMedium: type(14, 1.45, FontWeight.w400),
+      bodySmall: type(13, 1.42, FontWeight.w400, c.textSecondary),
+      labelLarge: type(14, 1.35, FontWeight.w600),
+      labelMedium: type(12, 1.30, FontWeight.w600),
+      labelSmall: type(11, 1.30, FontWeight.w500, c.textMuted),
+    );
+  }
 
+  static ThemeData _get(Brightness brightness, AppThemePreset preset) {
+    final c = ZenTokens.forTheme(
+      brightness,
+      ThemePresetConfig.fromPreset(preset),
+    );
+    final type = _typography(c);
+    RoundedRectangleBorder shape(double radius) => RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(color: c.borderSubtle),
+    );
+    OutlineInputBorder field(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(ZenRadius.md),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    final scheme = ColorScheme.fromSeed(
+      seedColor: c.accentPrimary,
+      brightness: brightness,
+      primary: c.accentPrimary,
+      onPrimary: c.textInverse,
+      primaryContainer: c.accentSoft,
+      onPrimaryContainer: c.accentOnSoft,
+      secondary: c.accentPrimary,
+      onSecondary: c.textInverse,
+      secondaryContainer: c.accentSoft,
+      onSecondaryContainer: c.accentOnSoft,
+      surface: c.card,
+      onSurface: c.textPrimary,
+      onSurfaceVariant: c.textSecondary,
+      surfaceContainer: c.elevated,
+      surfaceContainerHighest: c.subtle,
+      surfaceContainerLow: c.card,
+      outline: c.borderStrong,
+      outlineVariant: c.borderSubtle,
+      scrim: c.scrim,
+      error: c.danger.ink,
+      onError: c.textInverse,
+      errorContainer: c.danger.fill,
+      onErrorContainer: c.danger.ink,
+    );
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.darkBg,
-      primaryColor: cfg.primaryLight,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: cfg.primaryLight,
-        brightness: Brightness.dark,
-        primary: cfg.primaryLight,
-        onPrimary: const Color(0xFF070A12),
-        primaryContainer: cfg.primaryDark.withValues(alpha: 0.40),
-        onPrimaryContainer: cfg.primaryAccent,
-        secondary: cfg.primaryAccent,
-        onSecondary: const Color(0xFF070A12),
-        surface: AppColors.darkCard,
-        onSurface: AppColors.darkText,
-        onSurfaceVariant: AppColors.darkTextMuted,
-        outline: AppColors.darkCardBorder,
-        outlineVariant: const Color(0x1FFFFFFF),
-        error: cfg.danger,
-        onError: Colors.white,
-      ),
-      fontFamily: 'Roboto',
-      iconTheme: const IconThemeData(
-        color: AppColors.darkText,
-        size: 24,
-      ),
-      primaryIconTheme: const IconThemeData(
-        color: AppColors.darkText,
-        size: 24,
-      ),
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.bold),
-        displayMedium: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.bold),
-        displaySmall: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.bold),
-        headlineLarge: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w700),
-        headlineMedium: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w700),
-        headlineSmall: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w600),
-        titleLarge: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w600),
-        titleMedium: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w600),
-        titleSmall: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w500),
-        bodyLarge: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.normal),
-        bodyMedium: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.normal),
-        bodySmall: TextStyle(color: AppColors.darkTextMuted, fontWeight: FontWeight.normal),
-        labelLarge: TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w600),
-        labelMedium: TextStyle(color: AppColors.darkTextMuted, fontWeight: FontWeight.w500),
-        labelSmall: TextStyle(color: AppColors.darkTextMuted, fontWeight: FontWeight.w500),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+      brightness: brightness,
+      colorScheme: scheme,
+      primaryColor: c.accentPrimary,
+      scaffoldBackgroundColor: c.canvas,
+      canvasColor: c.canvas,
+      disabledColor: c.textDisabled,
+      fontFamily: font,
+      fontFamilyFallback: fallback,
+      textTheme: type,
+      iconTheme: IconThemeData(color: c.textPrimary, size: 24),
+      primaryIconTheme: IconThemeData(color: c.textPrimary, size: 24),
+      appBarTheme: AppBarThemeData(
         centerTitle: false,
+        backgroundColor: c.canvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         scrolledUnderElevation: 0,
-        iconTheme: IconThemeData(color: AppColors.darkText),
-        titleTextStyle: TextStyle(
-          color: AppColors.darkText,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
+        titleTextStyle: type.titleLarge,
+        iconTheme: IconThemeData(color: c.textPrimary),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: c.card,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        errorMaxLines: 4,
+        border: field(c.borderStrong),
+        enabledBorder: field(c.borderStrong),
+        disabledBorder: field(c.borderSubtle),
+        focusedBorder: field(c.borderFocus, 1.5),
+        errorBorder: field(c.danger.ink),
+        focusedErrorBorder: field(c.danger.ink, 1.5),
+        hintStyle: type.bodyMedium!.copyWith(color: c.textMuted),
+        errorStyle: type.bodySmall!.copyWith(color: c.danger.ink),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          backgroundColor: c.accentPrimary,
+          foregroundColor: c.textInverse,
         ),
       ),
-      cardTheme: CardThemeData(
-        color: AppColors.darkCard,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.10),
-            width: 1.0,
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: c.accentPrimary,
+          side: BorderSide(color: c.borderStrong),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: Color(0x1AFFFFFF),
-        thickness: 1,
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: c.accentPrimary,
+        ),
       ),
+      cardTheme: CardThemeData(
+        color: c.card,
+        elevation: 0,
+        shape: shape(ZenRadius.card),
+      ),
+      dividerTheme: DividerThemeData(thickness: 1, color: c.borderSubtle),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF0D1424).withValues(alpha: 0.76),
+        backgroundColor: c.elevated,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleTextStyle: const TextStyle(
-          color: AppColors.darkText,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-        contentTextStyle: const TextStyle(
-          color: AppColors.darkText,
-          fontSize: 14,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 1.0),
-        ),
+        titleTextStyle: type.titleLarge,
+        contentTextStyle: type.bodyMedium,
+        shape: shape(ZenRadius.sheet),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: const Color(0xFF0E172A).withValues(alpha: 0.88),
+        color: c.elevated,
+        elevation: 2,
         surfaceTintColor: Colors.transparent,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 1.0),
-        ),
+        shape: shape(ZenRadius.card),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Colors.transparent,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: c.elevated,
+        modalBackgroundColor: c.elevated,
+        modalBarrierColor: c.scrim,
         surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(ZenRadius.sheet),
+          ),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1E293B).withValues(alpha: 0.90),
-        contentTextStyle: const TextStyle(color: AppColors.darkText, fontWeight: FontWeight.w500),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: c.textPrimary,
+        contentTextStyle: type.bodyMedium!.copyWith(color: c.canvas),
+        shape: shape(ZenRadius.lg),
       ),
-      extensions: [
-        ZenThemeColorsExtension(
-          primary: cfg.primary,
-          primaryDark: cfg.primaryDark,
-          primaryLight: cfg.primaryLight,
-          primaryAccent: cfg.primaryAccent,
-          brandHero: cfg.brandHero,
-          navPillGradient: cfg.navPillGradient,
-          activeGlow: cfg.primaryAccent,
-          danger: cfg.danger,
-          dangerLight: cfg.dangerLight,
-          dangerGradient: cfg.dangerGradient,
-          warning: cfg.warning,
-          warningLight: cfg.warningLight,
-          warningGradient: cfg.warningGradient,
-          success: cfg.success,
-          successLight: cfg.successLight,
-          successGradient: cfg.successGradient,
-          info: cfg.info,
-          infoLight: cfg.infoLight,
-          infoGradient: cfg.infoGradient,
-          offline: cfg.offline,
-        ),
-      ],
+      extensions: [c, legacy(c)],
     );
   }
 }

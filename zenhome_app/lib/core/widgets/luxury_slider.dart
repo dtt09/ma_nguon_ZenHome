@@ -27,7 +27,8 @@ class LuxurySliderTrackShape extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     bool isDiscrete = false,
   }) {
-    final double overlayWidth = sliderTheme.overlayShape
+    final double overlayWidth =
+        sliderTheme.overlayShape
             ?.getPreferredSize(isEnabled, isDiscrete)
             .width ??
         24.0;
@@ -77,8 +78,10 @@ class LuxurySliderTrackShape extends RoundedRectSliderTrackShape {
     canvas.drawRRect(fullRRect, borderPaint);
 
     // 2. Rãnh đang hoạt động (Tonal Liquid Active Track)
-    final double activeWidth =
-        (thumbCenter.dx - trackRect.left).clamp(0.0, trackRect.width);
+    final double activeWidth = (thumbCenter.dx - trackRect.left).clamp(
+      0.0,
+      trackRect.width,
+    );
     if (activeWidth > 0) {
       final Rect activeRect = Rect.fromLTWH(
         trackRect.left,
@@ -86,22 +89,15 @@ class LuxurySliderTrackShape extends RoundedRectSliderTrackShape {
         activeWidth,
         trackRect.height + additionalActiveTrackHeight,
       );
-      final RRect activeRRect = RRect.fromRectAndRadius(activeRect, trackRadius);
+      final RRect activeRRect = RRect.fromRectAndRadius(
+        activeRect,
+        trackRadius,
+      );
 
-      if (enableGlow && activeGradient.isNotEmpty) {
-        final Paint glowPaint = Paint()
-          ..color = activeGradient.first.withValues(alpha: 0.24)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-        canvas.drawRRect(activeRRect, glowPaint);
-      }
-
-      final Paint activePaint = Paint()
-        ..shader = LinearGradient(
-          colors: activeGradient,
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ).createShader(activeRect)
-        ..style = PaintingStyle.fill;
+      final activePaint = Paint()
+        ..color = activeGradient.isEmpty
+            ? sliderTheme.activeTrackColor ?? Colors.transparent
+            : activeGradient.first;
 
       canvas.drawRRect(activeRRect, activePaint);
     }
@@ -161,8 +157,10 @@ class LuxurySliderThumbShape extends SliderComponentShape {
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, enabledThumbRadius, outerRingPaint);
 
-    final Rect coreRect =
-        Rect.fromCircle(center: center, radius: enabledThumbRadius - 2.8);
+    final Rect coreRect = Rect.fromCircle(
+      center: center,
+      radius: enabledThumbRadius - 2.8,
+    );
     final Paint corePaint = Paint()
       ..shader = LinearGradient(
         colors: coreGradient,
@@ -240,10 +238,7 @@ class LuxurySlider extends StatelessWidget {
           isSelected: isSelected,
           glowColor: effectiveGlow,
           borderRadius: 12,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8.5,
-            vertical: 4.5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4.5),
           onTap: () {
             HapticFeedback.selectionClick();
             onChanged(m.toDouble());
@@ -253,15 +248,16 @@ class LuxurySlider extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 10.5,
-              fontWeight:
-                  (isSelected || isReached) ? FontWeight.w800 : FontWeight.w600,
+              fontWeight: (isSelected || isReached)
+                  ? FontWeight.w800
+                  : FontWeight.w600,
               color: isSelected
                   ? (isDark ? Colors.white : effectiveGlow)
                   : (isReached
-                      ? (isDark ? AppColors.darkText : AppColors.lightText)
-                      : (isDark
-                          ? AppColors.darkTextMuted
-                          : AppColors.lightTextMuted)),
+                        ? (isDark ? AppColors.darkText : AppColors.lightText)
+                        : (isDark
+                              ? AppColors.darkTextMuted
+                              : AppColors.lightTextMuted)),
             ),
           ),
         );

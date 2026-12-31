@@ -1,5 +1,4 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
@@ -31,12 +30,14 @@ class _LogoLoadingIndicatorState extends State<LogoLoadingIndicator>
       parent: _controller,
       curve: Curves.easeInOutSine,
     );
-    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.03).animate(
-      _curvedAnimation,
-    );
-    _fadeAnimation = Tween<double>(begin: 0.75, end: 1.0).animate(
-      _curvedAnimation,
-    );
+    _scaleAnimation = Tween<double>(
+      begin: 0.95,
+      end: 1.03,
+    ).animate(_curvedAnimation);
+    _fadeAnimation = Tween<double>(
+      begin: 0.75,
+      end: 1.0,
+    ).animate(_curvedAnimation);
   }
 
   @override
@@ -80,10 +81,7 @@ class _LogoLoadingIndicatorState extends State<LogoLoadingIndicator>
     return RepaintBoundary(
       child: FadeTransition(
         opacity: _fadeAnimation,
-        child: ScaleTransition(
-          scale: _scaleAnimation,
-          child: logo,
-        ),
+        child: ScaleTransition(scale: _scaleAnimation, child: logo),
       ),
     );
   }
@@ -93,8 +91,9 @@ class LoadingOverlay {
   static OverlayEntry? _overlayEntry;
   static GlobalKey<_LoadingOverlayContentState>? _contentKey;
   static int _generation = 0;
-  static final ValueNotifier<String> _statusNotifier =
-      ValueNotifier('loading'); // 'loading', 'success', 'error'
+  static final ValueNotifier<String> _statusNotifier = ValueNotifier(
+    'loading',
+  ); // 'loading', 'success', 'error'
 
   static void _removeCurrentEntryImmediately() {
     _generation++;
@@ -109,7 +108,8 @@ class LoadingOverlay {
   }
 
   static void show(BuildContext context) {
-    if (_overlayEntry != null && _contentKey?.currentState?.isClosing == false) {
+    if (_overlayEntry != null &&
+        _contentKey?.currentState?.isClosing == false) {
       return;
     }
     if (_overlayEntry != null) {
@@ -129,7 +129,6 @@ class LoadingOverlay {
     _overlayEntry = OverlayEntry(
       builder: (ctx) => _LoadingOverlayContent(
         key: key,
-        isDark: isDark,
         zen: zen,
         baseColor: baseColor,
         statusNotifier: _statusNotifier,
@@ -185,14 +184,12 @@ class LoadingOverlay {
 }
 
 class _LoadingOverlayContent extends StatefulWidget {
-  final bool isDark;
   final ZenThemeColorsExtension zen;
   final Color baseColor;
   final ValueNotifier<String> statusNotifier;
 
   const _LoadingOverlayContent({
     super.key,
-    required this.isDark,
     required this.zen,
     required this.baseColor,
     required this.statusNotifier,
@@ -263,10 +260,10 @@ class _LoadingOverlayContentState extends State<_LoadingOverlayContent>
       opacity: _fadeAnimation,
       child: Stack(
         children: [
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
-            child: ColoredBox(
-              color: Colors.black.withValues(alpha: widget.isDark ? 0.46 : 0.28),
+          Positioned.fill(
+            child: ModalBarrier(
+              color: context.zenTokens.scrim,
+              dismissible: false,
             ),
           ),
           Center(
@@ -275,23 +272,13 @@ class _LoadingOverlayContentState extends State<_LoadingOverlayContent>
               child: ValueListenableBuilder<String>(
                 valueListenable: widget.statusNotifier,
                 builder: (context, status, child) {
-                  final Color statusGlow = status == 'success'
-                      ? widget.zen.success
-                      : (status == 'error'
-                          ? widget.zen.danger
-                          : widget.baseColor);
-
                   return ZenLiquidGlass.lightweight(
-                    borderRadius: 28,
-                    glowColor: statusGlow,
-                    rimWidth: 0.8,
+                    borderRadius: ZenRadius.card,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 36,
                       vertical: 28,
                     ),
-                    surfaceColor: widget.isDark
-                        ? const Color(0xFF0D1424).withValues(alpha: 0.78)
-                        : Colors.white.withValues(alpha: 0.80),
+                    surfaceColor: context.zenTokens.elevated,
                     child: AnimatedSwitcher(
                       duration: disableAnimations
                           ? Duration.zero
@@ -325,18 +312,10 @@ class _LoadingOverlayContentState extends State<_LoadingOverlayContent>
 
   Widget _buildStatusChild(String status) {
     if (status == 'success') {
-      return Icon(
-        LucideIcons.circleCheck,
-        color: widget.zen.success,
-        size: 60,
-      );
+      return Icon(LucideIcons.circleCheck, color: widget.zen.success, size: 60);
     }
     if (status == 'error') {
-      return Icon(
-        LucideIcons.circleAlert,
-        color: widget.zen.danger,
-        size: 60,
-      );
+      return Icon(LucideIcons.circleAlert, color: widget.zen.danger, size: 60);
     }
     return LogoLoadingIndicator(color: widget.baseColor);
   }

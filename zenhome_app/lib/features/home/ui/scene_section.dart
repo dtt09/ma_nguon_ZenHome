@@ -744,18 +744,6 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                                   color: textColor,
                                 ),
                               ),
-                              ZenGlassPill(
-                                blurSigma: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                                child: Text(
-                                  '${newActions.values.where((v) => v != null).length}/${dynamicDeviceTopicsList.length} thiết bị',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: subTextColor,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -1124,9 +1112,17 @@ class _SceneSectionState extends ConsumerState<SceneSection> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                  if (MediaQuery.viewInsetsOf(ctx).bottom == 0 && MediaQuery.sizeOf(ctx).height >= 440)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Semantics(liveRegion: true, child: Text(
+                        context.l10n.device_count_label(
+                          '${newActions.values.where((v) => v != null).length}/${dynamicDeviceTopicsList.length}',
+                        ),
+                        style: Theme.of(ctx).textTheme.labelMedium,
+                      )),
+                    ),
 
-                    // Thanh nút bấm Luminous Glass Action bên dưới
                     Row(
                       children: [
                         Expanded(

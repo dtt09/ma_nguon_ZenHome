@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/haptic_helper.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 Future<bool?> showPremiumConfirmDialog({
   required BuildContext context,
@@ -19,94 +20,44 @@ Future<bool?> showPremiumConfirmDialog({
     HapticHelper.light();
   }
 
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final zen = context.zenColors;
-  final Color accentColor = isDanger
-      ? zen.danger
-      : (isDark ? zen.primaryAccent : zen.primary);
+  final c = context.zenTokens;
+  final tone = isDanger ? c.danger : ZenTone(c.accentOnSoft, c.accentSoft);
+  final text = Theme.of(context).textTheme;
 
   return showZenGlassDialog<bool>(
     context: context,
-    accentColor: accentColor,
     builder: (ctx) {
+      void submit() {
+        onConfirm();
+        Navigator.of(ctx).pop(true);
+      }
+
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    accentColor.withValues(alpha: 0.16),
-                    accentColor.withValues(alpha: 0.06),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(
-                  color: accentColor.withValues(alpha: isDark ? 0.26 : 0.20),
-                  width: 0.9,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.08),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(icon, size: 28, color: accentColor),
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: tone.fill,
+              child: Icon(icon, color: tone.ink, size: 26),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
           ],
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              color: isDark ? AppColors.darkText : AppColors.lightText,
+          Text(title, textAlign: TextAlign.center, style: text.titleLarge),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center, style: text.bodyMedium),
+          const SizedBox(height: 24),
+          if (isDanger)
+            DestructiveButton(label: confirmText, onPressed: submit)
+          else
+            PrimaryButton(label: confirmText, onPressed: submit),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(cancelText),
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14.5,
-              height: 1.45,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 26),
-          Row(
-            children: [
-              Expanded(
-                child: ZenGlassButton(
-                  label: cancelText,
-                  isPrimary: false,
-                  maxLines: 2,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ZenGlassButton(
-                  label: confirmText,
-                  isPrimary: true,
-                  isDanger: isDanger,
-                  maxLines: 2,
-                  onPressed: () {
-                    onConfirm();
-                    Navigator.of(ctx).pop(true);
-                  },
-                ),
-              ),
-            ],
           ),
         ],
       );
