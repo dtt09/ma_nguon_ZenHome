@@ -182,7 +182,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get login => 'Login';
 
   @override
-  String get login_subtitle => 'Sync your life, connect your future.';
+  String get login_subtitle => 'Control your devices and check on your home.';
 
   @override
   String get email_label => 'Email address';
@@ -213,7 +213,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This email does not seem to be registered. Do you want to create a new account?';
 
   @override
-  String get register_title => 'Create New Account';
+  String get register_title => 'Create account';
 
   @override
   String get register_subtitle => 'Your home, your rules.';
@@ -583,7 +583,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_update => 'Update';
 
   @override
-  String get err_empty_field => 'Cannot be empty';
+  String get err_empty_field => 'Complete this field.';
 
   @override
   String get err_need_device => 'At least 1 device is required!';
@@ -592,23 +592,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msg_sync_offline => 'Cloud not connected, saved offline!';
 
   @override
-  String get wifi_setup_title => 'Device Wi-Fi Setup';
+  String get wifi_setup_title => 'Set up Hub';
 
   @override
   String get wifi_setup_desc =>
       'Please connect your phone to the \"ZenHome_Setup\" Wi-Fi network emitted by the device.';
 
   @override
-  String get wifi_ssid => 'Your Home Wi-Fi (SSID)';
+  String get wifi_ssid => 'Wi-Fi name (SSID)';
 
   @override
-  String get wifi_ssid_hint => 'Enter exact Wi-Fi name';
+  String get wifi_ssid_hint => 'Enter or select a network';
 
   @override
   String get wifi_pass => 'Wi-Fi password';
 
   @override
-  String get wifi_pass_hint => 'Leave blank if no password';
+  String get wifi_pass_hint => 'Leave blank for an open network';
 
   @override
   String get admin_pass_opt => 'Admin Password (Optional)';
@@ -617,13 +617,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get admin_pass_hint => 'Enter the administrator password';
 
   @override
-  String get confirm_admin_pass => 'Confirm Admin Password';
+  String get confirm_admin_pass => 'Confirm admin password';
 
   @override
   String get confirm_admin_pass_hint => 'Re-enter admin password';
 
   @override
-  String get mqtt_server_address => 'MQTT Server Address';
+  String get mqtt_server_address => 'MQTT server';
 
   @override
   String get mqtt_server_hint => 'e164fa...hivemq.cloud';
@@ -656,7 +656,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get err_self_invite => 'Cannot invite yourself!';
 
   @override
-  String get err_pass_mismatch => 'Passwords do not match!';
+  String get err_pass_mismatch => 'The two passwords do not match.';
 
   @override
   String get msg_send_success => 'Authorization sent to';
@@ -692,7 +692,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_revoke => 'Revoke Access';
 
   @override
-  String get err_wifi_empty => 'Please enter your Wi-Fi name';
+  String get err_wifi_empty => 'Enter your home Wi-Fi name.';
 
   @override
   String get msg_pump_success => 'Configuration pushed to device successfully!';
@@ -702,40 +702,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Device not found, make sure you are connected to its Wi-Fi!';
 
   @override
-  String get mqtt_user => 'Home MQTT username';
+  String get mqtt_user => 'MQTT username';
 
   @override
-  String get mqtt_user_hint => 'Enter MQTT Username';
+  String get mqtt_user_hint => 'Enter your MQTT username';
 
   @override
-  String get mqtt_pass => 'Home MQTT password';
+  String get mqtt_pass => 'MQTT password';
 
   @override
-  String get mqtt_pass_hint => 'Enter MQTT Password';
+  String get mqtt_pass_hint => 'Enter your MQTT password';
 
   @override
-  String get onboarding_title_1 => 'Welcome to ZenHome';
+  String get onboarding_title_1 => 'Your home at a glance';
 
   @override
   String get onboarding_desc_1 =>
-      'Control all your smart devices from one place.';
+      'Choose a room to see what’s on, then tap a device to control it.';
 
   @override
-  String get onboarding_title_2 => 'Automate Your Life';
+  String get onboarding_title_2 => 'Plan your daily routines';
 
   @override
   String get onboarding_desc_2 =>
-      'Create scenes and schedules to fit your lifestyle.';
+      'Schedule the lights for the morning or turn off several devices together at bedtime.';
 
   @override
-  String get onboarding_title_3 => 'Stay Notified';
+  String get onboarding_title_3 => 'Stay informed';
 
   @override
   String get onboarding_desc_3 =>
-      'Get real-time alerts and track your device history.';
+      'Get important alerts and review changes to your home in order.';
 
   @override
-  String get btn_get_started => 'Get Started';
+  String get btn_get_started => 'Get started';
 
   @override
   String get btn_next => 'Next';
@@ -776,7 +776,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get err_firebase_weak_password =>
-      'Password is too weak, must be over 6 characters!';
+      'Use at least 8 characters with uppercase and lowercase letters, a number and a symbol.';
 
   @override
   String get err_firebase_email_in_use => 'Email is already in use!';
@@ -884,7 +884,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get err_empty_phone_forgot =>
-      'Please enter your Phone number or Email above to reset password!';
+      'Enter your registered email or phone number.';
 
   @override
   String get err_phone_not_registered => 'This phone number is not registered!';
@@ -906,14 +906,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get send_otp => 'Send OTP';
 
   @override
-  String get verify_otp => 'Verify OTP';
+  String get verify_otp => 'Enter verification code';
 
   @override
-  String get otp_sent_to => 'An OTP has been sent to';
+  String get otp_sent_to => 'A code was sent to';
 
   @override
-  String get enter_6_digit_otp =>
-      'Please check your messages and enter the 6-digit code';
+  String get enter_6_digit_otp => 'Enter the six digits in the message.';
 
   @override
   String get did_not_receive_otp => 'Didn\'t receive the code?';
@@ -923,21 +922,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String resend_otp_in(String seconds) {
-    return 'Resend code in ${seconds}s';
+    return 'Resend in $seconds';
   }
 
   @override
-  String get btn_verify_otp => 'Verify OTP';
+  String get btn_verify_otp => 'Verify';
 
   @override
-  String get err_invalid_otp => 'Invalid OTP code';
+  String get err_invalid_otp =>
+      'Incorrect or expired code. Check the code and try again.';
 
   @override
   String get create_account => 'Create Account';
 
   @override
-  String get complete_info =>
-      'Complete your information to start using ZenHome.';
+  String get complete_info => 'Enter your details to get started with ZenHome.';
 
   @override
   String get username_label => 'Username';
@@ -947,7 +946,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get err_invalid_username =>
-      'Username must be continuous without accents, and may contain dashes or underscores.';
+      'Use letters without accents, numbers, hyphens or underscores.';
 
   @override
   String get err_username_in_use =>
@@ -959,7 +958,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgot_password_desc =>
-      'Please enter your registered Phone number or Email to recover your password.';
+      'Enter your registered email or phone number to reset your password.';
 
   @override
   String get reset_password_title => 'Reset Password';
@@ -974,7 +973,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get password_updated_success => 'Password updated successfully!';
 
   @override
-  String get phone_or_email => 'Phone number / Email';
+  String get phone_or_email => 'Email or phone number';
 
   @override
   String get err_not_linked_esp32 =>
@@ -1004,10 +1003,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get req_number => 'Number';
 
   @override
-  String get req_special_char => 'Special character (!@#\$%^&*)';
+  String get req_special_char => 'A symbol, such as ! @ #';
 
   @override
-  String get or_login_with => 'OR';
+  String get or_login_with => 'Or continue with';
 
   @override
   String get msg_otp_resent => 'OTP code resent!';
@@ -1139,7 +1138,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get delete_account_warning =>
-      'This action CANNOT be undone. All smart home data will be permanently deleted.\n\nDo you still want to proceed?';
+      'Your smart home data will be permanently deleted. Type the username below to confirm.';
 
   @override
   String get btn_still_delete => 'Delete anyway';
@@ -1150,16 +1149,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get register_review_info =>
-      'Please review the following information before creating an account:';
+      'Review your details before creating the account.';
 
   @override
-  String get full_name_label => 'Full Name:';
+  String get full_name_label => 'Full name';
 
   @override
-  String get username_label_full => 'Username:';
+  String get username_label_full => 'Username';
 
   @override
-  String get phone_label => 'Phone number:';
+  String get phone_label => 'Phone number';
 
   @override
   String get google_linked => 'Google Linked: Verified';
@@ -1171,13 +1170,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logout_device_title => 'Log out device';
 
   @override
-  String get btn_kick_device => 'Kick out';
+  String get btn_kick_device => 'Sign out device';
 
   @override
   String get this_device => 'This device';
 
   @override
-  String get last_access => 'Last access:';
+  String get last_access => 'Last access';
 
   @override
   String get msg_kick_success => 'Device kicked out successfully!';
@@ -1251,10 +1250,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_close => 'Close';
 
   @override
-  String get update_phone_title => 'Update Phone Number';
+  String get update_phone_title => 'Change phone number';
 
   @override
-  String get update_email_title => 'Update Email';
+  String get update_email_title => 'Change email address';
 
   @override
   String get err_empty_phone => 'Please enter a phone number';
@@ -1294,14 +1293,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get enter_new_phone_desc =>
-      'Please enter your new phone number. An OTP will be sent for verification.';
+      'Enter your new phone number to receive a code by text message.';
 
   @override
   String get enter_new_email_desc =>
-      'Please enter your new email. A verification link will be sent to your inbox.';
+      'Enter your new email address to receive a verification link.';
 
   @override
-  String get email_address => 'Email';
+  String get email_address => 'Email address';
 
   @override
   String get send_verify_email => 'Send Verification Email';
@@ -1361,7 +1360,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_request_trust => 'Request Trust';
 
   @override
-  String get btn_request_sent => 'Request Sent';
+  String get btn_request_sent => 'Request sent';
 
   @override
   String get err_send_email => 'Error sending email';
@@ -1383,13 +1382,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'This account is not linked to a phone number for recovery.';
 
   @override
-  String get btn_create_account => 'Create Account';
+  String get btn_create_account => 'Create account';
 
   @override
   String get enter => 'Enter';
 
   @override
-  String get last_login => 'Last login:';
+  String get last_login => 'Signed in';
 
   @override
   String get notification => 'Notification';
@@ -1460,7 +1459,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_kick => 'Remove member';
 
   @override
-  String get err_empty_admin_pass => 'Please enter Admin Password';
+  String get err_empty_admin_pass => 'Enter the admin password.';
 
   @override
   String get step_check_esp_connection => 'Checking connection to ESP32...';
@@ -1510,10 +1509,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get google_register_hint =>
-      'Google authenticated. Please set up a Password to secure your account.';
+      'Google verified your account. Set a password to complete registration.';
 
   @override
-  String get unlinked => 'Unlinked';
+  String get unlinked => 'Not linked';
 
   @override
   String get verify_identity => 'verify identity';
@@ -1587,7 +1586,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get msg_unsaved_changes =>
-      'You have unsaved changes. Are you sure you want to exit?';
+      'Save your changes before leaving the profile?';
 
   @override
   String get app_version_title => 'VERSION & UPDATES';
@@ -1708,7 +1707,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get link => 'Link';
 
   @override
-  String get security_and_devices => 'Security & Devices';
+  String get security_and_devices => 'Security and devices';
 
   @override
   String get danger_zone => 'Danger Zone';
@@ -1735,8 +1734,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_add => 'Add';
 
   @override
-  String get err_only_gmail_supported =>
-      'Only Google accounts ending in @gmail.com are supported!';
+  String get err_only_gmail_supported => 'Enter an email ending in @gmail.com.';
 
   @override
   String reauth_google_select_account(String email) {
@@ -1902,18 +1900,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Prepare the ZenHome Hub (ESP32) controller before installation.';
 
   @override
-  String get wifi_step1_title => 'Power on the device';
+  String get wifi_step1_title => 'Power on the Hub';
 
   @override
   String get wifi_step1_desc =>
-      'Use a Type-C charger or a stable 5V power supply to power the ZenHome Hub.';
+      'Use the USB-C port and the power supply specified for your Hub.';
 
   @override
-  String get wifi_step2_title => 'Check status LED';
+  String get wifi_step2_title => 'Check the indicator';
 
   @override
   String get wifi_step2_desc =>
-      'The blue LED on the board flashes steadily indicating the device is broadcasting setup Wi-Fi AP.';
+      'The Hub is ready for setup when the blue light blinks.';
 
   @override
   String get wifi_step3_title => 'Connect phone to device Wi-Fi';
@@ -1938,7 +1936,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_checking_esp => 'Scanning for device...';
 
   @override
-  String get wifi_check_esp_btn => 'Check ESP32 connection';
+  String get wifi_check_esp_btn => 'Check connection only';
 
   @override
   String get wifi_found_esp => 'Device found!';
@@ -1950,10 +1948,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_btn_continue_config => 'Continue: Wi-Fi Setup';
 
   @override
-  String get wifi_home_info_section => 'Your Home Wi-Fi (2.4GHz)';
+  String get wifi_home_info_section => 'Home Wi-Fi · 2.4 GHz';
 
   @override
-  String get wifi_admin_pass_section => 'Device Technical Password';
+  String get wifi_admin_pass_section => 'Hub security';
 
   @override
   String get wifi_admin_pass_label => 'Technical Password';
@@ -1968,7 +1966,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_confirm_admin_pass_hint => 'Re-enter technical password';
 
   @override
-  String get wifi_mqtt_adv_title => 'MQTT Server Settings (Advanced)';
+  String get wifi_mqtt_adv_title => 'Advanced MQTT settings';
 
   @override
   String get wifi_mqtt_default_cloud => 'Default EMQX Cloud';
@@ -1983,20 +1981,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_pairing_failed_title => 'Pairing Failed';
 
   @override
-  String get wifi_btn_change_wifi_pass => 'Change Wi-Fi Password';
+  String get wifi_btn_change_wifi_pass => 'Edit Wi-Fi details';
 
   @override
   String get wifi_btn_retry => 'Retry';
 
   @override
-  String get wifi_pairing_success_title => 'Device Paired Successfully!';
+  String get wifi_pairing_success_title => 'Hub paired';
 
   @override
   String get wifi_pairing_success_desc =>
-      'The ZenHome Hub device has connected to Wi-Fi and is online on the server.';
+      'The Hub is connected. Next, choose a device for each relay.';
 
   @override
-  String get wifi_btn_device_mapping => 'Device Mapping';
+  String get wifi_btn_device_mapping => 'Set up relays';
 
   @override
   String get wifi_btn_return_home => 'Return to Home';
@@ -2199,10 +2197,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get update_speed_connecting => 'Connecting...';
 
   @override
-  String get wifi_scan_esp_btn => 'Scan ESP32 Signal';
+  String get wifi_scan_esp_btn => 'Find nearby Hubs';
 
   @override
-  String get wifi_scanning_signal => 'Scanning for nearby ESP32 signals...';
+  String get wifi_scanning_signal => 'Looking for Hubs…';
 
   @override
   String wifi_detected_esp_title(Object count) {
@@ -2211,7 +2209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wifi_no_esp_found =>
-      'No ESP32 signal detected nearby. Please ensure the board is powered on and LED is blinking in setup mode.';
+      'Move your phone closer to the Hub, check the indicator and scan again.';
 
   @override
   String wifi_connect_esp_title(Object ssid) {
@@ -2223,13 +2221,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter the hub setup code displayed over USB.';
 
   @override
-  String get wifi_esp_pass_label => 'ESP32 Wi-Fi Password';
+  String get wifi_esp_pass_label => 'Hub setup code';
 
   @override
   String get wifi_esp_pass_hint => 'Hub setup code';
 
   @override
-  String get wifi_btn_connect_now => 'Confirm & Connect';
+  String get wifi_btn_connect_now => 'Connect to Hub';
 
   @override
   String wifi_connecting_in_app(Object ssid) {
@@ -2247,7 +2245,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_open_settings_shortcut => 'Open Phone Wi-Fi Settings';
+  String get wifi_open_settings_shortcut => 'Open Wi-Fi settings';
 
   @override
   String wifi_signal_quality(Object quality, Object rssi) {
@@ -2273,7 +2271,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_scanning_home => 'Scanning for home Wi-Fi networks...';
 
   @override
-  String get wifi_current_status_title => 'Current Wi-Fi Status';
+  String get wifi_current_status_title => 'Phone Wi-Fi';
 
   @override
   String wifi_current_connected_to(Object ssid) {
@@ -2281,14 +2279,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_current_disconnected => 'Wi-Fi Disconnected';
+  String get wifi_current_disconnected => 'Current network unavailable';
 
   @override
-  String get wifi_current_esp_connected => 'ESP32 SIGNAL CAPTURED';
+  String get wifi_current_esp_connected => 'Joined setup network';
 
   @override
   String get wifi_current_esp_desc =>
-      'Phone is connected to device Wi-Fi. Tap Handshake Now to verify response.';
+      'Verify the Hub is responding before you continue.';
 
   @override
   String get wifi_gps_disabled_warning =>
@@ -2305,7 +2303,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_btn_turn_on_wifi => 'Turn On Wi-Fi';
 
   @override
-  String get wifi_progress_modal_title => 'ESP32 Connection Progress';
+  String get wifi_progress_modal_title => 'Connecting to Hub';
 
   @override
   String wifi_progress_step1_req(Object ssid) {
@@ -2313,8 +2311,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step2_route =>
-      'Configuring local IoT Wi-Fi priority...';
+  String get wifi_progress_step2_route => 'Set up the local connection';
 
   @override
   String wifi_progress_step3_handshake(Object retry) {
@@ -2322,7 +2319,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step4_success => 'Signal Captured & Connected!';
+  String get wifi_progress_step4_success => 'Hub connected';
 
   @override
   String wifi_progress_step4_desc(Object mac) {
@@ -2330,12 +2327,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step4_failed =>
-      'Failed to capture signal or connect to ESP32';
+  String get wifi_progress_step4_failed => 'Couldn’t connect to the Hub';
 
   @override
   String get wifi_progress_failed_reason =>
-      'Possible causes: Device out of range, wrong password, or phone rejected network without Internet.';
+      'Move closer to the Hub, check the setup code and allow Wi-Fi without internet.';
 
   @override
   String get wifi_btn_retry_connect => 'Retry Connection';
@@ -2350,7 +2346,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wifi_handshake_failed =>
-      'ESP32 did not respond at 192.168.4.1. Please retry!';
+      'The Hub hasn’t responded. Check the Hub’s Wi-Fi and try again.';
 
   @override
   String get restart_hub_title => 'Restart ESP32 Hub';
@@ -2778,7 +2774,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wifi_cancel_pairing_desc =>
-      'Hub ESP32 has not finished connecting. If you exit now, device linkage data will be cancelled.';
+      'Setup is incomplete. If you leave, you’ll need to pair again.';
 
   @override
   String get home_customization_title => 'Home Properties & Rules';
@@ -2928,7 +2924,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'You do not have permission to control this device';
 
   @override
-  String get sec_linked_info => 'Security & Linked Accounts';
+  String get sec_linked_info => 'Linked accounts';
 
   @override
   String get show_sensitive_info => 'Show sensitive information';
@@ -3718,7 +3714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wifi_hub_not_connected_desc =>
-      'To configure Wi-Fi and link your account, your phone must connect to the Wi-Fi AP emitted by the ESP32 Hub first.';
+      'Join the Hub’s Wi-Fi on your phone to continue setup.';
 
   @override
   String get wifi_troubleshoot_checklist =>
@@ -3730,7 +3726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_check_hub_continue => 'Check Hub Connection & Continue';
+  String get wifi_check_hub_continue => 'Check and continue';
 
   @override
   String get wifi_setting_up_for => 'Setting up for: ';
@@ -3741,30 +3737,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wifi_wizard_checking => 'Checking connection to ESP32 Hub...';
+  String get wifi_wizard_checking => 'Check the Hub connection';
 
   @override
-  String get wifi_wizard_handshaking => 'Handshaking with ESP32 Hub...';
+  String get wifi_wizard_handshaking => 'Verify the Hub';
 
   @override
   String get wifi_wizard_not_found =>
       'ESP32 device not found (192.168.4.1). Please connect to Hub Wi-Fi.';
 
   @override
-  String get wifi_wizard_sending_cfg =>
-      'Sending Wi-Fi & MQTT credentials to Hub...';
+  String get wifi_wizard_sending_cfg => 'Send Wi-Fi and MQTT settings';
 
   @override
   String get wifi_wizard_rejected =>
-      'ESP32 rejected configuration. Please check Admin Password.';
+      'The Hub rejected the settings. Check the admin password, then try again.';
 
   @override
   String get wifi_wizard_waiting_cloud =>
-      'Waiting for Hub to connect Wi-Fi & MQTT Cloud...';
+      'Wait for the Hub to connect to the server';
 
   @override
-  String get wifi_wizard_signal_ack =>
-      'Hub signal detected! Sending activation confirmation...';
+  String get wifi_wizard_signal_ack => 'Confirm activation';
 
   @override
   String wifi_wizard_waiting_loop(String sec) {
@@ -4743,4 +4737,138 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiHubBackOnline => 'Hub reconnected';
+
+  @override
+  String uiPasswordRules(String count) {
+    return '$count of 5 requirements met';
+  }
+
+  @override
+  String uiRuleMet(String rule) {
+    return 'Met · $rule';
+  }
+
+  @override
+  String uiRuleMissing(String rule) {
+    return 'Missing · $rule';
+  }
+
+  @override
+  String get uiRecoverAccess => 'Continue';
+
+  @override
+  String get uiValidLogin => 'Enter a valid email or phone number.';
+
+  @override
+  String get uiOtpExpired =>
+      'The code expired. Request a new code to continue.';
+
+  @override
+  String get uiDateHint => 'Day / month / year';
+
+  @override
+  String get uiSessionsUnavailable => 'Couldn’t load signed-in devices';
+
+  @override
+  String get uiSessionsRetry =>
+      'Check your connection and try loading the list again.';
+
+  @override
+  String get uiSessionTrusted => 'Trusted';
+
+  @override
+  String uiPagePosition(String current, String total) {
+    return 'Page $current of $total';
+  }
+
+  @override
+  String get uiIntroDevices => '2 devices';
+
+  @override
+  String get uiIntroRoutine => 'Every day';
+
+  @override
+  String get uiIntroRecent => 'Today';
+
+  @override
+  String get uiIntroMorning => 'Morning';
+
+  @override
+  String get uiIntroAccess => 'New sign-in';
+
+  @override
+  String get uiIntroConnected => 'Hub online';
+
+  @override
+  String get uiScanPermission =>
+      'Allow ZenHome to find nearby devices and turn on location to scan Wi-Fi.';
+
+  @override
+  String get uiScanUnavailable =>
+      'Check Wi-Fi and location permissions, then scan again.';
+
+  @override
+  String get uiEnrollOwner =>
+      'Connect to the internet and sign in as the home owner before pairing the Hub.';
+
+  @override
+  String uiVerifiedHub(String mac) {
+    return 'Hub verified · $mac';
+  }
+
+  @override
+  String get uiSetupTroubleshoot =>
+      'Check the Hub’s power and indicator light. Choose its ZenHome_Setup_… network in Wi-Fi settings, then try again.';
+
+  @override
+  String uiSetupTarget(String type) {
+    return '$type · The Hub will be linked only to this home';
+  }
+
+  @override
+  String uiSetupStep(String step) {
+    return 'Step $step of 4';
+  }
+
+  @override
+  String get uiNearbyHubs => 'Nearby Hubs';
+
+  @override
+  String get uiNoNearbyHub => 'No Hub found';
+
+  @override
+  String get uiManualSetup =>
+      'If you have joined the Hub’s Wi-Fi, check the connection to continue.';
+
+  @override
+  String get uiSetupPasswordNote =>
+      'You’ll need this password to change Hub settings after pairing.';
+
+  @override
+  String get uiSetupAdminPassword => 'Admin password';
+
+  @override
+  String get uiCancelPairing => 'Cancel pairing';
+
+  @override
+  String get uiContinuePairing => 'Keep pairing';
+
+  @override
+  String get uiPairFailed =>
+      'Check Wi-Fi, Hub power and home owner access, then try again.';
+
+  @override
+  String uiTimeRemaining(String time) {
+    return '$time remaining';
+  }
+
+  @override
+  String uiRequestWifi(String ssid) {
+    return 'Join network $ssid';
+  }
+
+  @override
+  String uiHandshakeRetry(String attempt, String limit) {
+    return 'Check Hub response · $attempt/$limit';
+  }
 }

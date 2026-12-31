@@ -1,6 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,7 +8,8 @@ import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/providers/theme_provider.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
-import 'package:zenhome_app/core/widgets/animations/wave_background.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
+import 'package:zenhome_app/core/widgets/password_strength_card.dart';
 import 'package:zenhome_app/core/widgets/loading_overlay.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
@@ -55,37 +55,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-
-  bool _hasMinLength = false;
-  bool _hasUppercase = false;
-  bool _hasLowercase = false;
-  bool _hasNumber = false;
-  bool _hasSpecialChar = false;
-
   String? _usernameError;
+  final _errors = <String, String>{};
+  void _clear(String key) {
+    if (_errors.containsKey(key)) setState(() => _errors.remove(key));
+  }
+
+  void _error(String key, String msg, FocusNode focus) {
+    setState(() => _errors[key] = msg);
+    focus.requestFocus();
+  }
 
   @override
   void initState() {
     super.initState();
     _selectedTab = widget.isPhone ? 1 : widget.initialTab;
-    _usernameFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _nameFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _emailFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _phoneInputFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _passwordFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _confirmPasswordFocus.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
@@ -107,31 +91,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   void _checkUsernameValidity(String value) {
     final username = value.trim();
+    _errors.remove('username');
     setState(() {
-      _usernameError = username.isNotEmpty && !RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(username)
+      _usernameError =
+          username.isNotEmpty &&
+              !RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(username)
           ? context.tr('err_invalid_username')
           : null;
-    });
-  }
-  void _checkPasswordStrength(String password) {
-    setState(() {
-      _hasMinLength = password.length >= 8;
-      _hasUppercase = password.contains(RegExp(r'[A-Z]'));
-      _hasLowercase = password.contains(RegExp(r'[a-z]'));
-      _hasNumber = password.contains(RegExp(r'[0-9]'));
-      _hasSpecialChar = password.contains(RegExp(r'[!@#\$%^&*(),.?":{}|<>]'));
     });
   }
 
   void _handleSendPhoneOtp() async {
     final String input = _phoneInputController.text.trim();
     if (input.isEmpty) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('err_empty_field'),
-        isError: true,
-      );
+      _error('phone', context.tr('err_empty_field'), _phoneInputFocus);
       return;
     }
     LoadingOverlay.show(context);
@@ -182,8 +155,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         phoneNumber: phoneNumber,
         verificationCompleted: (PhoneAuthCredential credential) async {
           try {
-            final userCred =
-                await FirebaseAuth.instance.signInWithCredential(credential);
+            final userCred = await FirebaseAuth.instance.signInWithCredential(
+              credential,
+            );
             final uid = userCred.user!.uid;
             LoadingOverlay.hide();
             if (mounted) {
@@ -258,215 +232,125 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final String confirmPassword = _confirmPasswordController.text;
     final String email = _emailController.text.trim();
 
-    if (username.isEmpty ||
-        displayName.isEmpty ||
-        password.isEmpty ||
-        confirmPassword.isEmpty) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('err_empty_field'),
-        isError: true,
-      );
+    final l = context.l10n;
+    _errors.clear();
+    if (username.isEmpty || _usernameError != null) {
+      _error('username', _usernameError ?? l.err_empty_field, _usernameFocus);
       return;
     }
-
+    if (displayName.isEmpty) {
+      _error('name', l.err_empty_field, _nameFocus);
+      return;
+    }
+    if (password.isEmpty) {
+      _error('password', l.err_empty_field, _passwordFocus);
+      return;
+    }
+    if (confirmPassword.isEmpty) {
+      _error('confirm', l.err_empty_field, _confirmPasswordFocus);
+      return;
+    }
     if (_selectedTab == 0 &&
         widget.phoneNumber == null &&
-        FirebaseAuth.instance.currentUser == null) {
-      if (email.isEmpty || !email.toLowerCase().endsWith('@gmail.com')) {
-        showFloatingToast(
-          context,
-          context.tr('error'),
-          context.tr('err_only_gmail_supported'),
-          isError: true,
-        );
-        return;
-      }
+        FirebaseAuth.instance.currentUser == null &&
+        (email.isEmpty || !email.toLowerCase().endsWith('@gmail.com'))) {
+      _error('email', l.err_only_gmail_supported, _emailFocus);
+      return;
     }
-
     if (password != confirmPassword) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('err_pass_mismatch'),
-        isError: true,
-      );
+      _error('confirm', l.err_pass_mismatch, _confirmPasswordFocus);
       return;
     }
-
-    if (!_hasMinLength ||
-        !_hasUppercase ||
-        !_hasLowercase ||
-        !_hasNumber ||
-        !_hasSpecialChar) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('err_firebase_weak_password'),
-        isError: true,
-      );
+    if (!PasswordStrengthCard.isPasswordValid(password)) {
+      _error('password', l.err_firebase_weak_password, _passwordFocus);
       return;
     }
-
     if (!RegExp(r'^[a-zA-Z0-9_-]{1,96}$').hasMatch(username)) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('err_invalid_username'),
-        isError: true,
-      );
+      _error('username', l.err_invalid_username, _usernameFocus);
       return;
     }
-
     try {
-      // Hiển thị hộp thoại xác nhận thông tin bằng Zen Liquid Glass 2.0
       if (!mounted) return;
-      showZenGlassDialog(
-        context: context,
-        builder: (ctx) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final zen = ctx.zenColors;
-          final primaryText =
-              isDark ? AppColors.darkText : AppColors.lightText;
-          final mutedText =
-              isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      FocusScope.of(context).unfocus();
+      await AppSheet.show<void>(context, (ctx) {
+        final type = Theme.of(ctx).textTheme;
+        Widget summary(IconData icon, String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: zen.primary.withOpacity(isDark ? 0.22 : 0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      LucideIcons.clipboardCheck,
-                      color: isDark ? zen.primaryAccent : zen.primary,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      ctx.tr('confirm_title'),
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: primaryText,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                ctx.tr('register_review_info'),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  color: mutedText,
-                ),
-              ),
-              const SizedBox(height: 16),
-              ZenLiquidGlass(
-                borderRadius: 18,
-                blurSigma: 0,
-                padding: const EdgeInsets.all(14),
-                surfaceColor:
-                    Colors.white.withOpacity(isDark ? 0.06 : 0.65),
-                customShadows: const [],
+              Icon(icon, size: 19, color: ctx.zenTokens.textMuted),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSummaryRow(
-                      icon: LucideIcons.badgeInfo,
-                      label: ctx.tr('full_name_label'),
-                      value: displayName,
-                      isDark: isDark,
-                      zen: zen,
+                    Text(label, style: type.bodySmall),
+                    Text(value, style: type.titleSmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        return AppSheet(
+          title: l.confirm_title,
+          subtitle: l.register_review_info,
+          icon: LucideIcons.userRoundCheck,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ZenSurface(
+                child: Column(
+                  children: [
+                    summary(
+                      LucideIcons.badgeInfo,
+                      l.full_name_label,
+                      displayName,
                     ),
-                    const SizedBox(height: 10),
-                    _buildSummaryRow(
-                      icon: LucideIcons.atSign,
-                      label: ctx.tr('username_label_full'),
-                      value: username,
-                      isDark: isDark,
-                      zen: zen,
+                    summary(
+                      LucideIcons.atSign,
+                      l.username_label_full,
+                      username,
                     ),
-                    const SizedBox(height: 10),
                     if (_selectedTab == 0 && email.isNotEmpty)
-                      _buildSummaryRow(
-                        icon: LucideIcons.mail,
-                        label: 'Email:',
-                        value: email,
-                        isDark: isDark,
-                        zen: zen,
-                      )
+                      summary(LucideIcons.mail, l.email, email)
                     else if (widget.isPhone && widget.phoneNumber != null)
-                      _buildSummaryRow(
-                        icon: LucideIcons.smartphone,
-                        label: ctx.tr('phone_label'),
-                        value: widget.phoneNumber!,
-                        isDark: isDark,
-                        zen: zen,
+                      summary(
+                        LucideIcons.smartphone,
+                        l.phone_label,
+                        widget.phoneNumber!,
                       )
                     else
-                      _buildSummaryRow(
-                        icon: LucideIcons.badgeCheck,
-                        label: 'Google:',
-                        value: ctx.tr('google_linked'),
-                        isDark: isDark,
-                        zen: zen,
-                        valueColor: AppColors.emeraldGlow,
+                      summary(
+                        LucideIcons.badgeCheck,
+                        'Google',
+                        l.google_linked,
                       ),
-                    const SizedBox(height: 10),
-                    _buildSummaryRow(
-                      icon: LucideIcons.lockKeyhole,
-                      label: ctx.tr('password_label'),
-                      value: '••••••••',
-                      isDark: isDark,
-                      zen: zen,
+                    summary(
+                      LucideIcons.lockKeyhole,
+                      l.password_label,
+                      '••••••••',
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                    child: ZenGlassButton(
-                      label: ctx.tr('btn_edit_info'),
-                      isPrimary: false,
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ZenGlassButton(
-                      label: ctx.tr('btn_create_account'),
-                      isPrimary: true,
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _executeRegistration(
-                          username,
-                          displayName,
-                          password,
-                          email,
-                        );
-                      },
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: l.btn_create_account,
+                icon: LucideIcons.check,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _executeRegistration(username, displayName, password, email);
+                },
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l.btn_edit_info),
               ),
             ],
-          );
-        },
-      );
+          ),
+        );
+      });
     } catch (e) {
       await LoadingOverlay.hideError();
       if (mounted) {
@@ -478,48 +362,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
       }
     }
-  }
-
-  Widget _buildSummaryRow({
-    required IconData icon,
-    required String label,
-    required String value,
-    required bool isDark,
-    required ZenThemeColorsExtension zen,
-    Color? valueColor,
-  }) {
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          icon,
-          size: 17,
-          color: isDark ? zen.primaryAccent : zen.primary,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: RichText(
-            text: TextSpan(
-              style: TextStyle(fontSize: 13.5, color: mutedColor, height: 1.35),
-              children: [
-                TextSpan(text: '$label '),
-                TextSpan(
-                  text: value,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: valueColor ?? textColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   void _executeRegistration(
@@ -536,11 +378,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (_selectedTab == 0 &&
           widget.phoneNumber == null &&
           currentUser == null) {
-        final userCred =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email,
-          password: password,
-        );
+        final userCred = await FirebaseAuth.instance
+            .createUserWithEmailAndPassword(email: email, password: password);
         currentUser = userCred.user;
       }
       // Trường hợp 2: Đăng ký bằng Số điện thoại (sau khi đã xác thực OTP)
@@ -628,7 +467,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         final db = FirebaseFirestore.instance;
         final batch = db.batch();
         batch.set(db.collection('users').doc(username), userDataToSave);
-        batch.set(db.collection('membership_identities').doc(userDataToSave['uid'] as String), {'username': username});
+        batch.set(
+          db
+              .collection('membership_identities')
+              .doc(userDataToSave['uid'] as String),
+          {'username': username},
+        );
         await batch.commit();
       } on FirebaseException catch (e) {
         if (e.code == 'permission-denied') {
@@ -663,11 +507,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               .collection('phone_lookup')
               .doc(phoneToSave)
               .set({
-            'email': lookupEmail,
-            'username': username,
-            'uid': updatedUser?.uid ?? widget.uid,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+                'email': lookupEmail,
+                'username': username,
+                'uid': updatedUser?.uid ?? widget.uid,
+                'updatedAt': FieldValue.serverTimestamp(),
+              });
         } catch (e) {
           debugPrint('Error saving phone_lookup in registration: $e');
         }
@@ -717,601 +561,179 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  Widget _buildRequirement(String text, bool isMet, bool isDark) {
-    final Color mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final zen = context.zenColors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: Row(
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    final bool isGoogleFlow =
+        !widget.isPhone &&
+        (widget.uid != null || FirebaseAuth.instance.currentUser != null);
+    final canSelect =
+        widget.phoneNumber == null && FirebaseAuth.instance.currentUser == null;
+    final promptPhone = _selectedTab == 1 && widget.phoneNumber == null;
+    return ZenFormPage(
+      title: l.register_title,
+      subtitle: isGoogleFlow ? l.google_register_hint : l.complete_info,
+      actions: [
+        IconButton(
+          tooltip: context.tr(isDark ? 'theme_light' : 'theme_dark'),
+          icon: Icon(isDark ? LucideIcons.sun : LucideIcons.moon, size: 21),
+          onPressed: () => ref
+              .read(themeModeNotifierProvider.notifier)
+              .setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
+        ),
+      ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            isMet ? LucideIcons.circleCheck : LucideIcons.circle,
-            color: isMet ? zen.success : mutedColor.withOpacity(0.65),
-            size: 16,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: isMet ? zen.success : mutedColor,
-                fontSize: 12,
-                fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
+          if (canSelect)
+            ZenGlassSegmentedBar<int>(
+              margin: const EdgeInsets.only(bottom: 16),
+              height: 48,
+              selectedValue: _selectedTab,
+              onValueChanged: (value) {
+                FocusScope.of(context).unfocus();
+                setState(() => _selectedTab = value);
+              },
+              items: [
+                ZenGlassSegmentedItem(
+                  value: 0,
+                  label: l.email,
+                  icon: LucideIcons.mail,
+                ),
+                ZenGlassSegmentedItem(
+                  value: 1,
+                  label: l.phone_label,
+                  icon: LucideIcons.smartphone,
+                ),
+              ],
+            ),
+          ZenSurface(
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (promptPhone) ...[
+                    ZenField(
+                      label: l.phone_label,
+                      icon: LucideIcons.smartphone,
+                      controller: _phoneInputController,
+                      focusNode: _phoneInputFocus,
+                      keyboard: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      action: TextInputAction.done,
+                      error: _errors['phone'],
+                      onChanged: (_) => _clear('phone'),
+                      onSubmitted: (_) => _handleSendPhoneOtp(),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(l.register_sms_otp_hint, style: type.bodySmall),
+                    const SizedBox(height: 18),
+                    PrimaryButton(
+                      label: l.register_btn_get_otp,
+                      icon: LucideIcons.messageSquare,
+                      onPressed: _handleSendPhoneOtp,
+                    ),
+                  ] else ...[
+                    if (widget.phoneNumber != null) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: StatusBadge(
+                          label: l.register_verified_phone(widget.phoneNumber!),
+                          tone: c.lan,
+                          icon: LucideIcons.circleCheck,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    ZenField(
+                      controller: _usernameController,
+                      focusNode: _usernameFocus,
+                      icon: LucideIcons.atSign,
+                      label: l.username_label,
+                      error: _usernameError ?? _errors['username'],
+                      onChanged: _checkUsernameValidity,
+                      autofillHints: const [AutofillHints.newUsername],
+                    ),
+                    const SizedBox(height: 16),
+                    ZenField(
+                      controller: _nameController,
+                      focusNode: _nameFocus,
+                      icon: LucideIcons.userRound,
+                      label: l.display_name,
+                      error: _errors['name'],
+                      onChanged: (_) => _clear('name'),
+                      autofillHints: const [AutofillHints.name],
+                      capitalization: TextCapitalization.words,
+                    ),
+                    if (_selectedTab == 0 && canSelect) ...[
+                      const SizedBox(height: 16),
+                      ZenField(
+                        controller: _emailController,
+                        focusNode: _emailFocus,
+                        icon: LucideIcons.mail,
+                        label: l.email,
+                        hint: '@gmail.com',
+                        keyboard: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        error: _errors['email'],
+                        onChanged: (_) => _clear('email'),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    ZenField(
+                      controller: _passwordController,
+                      focusNode: _passwordFocus,
+                      icon: LucideIcons.lockKeyhole,
+                      label: l.password_label,
+                      obscure: _obscurePassword,
+                      onToggle: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                      autofillHints: const [AutofillHints.newPassword],
+                      error: _errors['password'],
+                      onChanged: (_) => _clear('password'),
+                    ),
+                    const SizedBox(height: 12),
+                    LivePasswordRules(controller: _passwordController),
+                    const SizedBox(height: 16),
+                    ZenField(
+                      controller: _confirmPasswordController,
+                      focusNode: _confirmPasswordFocus,
+                      icon: LucideIcons.lockKeyhole,
+                      label: l.confirm_password,
+                      obscure: _obscureConfirmPassword,
+                      onToggle: () => setState(
+                        () =>
+                            _obscureConfirmPassword = !_obscureConfirmPassword,
+                      ),
+                      action: TextInputAction.done,
+                      onSubmitted: (_) => _showConfirmationDialog(),
+                      error: _errors['confirm'],
+                      onChanged: (_) => _clear('confirm'),
+                    ),
+                    const SizedBox(height: 20),
+                    PrimaryButton(
+                      label: l.btn_continue,
+                      icon: LucideIcons.arrowRight,
+                      onPressed: _showConfirmationDialog,
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final Color primaryColor = isDark ? zen.primaryAccent : zen.primary;
-    final Color textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final Color mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    final int strengthScore = (_hasMinLength ? 1 : 0) +
-        (_hasUppercase ? 1 : 0) +
-        (_hasLowercase ? 1 : 0) +
-        (_hasNumber ? 1 : 0) +
-        (_hasSpecialChar ? 1 : 0);
-    final double strengthPercent = strengthScore / 5;
-    final Color strengthColor = strengthPercent <= 0.4
-        ? zen.danger
-        : (strengthPercent <= 0.8 ? zen.warning : zen.success);
-
-    final bool isGoogleFlow = !widget.isPhone &&
-        (widget.uid != null || FirebaseAuth.instance.currentUser != null);
-
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : AppColors.lightBg,
-      resizeToAvoidBottomInset: true,
-      body: Stack(
-        fit: StackFit.expand,
+      footer: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // 0. Nền Cực Quang Khúc Xạ (Aurora Mesh 2.0)
-          const ZenAmbientMeshBackground(intensity: 1.05),
-
-          // 1. Sóng Chuyển Động (Wave Layer)
-          const Positioned.fill(
-            child: WaveBackground(heightPercent: 0.40),
-          ),
-
-          // 2. Nội Dung Chính
-          SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      ZenGlassIconButton(
-                        icon: LucideIcons.chevronLeftDir,
-                        size: 38,
-                        iconSize: 17,
-                        borderRadius: 14,
-                        blurSigma: 14,
-                        iconColor: isDark ? Colors.white : AppColors.lightText,
-                        onTap: () => Navigator.pop(context),
-                      ),
-                      ZenGlassIconButton(
-                        icon: isDark
-                            ? LucideIcons.sun
-                            : LucideIcons.moon,
-                        size: 38,
-                        iconSize: 18,
-                        borderRadius: 14,
-                        blurSigma: 14,
-                        iconColor: isDark ? Colors.white : AppColors.lightText,
-                        onTap: () {
-                          ref
-                              .read(themeModeNotifierProvider.notifier)
-                              .setThemeMode(
-                                isDark ? ThemeMode.light : ThemeMode.dark,
-                              );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-                // --- Brand Header ---
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ZenLiquidGlass(
-                      width: 68,
-                      height: 68,
-                      borderRadius: 22,
-                      blurSigma: 12,
-                      alignment: Alignment.center,
-                      customGradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withOpacity(0.24),
-                          Colors.white.withOpacity(0.06),
-                        ],
-                      ),
-                      customShadows: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.18),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                      child: Image.asset(
-                        'public/zenhome_logo_transparent.png',
-                        width: 44,
-                        height: 44,
-                        fit: BoxFit.contain,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'ZenHome',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.3,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      context.tr('complete_info'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.88),
-                        fontStyle: FontStyle.italic,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    if (isGoogleFlow) ...[
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 22),
-                        child: ZenLiquidGlass(
-                          borderRadius: 16,
-                          blurSigma: 12,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          customGradient: LinearGradient(
-                            colors: [
-                              Colors.white.withOpacity(0.22),
-                              Colors.white.withOpacity(0.10),
-                            ],
-                          ),
-                          customShadows: const [],
-                          child: Row(
-                            children: [
-                              Image.asset(
-                                'public/google_logo.png',
-                                width: 20,
-                                height: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  context.tr('google_register_hint'),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-
-                // --- True Refractive Liquid Glass 2.0 Form ---
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(22, 6, 22, 28),
-                    child: ZenLiquidGlass(
-                      borderRadius: 28,
-                      blurSigma: 22,
-                      rimWidth: 1.3,
-                      glowColor: zen.primary,
-                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-                      customGradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? [
-                                const Color(0xFF0F172A).withOpacity(0.70),
-                                const Color(0xFF0A1120).withOpacity(0.54),
-                              ]
-                            : [
-                                Colors.white.withOpacity(0.82),
-                                Colors.white.withOpacity(0.66),
-                              ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // 1. Frosted Glass Segmented Control (Email vs Số điện thoại)
-                          if (widget.phoneNumber == null &&
-                              FirebaseAuth.instance.currentUser == null)
-                            ZenGlassSegmentedBar<int>(
-                              height: 44,
-                              borderRadius: 20,
-                              margin: const EdgeInsets.only(bottom: 22),
-                              padding: const EdgeInsets.all(4),
-                              blurSigma: 16,
-                              selectedValue: _selectedTab,
-                              onValueChanged: (val) {
-                                setState(() => _selectedTab = val);
-                              },
-                              items: [
-                                ZenGlassSegmentedItem<int>(
-                                  value: 0,
-                                  label: context.tr('email'),
-                                  icon: LucideIcons.mail,
-                                  activeGlowColor: zen.primaryAccent,
-                                ),
-                                ZenGlassSegmentedItem<int>(
-                                  value: 1,
-                                  label: context.tr('phone_label'),
-                                  icon: LucideIcons.smartphone,
-                                  activeGlowColor: zen.primaryAccent,
-                                ),
-                              ],
-                            ),
-
-                          // 2. PHÂN HỆ: Nhập Số điện thoại để gửi OTP (khi chưa xác thực)
-                          if (_selectedTab == 1 &&
-                              widget.phoneNumber == null) ...[
-                            TextField(
-                              controller: _phoneInputController,
-                              focusNode: _phoneInputFocus,
-                              keyboardType: TextInputType.phone,
-                              decoration: zenGlassInputDecoration(
-                                context,
-                                labelText: context.tr('phone_label'),
-                                hintText: '0912 345 678',
-                                prefixIcon: LucideIcons.smartphone,
-                                borderRadius: 16,
-                                accentColor: primaryColor,
-                              ),
-                              style: TextStyle(
-                                color: textColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            ZenLiquidGlass(
-                              borderRadius: 14,
-                              blurSigma: 0,
-                              padding: const EdgeInsets.all(12),
-                              surfaceColor:
-                                  primaryColor.withOpacity(isDark ? 0.12 : 0.08),
-                              glowColor: primaryColor,
-                              customShadows: const [],
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.info,
-                                    size: 18,
-                                    color: primaryColor,
-                                  ),
-                                  const SizedBox(width: 9),
-                                  Expanded(
-                                    child: Text(
-                                      context.tr('register_sms_otp_hint'),
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        height: 1.4,
-                                        color: textColor,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 22),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 52,
-                              child: ZenGlassButton(
-                                label: context.tr('register_btn_get_otp'),
-                                icon: LucideIcons.messageSquare,
-                                borderRadius: 16,
-                                onPressed: _handleSendPhoneOtp,
-                              ),
-                            ),
-                          ] else ...[
-                            // 3. PHÂN HỆ: Đăng ký bằng Email HOẶC Hoàn tất sau khi xác thực Phone
-                            if (widget.phoneNumber != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: ZenGlassPill(
-                                  blurSigma: 0,
-                                  isSelected: true,
-                                  glowColor: AppColors.emeraldGlow,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 9,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.circleCheck,
-                                        color: AppColors.emeraldGlow,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Text(
-                                          context
-                                              .tr('register_verified_phone')
-                                              .replaceAll(
-                                                '{phone}',
-                                                widget.phoneNumber ?? '',
-                                              ),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.emeraldGlow,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-
-                            Builder(
-                              builder: (context) {
-                                final suffixIcon = _usernameError != null
-                                    ? const Icon(LucideIcons.circleAlert, color: AppColors.roseGlow)
-                                    : null;
-                                return TextField(
-                                  controller: _usernameController,
-                                  focusNode: _usernameFocus,
-                                  onChanged: _checkUsernameValidity,
-                                  decoration: zenGlassInputDecoration(
-                                    context,
-                                    labelText: context.tr('username_label'),
-                                    prefixIcon: LucideIcons.atSign,
-                                    suffixIcon: suffixIcon,
-                                    errorText: _usernameError,
-                                    borderRadius: 16,
-                                    accentColor: primaryColor,
-                                  ),
-                                  style: TextStyle(color: textColor),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 14),
-
-                            TextField(
-                              controller: _nameController,
-                              focusNode: _nameFocus,
-                              decoration: zenGlassInputDecoration(
-                                context,
-                                labelText: context.tr('display_name'),
-                                prefixIcon: LucideIcons.badgeInfo,
-                                borderRadius: 16,
-                                accentColor: primaryColor,
-                              ),
-                              style: TextStyle(color: textColor),
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Trường nhập Email (nếu đăng ký bằng Email)
-                            if (_selectedTab == 0 &&
-                                widget.phoneNumber == null &&
-                                FirebaseAuth.instance.currentUser == null) ...[
-                              TextField(
-                                controller: _emailController,
-                                focusNode: _emailFocus,
-                                keyboardType: TextInputType.emailAddress,
-                                decoration: zenGlassInputDecoration(
-                                  context,
-                                  labelText: context.tr('email'),
-                                  prefixIcon: LucideIcons.mail,
-                                  borderRadius: 16,
-                                  accentColor: primaryColor,
-                                ),
-                                style: TextStyle(color: textColor),
-                              ),
-                              const SizedBox(height: 14),
-                            ],
-
-                            TextField(
-                              controller: _passwordController,
-                              focusNode: _passwordFocus,
-                              obscureText: _obscurePassword,
-                              onChanged: _checkPasswordStrength,
-                              decoration: zenGlassInputDecoration(
-                                context,
-                                labelText: context.tr('password_label'),
-                                prefixIcon: LucideIcons.lockKeyhole,
-                                borderRadius: 16,
-                                accentColor: primaryColor,
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? LucideIcons.eyeOff
-                                        : LucideIcons.eye,
-                                    size: 20,
-                                    color: _passwordFocus.hasFocus
-                                        ? primaryColor
-                                        : mutedColor,
-                                  ),
-                                  onPressed: () {
-                                    setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
-                                    );
-                                  },
-                                ),
-                              ),
-                              style: TextStyle(color: textColor),
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Frosted Password Strength Checklist
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white
-                                    .withOpacity(isDark ? 0.05 : 0.55),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.08)
-                                      : const Color(0xFFE2E8F0),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
-                                    child: LinearProgressIndicator(
-                                      value: strengthPercent,
-                                      backgroundColor: isDark
-                                          ? Colors.white.withOpacity(0.10)
-                                          : const Color(0xFFE2E8F0),
-                                      color: strengthColor,
-                                      minHeight: 6,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  _buildRequirement(
-                                    context.tr('req_min_length'),
-                                    _hasMinLength,
-                                    isDark,
-                                  ),
-                                  _buildRequirement(
-                                    context.tr('req_uppercase'),
-                                    _hasUppercase,
-                                    isDark,
-                                  ),
-                                  _buildRequirement(
-                                    context.tr('req_lowercase'),
-                                    _hasLowercase,
-                                    isDark,
-                                  ),
-                                  _buildRequirement(
-                                    context.tr('req_number'),
-                                    _hasNumber,
-                                    isDark,
-                                  ),
-                                  _buildRequirement(
-                                    context.tr('req_special_char'),
-                                    _hasSpecialChar,
-                                    isDark,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-
-                            TextField(
-                              controller: _confirmPasswordController,
-                              focusNode: _confirmPasswordFocus,
-                              obscureText: _obscureConfirmPassword,
-                              decoration: zenGlassInputDecoration(
-                                context,
-                                labelText: context.tr('confirm_password'),
-                                prefixIcon: LucideIcons.shieldCheck,
-                                borderRadius: 16,
-                                accentColor: primaryColor,
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscureConfirmPassword
-                                        ? LucideIcons.eyeOff
-                                        : LucideIcons.eye,
-                                    size: 20,
-                                    color: _confirmPasswordFocus.hasFocus
-                                        ? primaryColor
-                                        : mutedColor,
-                                  ),
-                                  onPressed: () {
-                                    setState(
-                                      () => _obscureConfirmPassword =
-                                          !_obscureConfirmPassword,
-                                    );
-                                  },
-                                ),
-                              ),
-                              style: TextStyle(color: textColor),
-                            ),
-                            const SizedBox(height: 24),
-
-                            SizedBox(
-                              width: double.infinity,
-                              height: 54,
-                              child: ZenGlassButton(
-                                label: context.tr('btn_continue'),
-                                icon: LucideIcons.arrowRightDir,
-                                borderRadius: 16,
-                                onPressed: _showConfirmationDialog,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                context.tr('already_have_account'),
-                                style: TextStyle(
-                                  color: mutedColor,
-                                  fontSize: 13.5,
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () => Navigator.pop(context),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 2,
-                                  ),
-                                  child: Text(
-                                    context.tr('btn_login'),
-                                    style: TextStyle(
-                                      color: primaryColor,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          Text(l.already_have_account),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.btn_login),
           ),
         ],
       ),

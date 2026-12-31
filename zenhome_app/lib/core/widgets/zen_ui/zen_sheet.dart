@@ -14,13 +14,14 @@ class AppSheet extends StatelessWidget {
     this.action,
     this.maxHeightFactor = .92,
     this.scrollable = true,
+    this.showCloseButton = true,
   });
   final String title;
   final String? subtitle;
   final IconData? icon;
   final Widget child;
   final Widget? action;
-  final bool scrollable;
+  final bool scrollable, showCloseButton;
   final double maxHeightFactor;
   static Future<T?> show<T>(BuildContext context, WidgetBuilder builder) =>
       showModalBottomSheet<T>(
@@ -83,12 +84,13 @@ class AppSheet extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(LucideIcons.x, size: 20),
-            ),
+            if (showCloseButton) const SizedBox(width: 8),
+            if (showCloseButton)
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(LucideIcons.x, size: 20),
+              ),
           ],
         ),
         if (action != null)

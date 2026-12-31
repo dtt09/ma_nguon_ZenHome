@@ -1,17 +1,16 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pinput/pinput.dart';
+import 'pin_entry.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/widgets/loading_overlay.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/core/services/session_manager.dart';
 import 'package:zenhome_app/features/home/ui/main_layout.dart';
 import 'package:zenhome_app/features/auth/ui/register_screen.dart';
@@ -40,10 +39,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   final _pinFocusNode = FocusNode();
   late String _currentVerificationId;
   Timer? _timer;
-  int _secondsRemaining = 300; // 5 phút = 300 giây
-  bool _canResend = false;
+  final _remaining = ValueNotifier<int>(300);
   bool _isVerifying = false;
-
+  String? _pinError;
+  bool get _canResend => _remaining.value == 0;
   @override
   void initState() {
     super.initState();
@@ -52,35 +51,32 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 
   void _startTimer() {
-    setState(() {
-      _secondsRemaining = 300;
-      _canResend = false;
-    });
     _timer?.cancel();
+    _remaining.value = 300;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
+      if (!mounted || _remaining.value <= 0) {
         timer.cancel();
         return;
       }
-      if (_secondsRemaining > 0) {
-        setState(() => _secondsRemaining--);
-      } else {
-        setState(() => _canResend = true);
-        timer.cancel();
-      }
+      _remaining.value--;
+      if (_remaining.value == 0) timer.cancel();
     });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _remaining.dispose();
     _pinFocusNode.dispose();
     _pinController.dispose();
     super.dispose();
   }
 
   void _verifyOtp() async {
-    if (_pinController.text.length != 6 || _isVerifying) return;
+    if (_pinController.text.length != 6 ||
+        _isVerifying ||
+        _remaining.value <= 0)
+      return;
 
     setState(() => _isVerifying = true);
     LoadingOverlay.show(context);
@@ -136,13 +132,10 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     } catch (e) {
       LoadingOverlay.hide();
       if (mounted) {
-        setState(() => _isVerifying = false);
-        showFloatingToast(
-          context,
-          context.tr('error'),
-          context.tr('err_invalid_otp'),
-          isError: true,
-        );
+        setState(() {
+          _isVerifying = false;
+          _pinError = context.tr('err_invalid_otp');
+        });
       }
     }
   }
@@ -169,6 +162,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
           LoadingOverlay.hide();
           if (mounted) {
             _currentVerificationId = newVerificationId;
+            _pinController.clear();
+            setState(() => _pinError = null);
             showFloatingToast(
               context,
               context.tr('toast_success'),
@@ -184,149 +179,95 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     }
   }
 
-  Widget _buildPinInput(BuildContext context, BoxConstraints constraints) {
-    final scheme = Theme.of(context).colorScheme;
-    const length = 6;
-    final gap = math.min(6.0, constraints.maxWidth * 0.016);
-    final width = math.min(
-      52.0,
-      (constraints.maxWidth - gap * (length - 1)) / length,
-    );
-    final theme = PinTheme(
-      width: width,
-      height: math.max(54.0, MediaQuery.textScalerOf(context).scale(22) + 16),
-      textStyle: TextStyle(
-        fontSize: 22,
-        color: scheme.onSurface,
-        fontWeight: FontWeight.w600,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.55),
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
-      ),
-    );
-    return Pinput(
-      length: length,
-      controller: _pinController,
-      focusNode: _pinFocusNode,
-      readOnly: _isVerifying,
-      defaultPinTheme: theme,
-      focusedPinTheme: theme.copyDecorationWith(
-        border: Border.all(color: scheme.primary, width: 2),
-      ),
-      submittedPinTheme: theme.copyDecorationWith(
-        color: scheme.primary.withValues(alpha: 0.08),
-      ),
-      separatorBuilder: (_) => SizedBox(width: gap),
-      pinAnimationType: MediaQuery.disableAnimationsOf(context)
-          ? PinAnimationType.none
-          : PinAnimationType.fade,
-      onChanged: (_) => setState(() {}),
-      onCompleted: (_) => _verifyOtp(),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final zen = context.zenColors;
-    final scheme = Theme.of(context).colorScheme;
-    final formattedTime =
-        '${_secondsRemaining ~/ 60}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}';
-    return ZenGlassScaffold(
-      body: SafeArea(
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+    final l = context.l10n;
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    return ZenFormPage(
+      title: l.verify_otp,
+      subtitle: '${l.otp_sent_to} ${widget.phoneNumber}',
+      icon: LucideIcons.messageSquareText,
+      body: ZenSurface(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Column(
+            Text(l.enter_6_digit_otp, style: type.bodyMedium),
+            const SizedBox(height: 18),
+            PinEntry(
+              controller: _pinController,
+              focusNode: _pinFocusNode,
+              readOnly: _isVerifying,
+              onChanged: (_) {
+                if (_pinError != null) setState(() => _pinError = null);
+              },
+              onCompleted: (_) => _verifyOtp(),
+            ),
+            if (_pinError != null) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _pinError!,
+                  style: type.bodySmall!.copyWith(color: c.danger.ink),
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            ValueListenableBuilder<int>(
+              valueListenable: _remaining,
+              builder: (context, seconds, _) {
+                final clock =
+                    '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: BackButton(
-                        onPressed: () {
-                          FirebaseAuth.instance.signOut();
-                          Navigator.pop(context);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
                     Text(
-                      context.tr('verify_otp'),
-                      style: Theme.of(context).textTheme.headlineMedium,
+                      seconds > 0 ? l.resend_otp_in(clock) : l.uiOtpExpired,
+                      textAlign: TextAlign.center,
+                      style: type.bodyMedium!.tabular.copyWith(
+                        color: seconds > 0 ? c.textSecondary : c.danger.ink,
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      '${context.tr('otp_sent_to')} ${widget.phoneNumber}.\n${context.tr('enter_6_digit_otp')}',
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.45,
-                      ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(l.did_not_receive_otp),
+                        TextButton(
+                          onPressed: _canResend && !_isVerifying
+                              ? () {
+                                  HapticFeedback.lightImpact();
+                                  _resendOtp();
+                                }
+                              : null,
+                          child: Text(l.resend),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                    ZenGlassCard.lightweight(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          LayoutBuilder(builder: _buildPinInput),
-                          const SizedBox(height: 18),
-                          Text(
-                            _secondsRemaining > 0
-                                ? context
-                                      .tr('resend_otp_in')
-                                      .replaceFirst('{seconds}', formattedTime)
-                                : context.tr('err_invalid_otp'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _secondsRemaining > 0
-                                  ? scheme.onSurfaceVariant
-                                  : zen.danger,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(context.tr('did_not_receive_otp')),
-                              TextButton(
-                                onPressed: _canResend
-                                    ? () {
-                                        HapticFeedback.lightImpact();
-                                        _resendOtp();
-                                      }
-                                    : null,
-                                child: Text(context.tr('resend')),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          ZenGlassButton(
-                            label: context.tr('btn_verify_otp'),
-                            icon: LucideIcons.badgeCheck,
-                            maxLines: 3,
-                            isLoading: _isVerifying,
-                            onPressed:
-                                _pinController.text.length == 6 &&
-                                    _secondsRemaining > 0 &&
-                                    !_isVerifying
-                                ? () {
-                                    HapticFeedback.lightImpact();
-                                    _verifyOtp();
-                                  }
-                                : null,
-                          ),
-                        ],
+                    const SizedBox(height: 12),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _pinController,
+                      builder: (_, value, _) => PrimaryButton(
+                        icon: LucideIcons.badgeCheck,
+                        label: l.btn_verify_otp,
+                        isLoading: _isVerifying,
+                        onPressed:
+                            value.text.length == 6 &&
+                                seconds > 0 &&
+                                !_isVerifying
+                            ? () {
+                                HapticFeedback.lightImpact();
+                                _verifyOtp();
+                              }
+                            : null,
                       ),
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),

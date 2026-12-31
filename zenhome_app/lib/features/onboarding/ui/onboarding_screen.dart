@@ -2,11 +2,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/core/widgets/animations/zen_page_route.dart';
 import 'package:zenhome_app/features/auth/ui/login_screen.dart';
 
@@ -27,7 +26,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  bool _leaving = false;
   void _onSkip() async {
+    if (_leaving) return;
+    _leaving = true;
     HapticFeedback.selectionClick();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isFirstRun', false);
@@ -43,9 +45,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     HapticFeedback.lightImpact();
     if (_currentPage == 2) {
       _onSkip();
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _pageController.jumpToPage(_currentPage + 1);
     } else {
       _pageController.nextPage(
-        duration: const Duration(milliseconds: 450),
+        duration: ZenMotion.normal,
         curve: Curves.easeOutCubic,
       );
     }
@@ -53,325 +57,251 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final Color primaryColor = isDark ? zen.primaryAccent : zen.primary;
-    final Color textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final Color mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    final List<Map<String, dynamic>> pages = [
-      {
-        'icon': LucideIcons.house,
-        'title': context.tr('onboarding_title_1'),
-        'desc': context.tr('onboarding_desc_1'),
-        'color': zen.primary,
-      },
-      {
-        'icon': LucideIcons.layoutGrid,
-        'title': context.tr('onboarding_title_2'),
-        'desc': context.tr('onboarding_desc_2'),
-        'color': zen.success,
-      },
-      {
-        'icon': LucideIcons.bellRing,
-        'title': context.tr('onboarding_title_3'),
-        'desc': context.tr('onboarding_desc_3'),
-        'color': zen.warning,
-      },
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final pages = [
+      (l.onboarding_title_1, l.onboarding_desc_1),
+      (l.onboarding_title_2, l.onboarding_desc_2),
+      (l.onboarding_title_3, l.onboarding_desc_3),
     ];
-
-    final Color activePageColor = pages[_currentPage]['color'] as Color;
-
-    return ZenGlassScaffold(
-      meshIntensity: 1.0,
-      appBar: ZenGlassAppBar(
-        automaticallyImplyLeading: false,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(
-              'public/zenhome_logo_transparent.png',
-              width: 26,
-              height: 26,
-              fit: BoxFit.contain,
-              color: primaryColor,
-            ),
-            const SizedBox(width: 9),
-            Flexible(
-              child: Text(
-                'ZenHome',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                  color: textColor,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          Center(
-            child: ZenGlassPill.lightweight(
-              borderRadius: 20,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              onTap: _onSkip,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      context.tr('btn_skip'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: mutedColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 3),
-                  Icon(
-                    LucideIcons.chevronRightDir,
-                    size: 17,
-                    color: mutedColor,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Scaffold(
+      backgroundColor: c.canvas,
       body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                physics: const BouncingScrollPhysics(),
-                onPageChanged: (index) => setState(() => _currentPage = index),
-                itemCount: pages.length,
-                itemBuilder: (context, index) {
-                  final Color pageColor = pages[index]['color'] as Color;
-                  final IconData pageIcon = pages[index]['icon'] as IconData;
-                  final String pageTitle = pages[index]['title'] as String;
-                  final String pageDesc = pages[index]['desc'] as String;
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24.0,
-                      vertical: 18.0,
-                    ),
-                    child: Center(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: ZenGlassCard.lightweight(
-                          borderRadius: 32,
-                          isActive: true,
-                          glowColor: pageColor,
-                          padding: const EdgeInsets.fromLTRB(26, 30, 26, 34),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 12, 0),
+                  child: Row(
+                    children: [
+                      const ZenBrandMark(size: 34),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          fit: BoxFit.scaleDown,
+                          child: Text('ZenHome', style: type.titleLarge),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(onPressed: _onSkip, child: Text(l.btn_skip)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: (index) =>
+                        setState(() => _currentPage = index),
+                    itemCount: pages.length,
+                    itemBuilder: (context, index) => LayoutBuilder(
+                      builder: (ctx, box) => SingleChildScrollView(
+                        key: PageStorageKey('intro-$index'),
+                        padding: const EdgeInsets.symmetric(horizontal: 22),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: box.maxHeight),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              // Step Indicator Pill
-                              ZenGlassPill(
-                                blurSigma: 0,
-                                isSelected: true,
-                                glowColor: pageColor,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
+                              const SizedBox(height: 20),
+                              _Example(page: index),
+                              const SizedBox(height: 32),
+                              Semantics(
+                                header: true,
                                 child: Text(
-                                  '0${index + 1} / 0${pages.length}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0,
-                                    color: pageColor,
-                                  ),
+                                  pages[index].$1,
+                                  style: type.headlineMedium,
                                 ),
                               ),
-                              const SizedBox(height: 28),
-
-                              // Luminous 3D Frosted Icon Orb
-                              Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Container(
-                                    width: 150,
-                                    height: 150,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: RadialGradient(
-                                        colors: [
-                                          pageColor.withValues(
-                                            alpha: isDark ? 0.24 : 0.14,
-                                          ),
-                                          pageColor.withValues(alpha: 0.0),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  ZenLiquidGlass.lightweight(
-                                    width: 118,
-                                    height: 118,
-                                    borderRadius: 36,
-                                    glowColor: pageColor,
-                                    alignment: Alignment.center,
-                                    surfaceColor: pageColor.withValues(
-                                      alpha: isDark ? 0.16 : 0.10,
-                                    ),
-                                    customShadows: [
-                                      BoxShadow(
-                                        color: pageColor.withValues(
-                                          alpha: isDark ? 0.20 : 0.12,
-                                        ),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                    child: Icon(
-                                      pageIcon,
-                                      size: 56,
-                                      color: pageColor,
-                                    ),
-                                  ),
-                                ],
-                              )
-                                  .animate()
-                                  .scale(
-                                    duration: 420.ms,
-                                    curve: Curves.easeOutCubic,
-                                  )
-                                  .fadeIn(),
-
-                              const SizedBox(height: 30),
-
+                              const SizedBox(height: 10),
                               Text(
-                                pageTitle,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                  height: 1.25,
-                                  color: textColor,
+                                pages[index].$2,
+                                style: type.bodyLarge!.copyWith(
+                                  color: c.textSecondary,
                                 ),
-                              )
-                                  .animate()
-                                  .slideY(
-                                    begin: 0.35,
-                                    end: 0,
-                                    duration: 380.ms,
-                                    curve: Curves.easeOut,
-                                  )
-                                  .fadeIn(),
-
-                              const SizedBox(height: 14),
-
-                              Text(
-                                pageDesc,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  height: 1.55,
-                                  color: mutedColor,
-                                ),
-                              )
-                                  .animate()
-                                  .slideY(
-                                    begin: 0.35,
-                                    end: 0,
-                                    duration: 380.ms,
-                                    delay: 80.ms,
-                                    curve: Curves.easeOut,
-                                  )
-                                  .fadeIn(),
+                              ),
+                              const SizedBox(height: 18),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: Column(
+                    children: [
+                      Semantics(
+                        label: l.uiPagePosition('${_currentPage + 1}', '3'),
+                        liveRegion: true,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (int i = 0; i < pages.length; i++)
+                              AnimatedContainer(
+                                duration: ZenMotion.of(context),
+                                width: i == _currentPage ? 22 : 7,
+                                height: 7,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: i == _currentPage
+                                      ? c.accentPrimary
+                                      : c.borderStrong,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      PrimaryButton(
+                        label: _currentPage == 2
+                            ? l.btn_get_started
+                            : l.btn_next,
+                        icon: _currentPage == 2
+                            ? LucideIcons.check
+                            : LucideIcons.arrowRight,
+                        onPressed: _onNext,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// These non-interactive examples explain one feature per page.
+class _Example extends StatelessWidget {
+  const _Example({required this.page});
+  final int page;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final (title, icon, subtitle) = switch (page) {
+      0 => (l.room_1, LucideIcons.house, l.uiIntroDevices),
+      1 => (l.tab_automation, LucideIcons.clock3, l.uiIntroRoutine),
+      _ => (l.notification, LucideIcons.bell, l.uiIntroRecent),
+    };
+    final entries = switch (page) {
+      0 => [
+        (LucideIcons.lightbulb, l.uiLightIcon, l.uiEnable, c.light),
+        (LucideIcons.fan, l.uiFanIcon, l.uiDisable, c.offline),
+      ],
+      1 => [
+        (LucideIcons.sunrise, l.uiIntroMorning, '06:30', c.light),
+        (LucideIcons.moon, l.scene_sleep, '22:00', c.sleep),
+      ],
+      _ => [
+        (LucideIcons.shieldCheck, l.uiIntroAccess, '18:45', c.lan),
+        (LucideIcons.router, l.uiIntroConnected, '17:30', c.cloud),
+      ],
+    };
+    return ExcludeSemantics(
+      child: ZenSurface(
+        color: c.accentSoft,
+        borderColor: c.accentBorder,
+        radius: 24,
+        padding: const EdgeInsets.fromLTRB(14, 22, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
+                  Icon(icon, color: c.accentOnSoft, size: 25),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: type.titleMedium!.copyWith(
+                            color: c.accentOnSoft,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: type.bodySmall!.copyWith(
+                            color: c.accentOnSoft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-
-            // --- Bottom Liquid Glass Controls (Page Dots Capsule + Luminous Action Button) ---
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(height: 14),
+            ZenSurface(
+              borderColor: Colors.transparent,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              child: Column(
                 children: [
-                  ZenGlassPill.lightweight(
-                    borderRadius: 24,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(
-                        pages.length,
-                        (index) {
-                          final bool isActive = _currentPage == index;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                            margin: EdgeInsets.only(
-                              right: index == pages.length - 1 ? 0 : 7,
-                            ),
-                            height: 9,
-                            width: isActive ? 26 : 9,
+                  for (int i = 0; i < entries.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
+                        children: [
+                          DecoratedBox(
                             decoration: BoxDecoration(
-                              color: isActive
-                                  ? activePageColor
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.22)
-                                      : const Color(0xFFCBD5E1)),
-                              borderRadius: BorderRadius.circular(6),
-                              boxShadow: isActive
-                                  ? [
-                                      BoxShadow(
-                                        color: activePageColor.withValues(
-                                          alpha: 0.28,
-                                        ),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : const [],
+                              color: entries[i].$4.fill,
+                              borderRadius: BorderRadius.circular(13),
                             ),
-                          );
-                        },
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Icon(
+                                entries[i].$1,
+                                color: entries[i].$4.ink,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 10,
+                              runSpacing: 4,
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(entries[i].$2, style: type.titleSmall),
+                                if (page == 0)
+                                  StatusBadge(
+                                    label: entries[i].$3,
+                                    tone: entries[i].$4,
+                                    dot: true,
+                                  )
+                                else
+                                  Text(
+                                    entries[i].$3,
+                                    style: type.bodyMedium!.tabular.copyWith(
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: ZenGlassButton.lightweight(
-                      label: _currentPage == 2
-                          ? context.tr('btn_get_started')
-                          : context.tr('btn_next'),
-                      icon: _currentPage == 2
-                          ? LucideIcons.rocket
-                          : LucideIcons.arrowRightDir,
-                      accentColor: _currentPage == 2 ? null : activePageColor,
-                      borderRadius: 22,
-                      maxLines: 2,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                      onPressed: _onNext,
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),

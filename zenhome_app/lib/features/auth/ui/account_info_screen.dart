@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zenhome_app/features/auth/ui/profile_screen.dart';
 
-/// AccountInfoScreen is unified into ProfileScreen (Zen Liquid Glass 2.0).
-/// This widget acts as a direct alias so existing routes remain 100% compatible.
+/// Keep existing routes pointing to the shared profile form.
 class AccountInfoScreen extends StatelessWidget {
   const AccountInfoScreen({super.key});
 

@@ -443,7 +443,7 @@ abstract class AppLocalizations {
   /// No description provided for @login_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync your life, connect your future.'**
+  /// **'Control your devices and check on your home.'**
   String get login_subtitle;
 
   /// No description provided for @email_label.
@@ -503,7 +503,7 @@ abstract class AppLocalizations {
   /// No description provided for @register_title.
   ///
   /// In en, this message translates to:
-  /// **'Create New Account'**
+  /// **'Create account'**
   String get register_title;
 
   /// No description provided for @register_subtitle.
@@ -1229,7 +1229,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_empty_field.
   ///
   /// In en, this message translates to:
-  /// **'Cannot be empty'**
+  /// **'Complete this field.'**
   String get err_empty_field;
 
   /// No description provided for @err_need_device.
@@ -1247,7 +1247,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_setup_title.
   ///
   /// In en, this message translates to:
-  /// **'Device Wi-Fi Setup'**
+  /// **'Set up Hub'**
   String get wifi_setup_title;
 
   /// No description provided for @wifi_setup_desc.
@@ -1259,13 +1259,13 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_ssid.
   ///
   /// In en, this message translates to:
-  /// **'Your Home Wi-Fi (SSID)'**
+  /// **'Wi-Fi name (SSID)'**
   String get wifi_ssid;
 
   /// No description provided for @wifi_ssid_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter exact Wi-Fi name'**
+  /// **'Enter or select a network'**
   String get wifi_ssid_hint;
 
   /// No description provided for @wifi_pass.
@@ -1277,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_pass_hint.
   ///
   /// In en, this message translates to:
-  /// **'Leave blank if no password'**
+  /// **'Leave blank for an open network'**
   String get wifi_pass_hint;
 
   /// No description provided for @admin_pass_opt.
@@ -1295,7 +1295,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirm_admin_pass.
   ///
   /// In en, this message translates to:
-  /// **'Confirm Admin Password'**
+  /// **'Confirm admin password'**
   String get confirm_admin_pass;
 
   /// No description provided for @confirm_admin_pass_hint.
@@ -1307,7 +1307,7 @@ abstract class AppLocalizations {
   /// No description provided for @mqtt_server_address.
   ///
   /// In en, this message translates to:
-  /// **'MQTT Server Address'**
+  /// **'MQTT server'**
   String get mqtt_server_address;
 
   /// No description provided for @mqtt_server_hint.
@@ -1373,7 +1373,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_pass_mismatch.
   ///
   /// In en, this message translates to:
-  /// **'Passwords do not match!'**
+  /// **'The two passwords do not match.'**
   String get err_pass_mismatch;
 
   /// No description provided for @msg_send_success.
@@ -1439,7 +1439,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_wifi_empty.
   ///
   /// In en, this message translates to:
-  /// **'Please enter your Wi-Fi name'**
+  /// **'Enter your home Wi-Fi name.'**
   String get err_wifi_empty;
 
   /// No description provided for @msg_pump_success.
@@ -1457,67 +1457,67 @@ abstract class AppLocalizations {
   /// No description provided for @mqtt_user.
   ///
   /// In en, this message translates to:
-  /// **'Home MQTT username'**
+  /// **'MQTT username'**
   String get mqtt_user;
 
   /// No description provided for @mqtt_user_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter MQTT Username'**
+  /// **'Enter your MQTT username'**
   String get mqtt_user_hint;
 
   /// No description provided for @mqtt_pass.
   ///
   /// In en, this message translates to:
-  /// **'Home MQTT password'**
+  /// **'MQTT password'**
   String get mqtt_pass;
 
   /// No description provided for @mqtt_pass_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter MQTT Password'**
+  /// **'Enter your MQTT password'**
   String get mqtt_pass_hint;
 
   /// No description provided for @onboarding_title_1.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to ZenHome'**
+  /// **'Your home at a glance'**
   String get onboarding_title_1;
 
   /// No description provided for @onboarding_desc_1.
   ///
   /// In en, this message translates to:
-  /// **'Control all your smart devices from one place.'**
+  /// **'Choose a room to see what’s on, then tap a device to control it.'**
   String get onboarding_desc_1;
 
   /// No description provided for @onboarding_title_2.
   ///
   /// In en, this message translates to:
-  /// **'Automate Your Life'**
+  /// **'Plan your daily routines'**
   String get onboarding_title_2;
 
   /// No description provided for @onboarding_desc_2.
   ///
   /// In en, this message translates to:
-  /// **'Create scenes and schedules to fit your lifestyle.'**
+  /// **'Schedule the lights for the morning or turn off several devices together at bedtime.'**
   String get onboarding_desc_2;
 
   /// No description provided for @onboarding_title_3.
   ///
   /// In en, this message translates to:
-  /// **'Stay Notified'**
+  /// **'Stay informed'**
   String get onboarding_title_3;
 
   /// No description provided for @onboarding_desc_3.
   ///
   /// In en, this message translates to:
-  /// **'Get real-time alerts and track your device history.'**
+  /// **'Get important alerts and review changes to your home in order.'**
   String get onboarding_desc_3;
 
   /// No description provided for @btn_get_started.
   ///
   /// In en, this message translates to:
-  /// **'Get Started'**
+  /// **'Get started'**
   String get btn_get_started;
 
   /// No description provided for @btn_next.
@@ -1595,7 +1595,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_firebase_weak_password.
   ///
   /// In en, this message translates to:
-  /// **'Password is too weak, must be over 6 characters!'**
+  /// **'Use at least 8 characters with uppercase and lowercase letters, a number and a symbol.'**
   String get err_firebase_weak_password;
 
   /// No description provided for @err_firebase_email_in_use.
@@ -1799,7 +1799,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_empty_phone_forgot.
   ///
   /// In en, this message translates to:
-  /// **'Please enter your Phone number or Email above to reset password!'**
+  /// **'Enter your registered email or phone number.'**
   String get err_empty_phone_forgot;
 
   /// No description provided for @err_phone_not_registered.
@@ -1841,19 +1841,19 @@ abstract class AppLocalizations {
   /// No description provided for @verify_otp.
   ///
   /// In en, this message translates to:
-  /// **'Verify OTP'**
+  /// **'Enter verification code'**
   String get verify_otp;
 
   /// No description provided for @otp_sent_to.
   ///
   /// In en, this message translates to:
-  /// **'An OTP has been sent to'**
+  /// **'A code was sent to'**
   String get otp_sent_to;
 
   /// No description provided for @enter_6_digit_otp.
   ///
   /// In en, this message translates to:
-  /// **'Please check your messages and enter the 6-digit code'**
+  /// **'Enter the six digits in the message.'**
   String get enter_6_digit_otp;
 
   /// No description provided for @did_not_receive_otp.
@@ -1871,19 +1871,19 @@ abstract class AppLocalizations {
   /// No description provided for @resend_otp_in.
   ///
   /// In en, this message translates to:
-  /// **'Resend code in {seconds}s'**
+  /// **'Resend in {seconds}'**
   String resend_otp_in(String seconds);
 
   /// No description provided for @btn_verify_otp.
   ///
   /// In en, this message translates to:
-  /// **'Verify OTP'**
+  /// **'Verify'**
   String get btn_verify_otp;
 
   /// No description provided for @err_invalid_otp.
   ///
   /// In en, this message translates to:
-  /// **'Invalid OTP code'**
+  /// **'Incorrect or expired code. Check the code and try again.'**
   String get err_invalid_otp;
 
   /// No description provided for @create_account.
@@ -1895,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @complete_info.
   ///
   /// In en, this message translates to:
-  /// **'Complete your information to start using ZenHome.'**
+  /// **'Enter your details to get started with ZenHome.'**
   String get complete_info;
 
   /// No description provided for @username_label.
@@ -1913,7 +1913,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_invalid_username.
   ///
   /// In en, this message translates to:
-  /// **'Username must be continuous without accents, and may contain dashes or underscores.'**
+  /// **'Use letters without accents, numbers, hyphens or underscores.'**
   String get err_invalid_username;
 
   /// No description provided for @err_username_in_use.
@@ -1931,7 +1931,7 @@ abstract class AppLocalizations {
   /// No description provided for @forgot_password_desc.
   ///
   /// In en, this message translates to:
-  /// **'Please enter your registered Phone number or Email to recover your password.'**
+  /// **'Enter your registered email or phone number to reset your password.'**
   String get forgot_password_desc;
 
   /// No description provided for @reset_password_title.
@@ -1961,7 +1961,7 @@ abstract class AppLocalizations {
   /// No description provided for @phone_or_email.
   ///
   /// In en, this message translates to:
-  /// **'Phone number / Email'**
+  /// **'Email or phone number'**
   String get phone_or_email;
 
   /// No description provided for @err_not_linked_esp32.
@@ -2015,13 +2015,13 @@ abstract class AppLocalizations {
   /// No description provided for @req_special_char.
   ///
   /// In en, this message translates to:
-  /// **'Special character (!@#\$%^&*)'**
+  /// **'A symbol, such as ! @ #'**
   String get req_special_char;
 
   /// No description provided for @or_login_with.
   ///
   /// In en, this message translates to:
-  /// **'OR'**
+  /// **'Or continue with'**
   String get or_login_with;
 
   /// No description provided for @msg_otp_resent.
@@ -2255,7 +2255,7 @@ abstract class AppLocalizations {
   /// No description provided for @delete_account_warning.
   ///
   /// In en, this message translates to:
-  /// **'This action CANNOT be undone. All smart home data will be permanently deleted.\n\nDo you still want to proceed?'**
+  /// **'Your smart home data will be permanently deleted. Type the username below to confirm.'**
   String get delete_account_warning;
 
   /// No description provided for @btn_still_delete.
@@ -2273,25 +2273,25 @@ abstract class AppLocalizations {
   /// No description provided for @register_review_info.
   ///
   /// In en, this message translates to:
-  /// **'Please review the following information before creating an account:'**
+  /// **'Review your details before creating the account.'**
   String get register_review_info;
 
   /// No description provided for @full_name_label.
   ///
   /// In en, this message translates to:
-  /// **'Full Name:'**
+  /// **'Full name'**
   String get full_name_label;
 
   /// No description provided for @username_label_full.
   ///
   /// In en, this message translates to:
-  /// **'Username:'**
+  /// **'Username'**
   String get username_label_full;
 
   /// No description provided for @phone_label.
   ///
   /// In en, this message translates to:
-  /// **'Phone number:'**
+  /// **'Phone number'**
   String get phone_label;
 
   /// No description provided for @google_linked.
@@ -2315,7 +2315,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_kick_device.
   ///
   /// In en, this message translates to:
-  /// **'Kick out'**
+  /// **'Sign out device'**
   String get btn_kick_device;
 
   /// No description provided for @this_device.
@@ -2327,7 +2327,7 @@ abstract class AppLocalizations {
   /// No description provided for @last_access.
   ///
   /// In en, this message translates to:
-  /// **'Last access:'**
+  /// **'Last access'**
   String get last_access;
 
   /// No description provided for @msg_kick_success.
@@ -2453,13 +2453,13 @@ abstract class AppLocalizations {
   /// No description provided for @update_phone_title.
   ///
   /// In en, this message translates to:
-  /// **'Update Phone Number'**
+  /// **'Change phone number'**
   String get update_phone_title;
 
   /// No description provided for @update_email_title.
   ///
   /// In en, this message translates to:
-  /// **'Update Email'**
+  /// **'Change email address'**
   String get update_email_title;
 
   /// No description provided for @err_empty_phone.
@@ -2531,19 +2531,19 @@ abstract class AppLocalizations {
   /// No description provided for @enter_new_phone_desc.
   ///
   /// In en, this message translates to:
-  /// **'Please enter your new phone number. An OTP will be sent for verification.'**
+  /// **'Enter your new phone number to receive a code by text message.'**
   String get enter_new_phone_desc;
 
   /// No description provided for @enter_new_email_desc.
   ///
   /// In en, this message translates to:
-  /// **'Please enter your new email. A verification link will be sent to your inbox.'**
+  /// **'Enter your new email address to receive a verification link.'**
   String get enter_new_email_desc;
 
   /// No description provided for @email_address.
   ///
   /// In en, this message translates to:
-  /// **'Email'**
+  /// **'Email address'**
   String get email_address;
 
   /// No description provided for @send_verify_email.
@@ -2651,7 +2651,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_request_sent.
   ///
   /// In en, this message translates to:
-  /// **'Request Sent'**
+  /// **'Request sent'**
   String get btn_request_sent;
 
   /// No description provided for @err_send_email.
@@ -2693,7 +2693,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_create_account.
   ///
   /// In en, this message translates to:
-  /// **'Create Account'**
+  /// **'Create account'**
   String get btn_create_account;
 
   /// No description provided for @enter.
@@ -2705,7 +2705,7 @@ abstract class AppLocalizations {
   /// No description provided for @last_login.
   ///
   /// In en, this message translates to:
-  /// **'Last login:'**
+  /// **'Signed in'**
   String get last_login;
 
   /// No description provided for @notification.
@@ -2843,7 +2843,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_empty_admin_pass.
   ///
   /// In en, this message translates to:
-  /// **'Please enter Admin Password'**
+  /// **'Enter the admin password.'**
   String get err_empty_admin_pass;
 
   /// No description provided for @step_check_esp_connection.
@@ -2933,13 +2933,13 @@ abstract class AppLocalizations {
   /// No description provided for @google_register_hint.
   ///
   /// In en, this message translates to:
-  /// **'Google authenticated. Please set up a Password to secure your account.'**
+  /// **'Google verified your account. Set a password to complete registration.'**
   String get google_register_hint;
 
   /// No description provided for @unlinked.
   ///
   /// In en, this message translates to:
-  /// **'Unlinked'**
+  /// **'Not linked'**
   String get unlinked;
 
   /// No description provided for @verify_identity.
@@ -3071,7 +3071,7 @@ abstract class AppLocalizations {
   /// No description provided for @msg_unsaved_changes.
   ///
   /// In en, this message translates to:
-  /// **'You have unsaved changes. Are you sure you want to exit?'**
+  /// **'Save your changes before leaving the profile?'**
   String get msg_unsaved_changes;
 
   /// No description provided for @app_version_title.
@@ -3305,7 +3305,7 @@ abstract class AppLocalizations {
   /// No description provided for @security_and_devices.
   ///
   /// In en, this message translates to:
-  /// **'Security & Devices'**
+  /// **'Security and devices'**
   String get security_and_devices;
 
   /// No description provided for @danger_zone.
@@ -3359,7 +3359,7 @@ abstract class AppLocalizations {
   /// No description provided for @err_only_gmail_supported.
   ///
   /// In en, this message translates to:
-  /// **'Only Google accounts ending in @gmail.com are supported!'**
+  /// **'Enter an email ending in @gmail.com.'**
   String get err_only_gmail_supported;
 
   /// No description provided for @reauth_google_select_account.
@@ -3659,25 +3659,25 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_step1_title.
   ///
   /// In en, this message translates to:
-  /// **'Power on the device'**
+  /// **'Power on the Hub'**
   String get wifi_step1_title;
 
   /// No description provided for @wifi_step1_desc.
   ///
   /// In en, this message translates to:
-  /// **'Use a Type-C charger or a stable 5V power supply to power the ZenHome Hub.'**
+  /// **'Use the USB-C port and the power supply specified for your Hub.'**
   String get wifi_step1_desc;
 
   /// No description provided for @wifi_step2_title.
   ///
   /// In en, this message translates to:
-  /// **'Check status LED'**
+  /// **'Check the indicator'**
   String get wifi_step2_title;
 
   /// No description provided for @wifi_step2_desc.
   ///
   /// In en, this message translates to:
-  /// **'The blue LED on the board flashes steadily indicating the device is broadcasting setup Wi-Fi AP.'**
+  /// **'The Hub is ready for setup when the blue light blinks.'**
   String get wifi_step2_desc;
 
   /// No description provided for @wifi_step3_title.
@@ -3725,7 +3725,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_check_esp_btn.
   ///
   /// In en, this message translates to:
-  /// **'Check ESP32 connection'**
+  /// **'Check connection only'**
   String get wifi_check_esp_btn;
 
   /// No description provided for @wifi_found_esp.
@@ -3749,13 +3749,13 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_home_info_section.
   ///
   /// In en, this message translates to:
-  /// **'Your Home Wi-Fi (2.4GHz)'**
+  /// **'Home Wi-Fi · 2.4 GHz'**
   String get wifi_home_info_section;
 
   /// No description provided for @wifi_admin_pass_section.
   ///
   /// In en, this message translates to:
-  /// **'Device Technical Password'**
+  /// **'Hub security'**
   String get wifi_admin_pass_section;
 
   /// No description provided for @wifi_admin_pass_label.
@@ -3785,7 +3785,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_mqtt_adv_title.
   ///
   /// In en, this message translates to:
-  /// **'MQTT Server Settings (Advanced)'**
+  /// **'Advanced MQTT settings'**
   String get wifi_mqtt_adv_title;
 
   /// No description provided for @wifi_mqtt_default_cloud.
@@ -3815,7 +3815,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_btn_change_wifi_pass.
   ///
   /// In en, this message translates to:
-  /// **'Change Wi-Fi Password'**
+  /// **'Edit Wi-Fi details'**
   String get wifi_btn_change_wifi_pass;
 
   /// No description provided for @wifi_btn_retry.
@@ -3827,19 +3827,19 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_pairing_success_title.
   ///
   /// In en, this message translates to:
-  /// **'Device Paired Successfully!'**
+  /// **'Hub paired'**
   String get wifi_pairing_success_title;
 
   /// No description provided for @wifi_pairing_success_desc.
   ///
   /// In en, this message translates to:
-  /// **'The ZenHome Hub device has connected to Wi-Fi and is online on the server.'**
+  /// **'The Hub is connected. Next, choose a device for each relay.'**
   String get wifi_pairing_success_desc;
 
   /// No description provided for @wifi_btn_device_mapping.
   ///
   /// In en, this message translates to:
-  /// **'Device Mapping'**
+  /// **'Set up relays'**
   String get wifi_btn_device_mapping;
 
   /// No description provided for @wifi_btn_return_home.
@@ -4175,13 +4175,13 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_scan_esp_btn.
   ///
   /// In en, this message translates to:
-  /// **'Scan ESP32 Signal'**
+  /// **'Find nearby Hubs'**
   String get wifi_scan_esp_btn;
 
   /// No description provided for @wifi_scanning_signal.
   ///
   /// In en, this message translates to:
-  /// **'Scanning for nearby ESP32 signals...'**
+  /// **'Looking for Hubs…'**
   String get wifi_scanning_signal;
 
   /// No description provided for @wifi_detected_esp_title.
@@ -4193,7 +4193,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_no_esp_found.
   ///
   /// In en, this message translates to:
-  /// **'No ESP32 signal detected nearby. Please ensure the board is powered on and LED is blinking in setup mode.'**
+  /// **'Move your phone closer to the Hub, check the indicator and scan again.'**
   String get wifi_no_esp_found;
 
   /// No description provided for @wifi_connect_esp_title.
@@ -4211,7 +4211,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_esp_pass_label.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Wi-Fi Password'**
+  /// **'Hub setup code'**
   String get wifi_esp_pass_label;
 
   /// No description provided for @wifi_esp_pass_hint.
@@ -4223,7 +4223,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_btn_connect_now.
   ///
   /// In en, this message translates to:
-  /// **'Confirm & Connect'**
+  /// **'Connect to Hub'**
   String get wifi_btn_connect_now;
 
   /// No description provided for @wifi_connecting_in_app.
@@ -4247,7 +4247,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_open_settings_shortcut.
   ///
   /// In en, this message translates to:
-  /// **'Open Phone Wi-Fi Settings'**
+  /// **'Open Wi-Fi settings'**
   String get wifi_open_settings_shortcut;
 
   /// No description provided for @wifi_signal_quality.
@@ -4295,7 +4295,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_current_status_title.
   ///
   /// In en, this message translates to:
-  /// **'Current Wi-Fi Status'**
+  /// **'Phone Wi-Fi'**
   String get wifi_current_status_title;
 
   /// No description provided for @wifi_current_connected_to.
@@ -4307,19 +4307,19 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_current_disconnected.
   ///
   /// In en, this message translates to:
-  /// **'Wi-Fi Disconnected'**
+  /// **'Current network unavailable'**
   String get wifi_current_disconnected;
 
   /// No description provided for @wifi_current_esp_connected.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 SIGNAL CAPTURED'**
+  /// **'Joined setup network'**
   String get wifi_current_esp_connected;
 
   /// No description provided for @wifi_current_esp_desc.
   ///
   /// In en, this message translates to:
-  /// **'Phone is connected to device Wi-Fi. Tap Handshake Now to verify response.'**
+  /// **'Verify the Hub is responding before you continue.'**
   String get wifi_current_esp_desc;
 
   /// No description provided for @wifi_gps_disabled_warning.
@@ -4349,7 +4349,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_progress_modal_title.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Connection Progress'**
+  /// **'Connecting to Hub'**
   String get wifi_progress_modal_title;
 
   /// No description provided for @wifi_progress_step1_req.
@@ -4361,7 +4361,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_progress_step2_route.
   ///
   /// In en, this message translates to:
-  /// **'Configuring local IoT Wi-Fi priority...'**
+  /// **'Set up the local connection'**
   String get wifi_progress_step2_route;
 
   /// No description provided for @wifi_progress_step3_handshake.
@@ -4373,7 +4373,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_progress_step4_success.
   ///
   /// In en, this message translates to:
-  /// **'Signal Captured & Connected!'**
+  /// **'Hub connected'**
   String get wifi_progress_step4_success;
 
   /// No description provided for @wifi_progress_step4_desc.
@@ -4385,13 +4385,13 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_progress_step4_failed.
   ///
   /// In en, this message translates to:
-  /// **'Failed to capture signal or connect to ESP32'**
+  /// **'Couldn’t connect to the Hub'**
   String get wifi_progress_step4_failed;
 
   /// No description provided for @wifi_progress_failed_reason.
   ///
   /// In en, this message translates to:
-  /// **'Possible causes: Device out of range, wrong password, or phone rejected network without Internet.'**
+  /// **'Move closer to the Hub, check the setup code and allow Wi-Fi without internet.'**
   String get wifi_progress_failed_reason;
 
   /// No description provided for @wifi_btn_retry_connect.
@@ -4415,7 +4415,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_handshake_failed.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 did not respond at 192.168.4.1. Please retry!'**
+  /// **'The Hub hasn’t responded. Check the Hub’s Wi-Fi and try again.'**
   String get wifi_handshake_failed;
 
   /// No description provided for @restart_hub_title.
@@ -5183,7 +5183,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_cancel_pairing_desc.
   ///
   /// In en, this message translates to:
-  /// **'Hub ESP32 has not finished connecting. If you exit now, device linkage data will be cancelled.'**
+  /// **'Setup is incomplete. If you leave, you’ll need to pair again.'**
   String get wifi_cancel_pairing_desc;
 
   /// No description provided for @home_customization_title.
@@ -5453,7 +5453,7 @@ abstract class AppLocalizations {
   /// No description provided for @sec_linked_info.
   ///
   /// In en, this message translates to:
-  /// **'Security & Linked Accounts'**
+  /// **'Linked accounts'**
   String get sec_linked_info;
 
   /// No description provided for @show_sensitive_info.
@@ -6785,7 +6785,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_hub_not_connected_desc.
   ///
   /// In en, this message translates to:
-  /// **'To configure Wi-Fi and link your account, your phone must connect to the Wi-Fi AP emitted by the ESP32 Hub first.'**
+  /// **'Join the Hub’s Wi-Fi on your phone to continue setup.'**
   String get wifi_hub_not_connected_desc;
 
   /// No description provided for @wifi_troubleshoot_checklist.
@@ -6803,7 +6803,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_check_hub_continue.
   ///
   /// In en, this message translates to:
-  /// **'Check Hub Connection & Continue'**
+  /// **'Check and continue'**
   String get wifi_check_hub_continue;
 
   /// No description provided for @wifi_setting_up_for.
@@ -6821,13 +6821,13 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_wizard_checking.
   ///
   /// In en, this message translates to:
-  /// **'Checking connection to ESP32 Hub...'**
+  /// **'Check the Hub connection'**
   String get wifi_wizard_checking;
 
   /// No description provided for @wifi_wizard_handshaking.
   ///
   /// In en, this message translates to:
-  /// **'Handshaking with ESP32 Hub...'**
+  /// **'Verify the Hub'**
   String get wifi_wizard_handshaking;
 
   /// No description provided for @wifi_wizard_not_found.
@@ -6839,25 +6839,25 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_wizard_sending_cfg.
   ///
   /// In en, this message translates to:
-  /// **'Sending Wi-Fi & MQTT credentials to Hub...'**
+  /// **'Send Wi-Fi and MQTT settings'**
   String get wifi_wizard_sending_cfg;
 
   /// No description provided for @wifi_wizard_rejected.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 rejected configuration. Please check Admin Password.'**
+  /// **'The Hub rejected the settings. Check the admin password, then try again.'**
   String get wifi_wizard_rejected;
 
   /// No description provided for @wifi_wizard_waiting_cloud.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for Hub to connect Wi-Fi & MQTT Cloud...'**
+  /// **'Wait for the Hub to connect to the server'**
   String get wifi_wizard_waiting_cloud;
 
   /// No description provided for @wifi_wizard_signal_ack.
   ///
   /// In en, this message translates to:
-  /// **'Hub signal detected! Sending activation confirmation...'**
+  /// **'Confirm activation'**
   String get wifi_wizard_signal_ack;
 
   /// No description provided for @wifi_wizard_waiting_loop.
@@ -8569,6 +8569,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hub reconnected'**
   String get uiHubBackOnline;
+
+  /// No description provided for @uiPasswordRules.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 5 requirements met'**
+  String uiPasswordRules(String count);
+
+  /// No description provided for @uiRuleMet.
+  ///
+  /// In en, this message translates to:
+  /// **'Met · {rule}'**
+  String uiRuleMet(String rule);
+
+  /// No description provided for @uiRuleMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing · {rule}'**
+  String uiRuleMissing(String rule);
+
+  /// No description provided for @uiRecoverAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get uiRecoverAccess;
+
+  /// No description provided for @uiValidLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email or phone number.'**
+  String get uiValidLogin;
+
+  /// No description provided for @uiOtpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired. Request a new code to continue.'**
+  String get uiOtpExpired;
+
+  /// No description provided for @uiDateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Day / month / year'**
+  String get uiDateHint;
+
+  /// No description provided for @uiSessionsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load signed-in devices'**
+  String get uiSessionsUnavailable;
+
+  /// No description provided for @uiSessionsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try loading the list again.'**
+  String get uiSessionsRetry;
+
+  /// No description provided for @uiSessionTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Trusted'**
+  String get uiSessionTrusted;
+
+  /// No description provided for @uiPagePosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {current} of {total}'**
+  String uiPagePosition(String current, String total);
+
+  /// No description provided for @uiIntroDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'2 devices'**
+  String get uiIntroDevices;
+
+  /// No description provided for @uiIntroRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get uiIntroRoutine;
+
+  /// No description provided for @uiIntroRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get uiIntroRecent;
+
+  /// No description provided for @uiIntroMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get uiIntroMorning;
+
+  /// No description provided for @uiIntroAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'New sign-in'**
+  String get uiIntroAccess;
+
+  /// No description provided for @uiIntroConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub online'**
+  String get uiIntroConnected;
+
+  /// No description provided for @uiScanPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow ZenHome to find nearby devices and turn on location to scan Wi-Fi.'**
+  String get uiScanPermission;
+
+  /// No description provided for @uiScanUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Wi-Fi and location permissions, then scan again.'**
+  String get uiScanUnavailable;
+
+  /// No description provided for @uiEnrollOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to the internet and sign in as the home owner before pairing the Hub.'**
+  String get uiEnrollOwner;
+
+  /// No description provided for @uiVerifiedHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub verified · {mac}'**
+  String uiVerifiedHub(String mac);
+
+  /// No description provided for @uiSetupTroubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the Hub’s power and indicator light. Choose its ZenHome_Setup_… network in Wi-Fi settings, then try again.'**
+  String get uiSetupTroubleshoot;
+
+  /// No description provided for @uiSetupTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} · The Hub will be linked only to this home'**
+  String uiSetupTarget(String type);
+
+  /// No description provided for @uiSetupStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of 4'**
+  String uiSetupStep(String step);
+
+  /// No description provided for @uiNearbyHubs.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby Hubs'**
+  String get uiNearbyHubs;
+
+  /// No description provided for @uiNoNearbyHub.
+  ///
+  /// In en, this message translates to:
+  /// **'No Hub found'**
+  String get uiNoNearbyHub;
+
+  /// No description provided for @uiManualSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'If you have joined the Hub’s Wi-Fi, check the connection to continue.'**
+  String get uiManualSetup;
+
+  /// No description provided for @uiSetupPasswordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ll need this password to change Hub settings after pairing.'**
+  String get uiSetupPasswordNote;
+
+  /// No description provided for @uiSetupAdminPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin password'**
+  String get uiSetupAdminPassword;
+
+  /// No description provided for @uiCancelPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel pairing'**
+  String get uiCancelPairing;
+
+  /// No description provided for @uiContinuePairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep pairing'**
+  String get uiContinuePairing;
+
+  /// No description provided for @uiPairFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Wi-Fi, Hub power and home owner access, then try again.'**
+  String get uiPairFailed;
+
+  /// No description provided for @uiTimeRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} remaining'**
+  String uiTimeRemaining(String time);
+
+  /// No description provided for @uiRequestWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Join network {ssid}'**
+  String uiRequestWifi(String ssid);
+
+  /// No description provided for @uiHandshakeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Hub response · {attempt}/{limit}'**
+  String uiHandshakeRetry(String attempt, String limit);
 }
 
 class _AppLocalizationsDelegate

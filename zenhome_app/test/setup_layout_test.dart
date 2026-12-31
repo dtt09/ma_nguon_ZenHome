@@ -17,10 +17,12 @@ class _Offline extends ConnectivityNotifier {
 }
 
 void main() {
-  testWidgets('Bảng trạng thái ngoại tuyến cho phép mở và nhập biểu mẫu Hub', (tester) async {
-    final container = ProviderContainer(overrides: [
-      connectivityProvider.overrideWith((ref) => _Offline()),
-    ]);
+  testWidgets('Bảng trạng thái ngoại tuyến cho phép mở và nhập biểu mẫu Hub', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [connectivityProvider.overrideWith((ref) => _Offline())],
+    );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -30,17 +32,22 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           builder: (_, child) => ConnectivityBannerWrapper(child: child!),
-          home: Builder(builder: (context) => Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: TextButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
-                  builder: (_) => const WifiSetupScreen(),
-                )),
-                child: const Text('Mở cấu hình Hub'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const WifiSetupScreen(),
+                    ),
+                  ),
+                  child: const Text('Mở cấu hình Hub'),
+                ),
               ),
             ),
-          )),
+          ),
         ),
       ),
     );
@@ -95,7 +102,7 @@ void main() {
         await tester.tap(find.text('Tiếp theo'));
         await tester.pumpAndSettle();
       }
-      expect(find.text('Bắt Đầu'), findsOneWidget);
+      expect(find.text('Bắt đầu'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Giới thiệu');
 
       await tester.pumpWidget(host(const WifiSetupScreen()));

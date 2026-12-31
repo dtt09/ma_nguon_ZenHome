@@ -181,7 +181,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get login => 'Đăng Nhập';
 
   @override
-  String get login_subtitle => 'Đồng bộ nhịp sống, kết nối tương lai.';
+  String get login_subtitle =>
+      'Điều khiển thiết bị và xem trạng thái ngôi nhà.';
 
   @override
   String get email_label => 'Email tài khoản';
@@ -212,7 +213,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Email này dường như chưa được đăng ký. Bạn có muốn tạo tài khoản mới không?';
 
   @override
-  String get register_title => 'Tạo Tài Khoản Mới';
+  String get register_title => 'Tạo tài khoản';
 
   @override
   String get register_subtitle => 'Ngôi nhà của bạn, quy tắc của bạn.';
@@ -581,7 +582,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_update => 'Cập nhật';
 
   @override
-  String get err_empty_field => 'Không được để trống';
+  String get err_empty_field => 'Nhập thông tin vào ô này.';
 
   @override
   String get err_need_device => 'Phải có ít nhất 1 thiết bị!';
@@ -590,23 +591,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get msg_sync_offline => 'Chưa kết nối đám mây, lưu nội bộ offline!';
 
   @override
-  String get wifi_setup_title => 'Truyền cấu hình thiết bị';
+  String get wifi_setup_title => 'Thiết lập Hub';
 
   @override
   String get wifi_setup_desc =>
       'Hãy kết nối điện thoại vào WiFi \"ZenHome_Setup\" do mạch phát ra trước khi bấm gửi.';
 
   @override
-  String get wifi_ssid => 'Tên WiFi nhà bạn (SSID)';
+  String get wifi_ssid => 'Tên Wi-Fi (SSID)';
 
   @override
-  String get wifi_ssid_hint => 'Nhập chính xác tên WiFi';
+  String get wifi_ssid_hint => 'Nhập hoặc chọn mạng';
 
   @override
   String get wifi_pass => 'Mật khẩu Wi-Fi';
 
   @override
-  String get wifi_pass_hint => 'Bỏ trống nếu WiFi không có pass';
+  String get wifi_pass_hint => 'Để trống nếu mạng mở';
 
   @override
   String get admin_pass_opt => 'Mật khẩu kỹ thuật (Tùy chọn)';
@@ -615,13 +616,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get admin_pass_hint => 'Nhập mật khẩu quản trị';
 
   @override
-  String get confirm_admin_pass => 'Xác nhận mật khẩu kỹ thuật';
+  String get confirm_admin_pass => 'Nhập lại mật khẩu quản trị';
 
   @override
   String get confirm_admin_pass_hint => 'Nhập lại pass kỹ thuật';
 
   @override
-  String get mqtt_server_address => 'Địa chỉ Server MQTT';
+  String get mqtt_server_address => 'Máy chủ MQTT';
 
   @override
   String get mqtt_server_hint => 'e164fa...hivemq.cloud';
@@ -654,7 +655,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get err_self_invite => 'Không thể tự gửi lời mời cho chính mình!';
 
   @override
-  String get err_pass_mismatch => 'Hai mật khẩu không khớp nhau!';
+  String get err_pass_mismatch => 'Mật khẩu nhập lại chưa khớp.';
 
   @override
   String get msg_send_success => 'Đã gửi ủy quyền đến';
@@ -690,7 +691,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_revoke => 'Xóa quyền';
 
   @override
-  String get err_wifi_empty => 'Vui lòng nhập tên WiFi nhà bạn';
+  String get err_wifi_empty => 'Nhập tên Wi-Fi của nhà bạn.';
 
   @override
   String get msg_pump_success => 'Đã truyền dữ liệu sang mạch thành công!';
@@ -700,40 +701,40 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không tìm thấy thiết bị, hãy chắc chắn bạn đã vào WiFi của mạch!';
 
   @override
-  String get mqtt_user => 'Tài khoản MQTT của nhà';
+  String get mqtt_user => 'Tài khoản MQTT';
 
   @override
-  String get mqtt_user_hint => 'Nhập User MQTT';
+  String get mqtt_user_hint => 'Nhập tài khoản MQTT';
 
   @override
-  String get mqtt_pass => 'Mật khẩu MQTT của nhà';
+  String get mqtt_pass => 'Mật khẩu MQTT';
 
   @override
-  String get mqtt_pass_hint => 'Nhập Pass MQTT';
+  String get mqtt_pass_hint => 'Nhập mật khẩu MQTT';
 
   @override
-  String get onboarding_title_1 => 'Chào mừng đến ZenHome';
+  String get onboarding_title_1 => 'Ngôi nhà trong tầm tay';
 
   @override
   String get onboarding_desc_1 =>
-      'Điều khiển mọi thiết bị thông minh từ một nơi duy nhất.';
+      'Chọn phòng để xem thiết bị nào đang bật và chạm để điều khiển.';
 
   @override
-  String get onboarding_title_2 => 'Cuộc sống tự động hóa';
+  String get onboarding_title_2 => 'Đặt lịch cho từng ngày';
 
   @override
   String get onboarding_desc_2 =>
-      'Tạo ngữ cảnh và lịch trình phù hợp với phong cách sống của bạn.';
+      'Hẹn giờ bật đèn buổi sáng hoặc tắt nhiều thiết bị cùng lúc khi đi ngủ.';
 
   @override
-  String get onboarding_title_3 => 'Luôn được cập nhật';
+  String get onboarding_title_3 => 'Theo dõi hoạt động';
 
   @override
   String get onboarding_desc_3 =>
-      'Nhận cảnh báo theo thời gian thực và theo dõi lịch sử.';
+      'Nhận cảnh báo quan trọng và xem lại thay đổi trong nhà theo thời gian.';
 
   @override
-  String get btn_get_started => 'Bắt Đầu';
+  String get btn_get_started => 'Bắt đầu';
 
   @override
   String get btn_next => 'Tiếp theo';
@@ -775,7 +776,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get err_firebase_weak_password =>
-      'Mật khẩu quá yếu, phải trên 6 ký tự!';
+      'Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.';
 
   @override
   String get err_firebase_email_in_use => 'Email đã được sử dụng!';
@@ -883,7 +884,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get err_empty_phone_forgot =>
-      'Vui lòng nhập Số điện thoại hoặc Email phía trên để lấy lại mật khẩu!';
+      'Nhập email hoặc số điện thoại đã đăng ký.';
 
   @override
   String get err_phone_not_registered => 'Số điện thoại này chưa được đăng ký!';
@@ -905,14 +906,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get send_otp => 'Gửi mã OTP';
 
   @override
-  String get verify_otp => 'Xác minh OTP';
+  String get verify_otp => 'Nhập mã xác minh';
 
   @override
-  String get otp_sent_to => 'Mã OTP đã được gửi đến số điện thoại';
+  String get otp_sent_to => 'Mã đã được gửi đến';
 
   @override
-  String get enter_6_digit_otp =>
-      'Vui lòng kiểm tra tin nhắn và nhập mã gồm 6 chữ số';
+  String get enter_6_digit_otp => 'Nhập 6 chữ số trong tin nhắn.';
 
   @override
   String get did_not_receive_otp => 'Bạn chưa nhận được mã?';
@@ -922,31 +922,31 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String resend_otp_in(String seconds) {
-    return 'Gửi lại mã sau ${seconds}s';
+    return 'Gửi lại sau $seconds';
   }
 
   @override
-  String get btn_verify_otp => 'Xác nhận OTP';
+  String get btn_verify_otp => 'Xác minh';
 
   @override
-  String get err_invalid_otp => 'Mã OTP không hợp lệ';
+  String get err_invalid_otp =>
+      'Mã chưa đúng hoặc đã hết hạn. Kiểm tra mã và thử lại.';
 
   @override
   String get create_account => 'Tạo tài khoản';
 
   @override
-  String get complete_info =>
-      'Hoàn thiện thông tin để bắt đầu sử dụng ZenHome.';
+  String get complete_info => 'Nhập thông tin để bắt đầu sử dụng ZenHome.';
 
   @override
-  String get username_label => 'Tên đăng nhập (Username)';
+  String get username_label => 'Tên đăng nhập';
 
   @override
   String get username_hint => 'Ví dụ: thuat-dev-01';
 
   @override
   String get err_invalid_username =>
-      'Tên đăng nhập viết liền không dấu, có thể chứa dấu gạch ngang hoặc gạch dưới.';
+      'Dùng chữ không dấu, số, dấu gạch ngang hoặc gạch dưới.';
 
   @override
   String get err_username_in_use =>
@@ -958,7 +958,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get forgot_password_desc =>
-      'Vui lòng nhập Số điện thoại hoặc Email đã đăng ký để khôi phục mật khẩu.';
+      'Nhập email hoặc số điện thoại đã đăng ký để đặt lại mật khẩu.';
 
   @override
   String get reset_password_title => 'Đặt lại mật khẩu';
@@ -974,7 +974,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mật khẩu đã được cập nhật thành công!';
 
   @override
-  String get phone_or_email => 'Số điện thoại / Email';
+  String get phone_or_email => 'Email hoặc số điện thoại';
 
   @override
   String get err_not_linked_esp32 =>
@@ -1004,10 +1004,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get req_number => 'Chữ số';
 
   @override
-  String get req_special_char => 'Ký tự đặc biệt (!@#\$%^&*)';
+  String get req_special_char => 'Ký tự đặc biệt, ví dụ ! @ #';
 
   @override
-  String get or_login_with => 'HOẶC';
+  String get or_login_with => 'Hoặc tiếp tục với';
 
   @override
   String get msg_otp_resent => 'Đã gửi lại mã OTP!';
@@ -1140,7 +1140,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get delete_account_warning =>
-      'Đây là hành động KHÔNG THỂ hoàn tác. Toàn bộ dữ liệu nhà thông minh sẽ bị xóa vĩnh viễn.\n\nBạn vẫn muốn tiếp tục xóa chứ?';
+      'Dữ liệu nhà thông minh sẽ bị xóa vĩnh viễn. Nhập đúng tên đăng nhập bên dưới để xác nhận.';
 
   @override
   String get btn_still_delete => 'Vẫn xóa';
@@ -1151,16 +1151,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get register_review_info =>
-      'Vui lòng kiểm tra lại các thông tin sau trước khi tạo tài khoản:';
+      'Kiểm tra thông tin trước khi tạo tài khoản.';
 
   @override
-  String get full_name_label => 'Họ và tên:';
+  String get full_name_label => 'Họ và tên';
 
   @override
-  String get username_label_full => 'Tên đăng nhập (Username):';
+  String get username_label_full => 'Tên đăng nhập';
 
   @override
-  String get phone_label => 'Số điện thoại:';
+  String get phone_label => 'Số điện thoại';
 
   @override
   String get google_linked => 'Liên kết Google: Đã xác thực';
@@ -1172,13 +1172,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get logout_device_title => 'Đăng xuất thiết bị';
 
   @override
-  String get btn_kick_device => 'Trục xuất';
+  String get btn_kick_device => 'Đăng xuất thiết bị';
 
   @override
   String get this_device => 'Thiết bị này';
 
   @override
-  String get last_access => 'Truy cập cuối:';
+  String get last_access => 'Truy cập cuối';
 
   @override
   String get msg_kick_success => 'Đã trục xuất thiết bị thành công!';
@@ -1253,10 +1253,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_close => 'Đóng';
 
   @override
-  String get update_phone_title => 'Cập nhật Số điện thoại';
+  String get update_phone_title => 'Đổi số điện thoại';
 
   @override
-  String get update_email_title => 'Cập nhật Email';
+  String get update_email_title => 'Đổi địa chỉ email';
 
   @override
   String get err_empty_phone => 'Vui lòng nhập số điện thoại';
@@ -1297,14 +1297,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get enter_new_phone_desc =>
-      'Vui lòng nhập số điện thoại mới của bạn. Một mã OTP sẽ được gửi đến để xác minh.';
+      'Nhập số điện thoại mới để nhận mã xác minh qua tin nhắn.';
 
   @override
   String get enter_new_email_desc =>
-      'Vui lòng nhập email mới. Một liên kết xác minh sẽ được gửi đến hộp thư của bạn.';
+      'Nhập địa chỉ email mới để nhận liên kết xác minh.';
 
   @override
-  String get email_address => 'Email';
+  String get email_address => 'Địa chỉ email';
 
   @override
   String get send_verify_email => 'Gửi Email Xác Nhận';
@@ -1363,7 +1363,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_request_trust => 'Xin cấp quyền';
 
   @override
-  String get btn_request_sent => 'Đã gửi ủy quyền';
+  String get btn_request_sent => 'Đã gửi yêu cầu';
 
   @override
   String get err_send_email => 'Lỗi gửi email';
@@ -1391,7 +1391,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get enter => 'Nhập';
 
   @override
-  String get last_login => 'Đăng nhập:';
+  String get last_login => 'Đăng nhập';
 
   @override
   String get notification => 'Thông báo';
@@ -1462,7 +1462,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_kick => 'Gỡ thành viên';
 
   @override
-  String get err_empty_admin_pass => 'Vui lòng nhập Mật khẩu quản trị';
+  String get err_empty_admin_pass => 'Nhập mật khẩu quản trị.';
 
   @override
   String get step_check_esp_connection => 'Đang kiểm tra kết nối với ESP32...';
@@ -1512,10 +1512,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get google_register_hint =>
-      'Đã xác thực Google. Vui lòng thiết lập thêm Mật khẩu để bảo vệ tài khoản.';
+      'Đã xác thực với Google. Đặt mật khẩu để hoàn tất đăng ký.';
 
   @override
-  String get unlinked => 'Chưa l.kết';
+  String get unlinked => 'Chưa liên kết';
 
   @override
   String get verify_identity => 'xác minh danh tính';
@@ -1590,7 +1590,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get msg_unsaved_changes =>
-      'Bạn có thay đổi chưa lưu. Bạn có chắc chắn muốn thoát?';
+      'Bạn muốn lưu thay đổi trước khi rời khỏi hồ sơ?';
 
   @override
   String get app_version_title => 'PHIÊN BẢN & CẬP NHẬT';
@@ -1705,13 +1705,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get linked => 'Đã liên kết';
 
   @override
-  String get unlink => 'Hủy';
+  String get unlink => 'Gỡ liên kết';
 
   @override
   String get link => 'Liên kết';
 
   @override
-  String get security_and_devices => 'Bảo mật & Thiết bị';
+  String get security_and_devices => 'Bảo mật và thiết bị';
 
   @override
   String get danger_zone => 'Vùng nguy hiểm';
@@ -1739,7 +1739,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get err_only_gmail_supported =>
-      'Chỉ hỗ trợ tài khoản Google có đuôi @gmail.com!';
+      'Nhập địa chỉ email có đuôi @gmail.com.';
 
   @override
   String reauth_google_select_account(String email) {
@@ -1905,18 +1905,18 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chuẩn bị thiết bị điều khiển ZenHome Hub (ESP32) trước khi cài đặt.';
 
   @override
-  String get wifi_step1_title => 'Cắm nguồn điện cho thiết bị';
+  String get wifi_step1_title => 'Cấp nguồn cho Hub';
 
   @override
   String get wifi_step1_desc =>
-      'Sử dụng củ sạc Type-C hoặc nguồn 5V ổn định để cấp điện cho bộ trung tâm ZenHome Hub.';
+      'Dùng cổng USB-C và nguồn điện phù hợp với Hub.';
 
   @override
-  String get wifi_step2_title => 'Kiểm tra đèn LED trạng thái';
+  String get wifi_step2_title => 'Kiểm tra đèn báo';
 
   @override
   String get wifi_step2_desc =>
-      'Đèn LED xanh trên bo mạch sẽ nhấp nháy đều đặn báo hiệu thiết bị đang phát mạng cấu hình Wi-Fi AP.';
+      'Khi đèn xanh nhấp nháy, Hub đã sẵn sàng để thiết lập.';
 
   @override
   String get wifi_step3_title => 'Kết nối điện thoại vào WiFi thiết bị';
@@ -1941,7 +1941,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_checking_esp => 'Đang dò tìm thiết bị...';
 
   @override
-  String get wifi_check_esp_btn => 'Kiểm tra kết nối ESP32';
+  String get wifi_check_esp_btn => 'Chỉ kiểm tra kết nối';
 
   @override
   String get wifi_found_esp => 'Đã tìm thấy thiết bị!';
@@ -1953,10 +1953,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_btn_continue_config => 'Tiếp tục: Cấu hình Wi-Fi';
 
   @override
-  String get wifi_home_info_section => 'Thông tin Wi-Fi nhà bạn (2.4GHz)';
+  String get wifi_home_info_section => 'Wi-Fi gia đình · 2,4 GHz';
 
   @override
-  String get wifi_admin_pass_section => 'Mật khẩu kỹ thuật thiết bị';
+  String get wifi_admin_pass_section => 'Bảo mật Hub';
 
   @override
   String get wifi_admin_pass_label => 'Mật khẩu kỹ thuật';
@@ -1971,7 +1971,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_confirm_admin_pass_hint => 'Nhập lại mật khẩu kỹ thuật';
 
   @override
-  String get wifi_mqtt_adv_title => 'Cài đặt MQTT Máy chủ (Nâng cao)';
+  String get wifi_mqtt_adv_title => 'Máy chủ MQTT nâng cao';
 
   @override
   String get wifi_mqtt_default_cloud => 'Mặc định EMQX Cloud';
@@ -1986,20 +1986,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_pairing_failed_title => 'Ghép nối không thành công';
 
   @override
-  String get wifi_btn_change_wifi_pass => 'Đổi mật khẩu WiFi';
+  String get wifi_btn_change_wifi_pass => 'Sửa thông tin Wi-Fi';
 
   @override
   String get wifi_btn_retry => 'Thử lại';
 
   @override
-  String get wifi_pairing_success_title => 'Ghép nối thiết bị thành công!';
+  String get wifi_pairing_success_title => 'Đã ghép nối Hub';
 
   @override
   String get wifi_pairing_success_desc =>
-      'Thiết bị ZenHome Hub đã kết nối mạng Wi-Fi và trực tuyến máy chủ thành công.';
+      'Hub đã kết nối. Tiếp theo, chọn thiết bị cho từng rơ-le.';
 
   @override
-  String get wifi_btn_device_mapping => 'Bản đồ thiết bị (Device Mapping)';
+  String get wifi_btn_device_mapping => 'Thiết lập rơ-le';
 
   @override
   String get wifi_btn_return_home => 'Về màn hình chính';
@@ -2201,11 +2201,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get update_speed_connecting => 'Đang kết nối...';
 
   @override
-  String get wifi_scan_esp_btn => 'Dò quét tín hiệu ESP32';
+  String get wifi_scan_esp_btn => 'Tìm Hub ở gần';
 
   @override
-  String get wifi_scanning_signal =>
-      'Đang dò quét sóng tín hiệu ESP32 gần bạn...';
+  String get wifi_scanning_signal => 'Đang tìm Hub…';
 
   @override
   String wifi_detected_esp_title(Object count) {
@@ -2214,7 +2213,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get wifi_no_esp_found =>
-      'Chưa phát hiện tín hiệu ESP32 nào gần bạn. Hãy đảm bảo bo mạch đã cấp nguồn và đèn LED đang nhấp nháy báo chế độ cài đặt.';
+      'Đặt điện thoại gần Hub, kiểm tra đèn báo và quét lại.';
 
   @override
   String wifi_connect_esp_title(Object ssid) {
@@ -2226,13 +2225,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nhập mã thiết lập của Hub hiển thị qua USB.';
 
   @override
-  String get wifi_esp_pass_label => 'Mật khẩu Wi-Fi ESP32';
+  String get wifi_esp_pass_label => 'Mã thiết lập Hub';
 
   @override
   String get wifi_esp_pass_hint => 'Mã thiết lập của Hub';
 
   @override
-  String get wifi_btn_connect_now => 'Xác nhận & Kết nối ngay';
+  String get wifi_btn_connect_now => 'Kết nối với Hub';
 
   @override
   String wifi_connecting_in_app(Object ssid) {
@@ -2250,7 +2249,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_open_settings_shortcut => 'Mở Cài đặt Wi-Fi máy';
+  String get wifi_open_settings_shortcut => 'Mở cài đặt Wi-Fi';
 
   @override
   String wifi_signal_quality(Object quality, Object rssi) {
@@ -2276,7 +2275,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_scanning_home => 'Đang tìm kiếm mạng Wi-Fi gia đình...';
 
   @override
-  String get wifi_current_status_title => 'Trạng thái Wi-Fi hiện tại';
+  String get wifi_current_status_title => 'Wi-Fi của điện thoại';
 
   @override
   String wifi_current_connected_to(Object ssid) {
@@ -2284,14 +2283,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_current_disconnected => 'Chưa kết nối Wi-Fi';
+  String get wifi_current_disconnected => 'Chưa xác định được mạng đang dùng';
 
   @override
-  String get wifi_current_esp_connected => 'ĐÃ BẮT ĐƯỢC SÓNG ESP32';
+  String get wifi_current_esp_connected => 'Đã vào mạng thiết lập';
 
   @override
   String get wifi_current_esp_desc =>
-      'Điện thoại đã bắt được Wi-Fi của thiết bị. Hãy bấm Bắt tay ngay để kiểm tra phản hồi.';
+      'Kiểm tra phản hồi của Hub trước khi tiếp tục.';
 
   @override
   String get wifi_gps_disabled_warning =>
@@ -2308,7 +2307,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_btn_turn_on_wifi => 'Bật Wi-Fi';
 
   @override
-  String get wifi_progress_modal_title => 'Tiến trình kết nối ESP32';
+  String get wifi_progress_modal_title => 'Kết nối với Hub';
 
   @override
   String wifi_progress_step1_req(Object ssid) {
@@ -2316,8 +2315,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step2_route =>
-      'Cấu hình ưu tiên kết nối Wi-Fi nội bộ...';
+  String get wifi_progress_step2_route => 'Thiết lập đường truyền nội bộ';
 
   @override
   String wifi_progress_step3_handshake(Object retry) {
@@ -2325,7 +2323,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step4_success => 'Bắt sóng & Kết nối thành công!';
+  String get wifi_progress_step4_success => 'Đã kết nối với Hub';
 
   @override
   String wifi_progress_step4_desc(Object mac) {
@@ -2333,12 +2331,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_progress_step4_failed =>
-      'Không thể bắt sóng hoặc kết nối với ESP32';
+  String get wifi_progress_step4_failed => 'Chưa kết nối được với Hub';
 
   @override
   String get wifi_progress_failed_reason =>
-      'Nguyên nhân có thể: Thiết bị ở quá xa, sai mật mã hoặc điện thoại từ chối mạng không có Internet.';
+      'Đặt điện thoại gần Hub, kiểm tra mã thiết lập và cho phép dùng mạng không có Internet.';
 
   @override
   String get wifi_btn_retry_connect => 'Thử lại kết nối';
@@ -2353,7 +2350,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get wifi_handshake_failed =>
-      'ESP32 chưa phản hồi tại 192.168.4.1. Vui lòng thử lại!';
+      'Hub chưa phản hồi. Kiểm tra Wi-Fi của Hub rồi thử lại.';
 
   @override
   String get restart_hub_title => 'Khởi động lại Hub ESP32';
@@ -2783,7 +2780,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get wifi_cancel_pairing_desc =>
-      'Hub ESP32 chưa hoàn tất kết nối. Nếu thoát bây giờ, các thông tin liên kết thiết bị sẽ bị hủy bỏ.';
+      'Quá trình thiết lập chưa xong. Nếu thoát, bạn cần ghép nối lại.';
 
   @override
   String get home_customization_title => 'Thuộc tính & Bộ quy tắc';
@@ -2935,7 +2932,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bạn không có quyền điều khiển thiết bị này';
 
   @override
-  String get sec_linked_info => 'Thông tin liên kết bảo mật';
+  String get sec_linked_info => 'Tài khoản liên kết';
 
   @override
   String get show_sensitive_info => 'Hiện thông tin nhạy cảm';
@@ -3730,7 +3727,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get wifi_hub_not_connected_desc =>
-      'Để cấu hình mạng Wi-Fi và liên kết tài khoản, điện thoại bắt buộc phải kết nối với sóng Wi-Fi phát ra từ Hub ESP32 trước.';
+      'Kết nối điện thoại với Wi-Fi của Hub để tiếp tục thiết lập.';
 
   @override
   String get wifi_troubleshoot_checklist =>
@@ -3742,7 +3739,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_check_hub_continue => 'Kiểm tra kết nối Hub & Tiếp tục';
+  String get wifi_check_hub_continue => 'Kiểm tra và tiếp tục';
 
   @override
   String get wifi_setting_up_for => 'Đang cài đặt cho: ';
@@ -3753,30 +3750,27 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get wifi_wizard_checking => 'Đang kiểm tra kết nối với Hub ESP32...';
+  String get wifi_wizard_checking => 'Kiểm tra kết nối Hub';
 
   @override
-  String get wifi_wizard_handshaking => 'Đang bắt tay với Hub ESP32...';
+  String get wifi_wizard_handshaking => 'Xác minh Hub';
 
   @override
   String get wifi_wizard_not_found =>
       'Không tìm thấy thiết bị ESP32 (192.168.4.1). Hãy kết nối đúng Wi-Fi Hub.';
 
   @override
-  String get wifi_wizard_sending_cfg =>
-      'Đang gửi thông tin Wi-Fi và MQTT đến Hub...';
+  String get wifi_wizard_sending_cfg => 'Gửi cấu hình Wi-Fi và MQTT';
 
   @override
   String get wifi_wizard_rejected =>
-      'ESP32 từ chối gói cấu hình. Vui lòng kiểm tra lại mật khẩu quản trị.';
+      'Hub từ chối cấu hình. Kiểm tra mật khẩu quản trị rồi thử lại.';
 
   @override
-  String get wifi_wizard_waiting_cloud =>
-      'Đang đợi Hub kết nối Wi-Fi & MQTT Cloud lần đầu...';
+  String get wifi_wizard_waiting_cloud => 'Chờ Hub kết nối máy chủ';
 
   @override
-  String get wifi_wizard_signal_ack =>
-      'Đã bắt được tín hiệu từ Hub! Đang gửi phản hồi xác nhận kích hoạt...';
+  String get wifi_wizard_signal_ack => 'Xác nhận kích hoạt';
 
   @override
   String wifi_wizard_waiting_loop(String sec) {
@@ -4763,4 +4757,136 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get uiHubBackOnline => 'Hub đã kết nối lại';
+
+  @override
+  String uiPasswordRules(String count) {
+    return 'Đã đạt $count trong 5 điều kiện';
+  }
+
+  @override
+  String uiRuleMet(String rule) {
+    return 'Đã đạt · $rule';
+  }
+
+  @override
+  String uiRuleMissing(String rule) {
+    return 'Còn thiếu · $rule';
+  }
+
+  @override
+  String get uiRecoverAccess => 'Tiếp tục';
+
+  @override
+  String get uiValidLogin => 'Nhập email hoặc số điện thoại hợp lệ.';
+
+  @override
+  String get uiOtpExpired => 'Mã đã hết hạn. Yêu cầu gửi lại để tiếp tục.';
+
+  @override
+  String get uiDateHint => 'Ngày / tháng / năm';
+
+  @override
+  String get uiSessionsUnavailable => 'Chưa tải được thiết bị đăng nhập';
+
+  @override
+  String get uiSessionsRetry => 'Kiểm tra kết nối và thử tải lại danh sách.';
+
+  @override
+  String get uiSessionTrusted => 'Tin cậy';
+
+  @override
+  String uiPagePosition(String current, String total) {
+    return 'Trang $current trên $total';
+  }
+
+  @override
+  String get uiIntroDevices => '2 thiết bị';
+
+  @override
+  String get uiIntroRoutine => 'Mỗi ngày';
+
+  @override
+  String get uiIntroRecent => 'Hôm nay';
+
+  @override
+  String get uiIntroMorning => 'Buổi sáng';
+
+  @override
+  String get uiIntroAccess => 'Đăng nhập mới';
+
+  @override
+  String get uiIntroConnected => 'Hub trực tuyến';
+
+  @override
+  String get uiScanPermission =>
+      'Cho phép ZenHome tìm thiết bị ở gần và bật vị trí để quét Wi-Fi.';
+
+  @override
+  String get uiScanUnavailable =>
+      'Kiểm tra Wi-Fi và quyền vị trí rồi thử quét lại.';
+
+  @override
+  String get uiEnrollOwner =>
+      'Kết nối Internet và đăng nhập bằng tài khoản chủ nhà trước khi ghép Hub.';
+
+  @override
+  String uiVerifiedHub(String mac) {
+    return 'Đã xác minh Hub · $mac';
+  }
+
+  @override
+  String get uiSetupTroubleshoot =>
+      'Kiểm tra nguồn và đèn báo trên Hub. Trong cài đặt Wi-Fi, chọn mạng ZenHome_Setup_… của Hub rồi thử lại.';
+
+  @override
+  String uiSetupTarget(String type) {
+    return '$type · Hub chỉ liên kết với nhà này';
+  }
+
+  @override
+  String uiSetupStep(String step) {
+    return 'Bước $step / 4';
+  }
+
+  @override
+  String get uiNearbyHubs => 'Hub ở gần';
+
+  @override
+  String get uiNoNearbyHub => 'Chưa tìm thấy Hub';
+
+  @override
+  String get uiManualSetup =>
+      'Nếu đã kết nối Wi-Fi của Hub, bạn có thể kiểm tra và tiếp tục.';
+
+  @override
+  String get uiSetupPasswordNote =>
+      'Mật khẩu này dùng để thay đổi cấu hình Hub sau khi ghép nối.';
+
+  @override
+  String get uiSetupAdminPassword => 'Mật khẩu quản trị';
+
+  @override
+  String get uiCancelPairing => 'Hủy ghép nối';
+
+  @override
+  String get uiContinuePairing => 'Tiếp tục ghép nối';
+
+  @override
+  String get uiPairFailed =>
+      'Kiểm tra mạng Wi-Fi, nguồn của Hub và quyền chủ nhà rồi thử lại.';
+
+  @override
+  String uiTimeRemaining(String time) {
+    return 'Còn lại $time';
+  }
+
+  @override
+  String uiRequestWifi(String ssid) {
+    return 'Kết nối với mạng $ssid';
+  }
+
+  @override
+  String uiHandshakeRetry(String attempt, String limit) {
+    return 'Kiểm tra phản hồi của Hub · $attempt/$limit';
+  }
 }

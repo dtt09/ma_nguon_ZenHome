@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:zenhome_app/core/utils/localization_extension.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 enum _DnsResult { unresolved, healthy, offline }
 
@@ -167,61 +168,37 @@ class _DnsErrorScreenState extends State<DnsErrorScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(leading: const BackButton()),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: ZenGlassContainer.lightweight(
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.dns_outlined,
-                      size: 36,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l.dns_error_title,
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(l.dns_error_body),
-                    if (_status != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(_status!),
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _checking ? null : _retry,
-                      child: Text(l.dns_check_again),
-                    ),
-                    if (!kIsWeb &&
-                        defaultTargetPlatform == TargetPlatform.android)
-                      TextButton(
-                        onPressed: _settings,
-                        child: Text(l.dns_open_settings),
-                      ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(l.dns_return),
-                    ),
-                  ],
-                ),
-              ),
+    return ZenFormPage(
+      title: l.dns_error_title,
+      subtitle: l.dns_error_body,
+      icon: LucideIcons.wifiOff,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_status != null) ...[
+            ZenSurface(
+              child: Semantics(liveRegion: true, child: Text(_status!)),
             ),
+            const SizedBox(height: 16),
+          ],
+          PrimaryButton(
+            label: l.dns_check_again,
+            icon: LucideIcons.refreshCw,
+            isLoading: _checking,
+            onPressed: _checking ? null : _retry,
           ),
-        ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _settings,
+              child: Text(l.dns_open_settings, textAlign: TextAlign.center),
+            ),
+          ],
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l.dns_return),
+          ),
+        ],
       ),
     );
   }

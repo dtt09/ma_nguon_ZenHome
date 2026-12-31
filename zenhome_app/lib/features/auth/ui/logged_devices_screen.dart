@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:zenhome_app/core/services/home_access_service.dart';
+import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -9,7 +10,7 @@ import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/widgets/loading_overlay.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/core/utils/reauth_helper.dart';
 import 'package:zenhome_app/core/services/session_manager.dart';
 
@@ -24,6 +25,8 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
   final User? user = FirebaseAuth.instance.currentUser;
   String _currentDeviceId = '';
   String? _username;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _sessions;
+  bool _loadFailed = false;
   bool _isTrustRequested = false;
 
   @override
@@ -34,16 +37,29 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
   }
 
   Future<void> _fetchUsername() async {
-    if (user != null) {
-      final primary = await HomeAccessService.findPrimary(user!.uid);
+    if (_loadFailed) setState(() => _loadFailed = false);
+    try {
+      final current = user;
+      final primary = current == null
+          ? null
+          : await HomeAccessService.findPrimary(current.uid);
+      if (!mounted) return;
       if (primary != null) {
-        if (mounted) {
-          setState(() {
-            _username = primary.id;
-          });
-        }
+        setState(() {
+          _username = primary.id;
+          _sessions = FirebaseFirestore.instance
+              .collection('users')
+              .doc(_username)
+              .collection('sessions')
+              .orderBy('lastAccess', descending: true)
+              .snapshots();
+        });
+        return;
       }
+    } catch (_) {
+      // Keep account identifiers out of the error shown to the user.
     }
+    if (mounted) setState(() => _loadFailed = true);
   }
 
   Future<void> _fetchCurrentDeviceId() async {
@@ -64,81 +80,39 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
   void _revokeSession(String deviceId, String deviceName) async {
     if (user == null) return;
 
-    final String displayDevice =
-        deviceName.isNotEmpty ? deviceName : context.tr('unknown_device');
+    final String displayDevice = deviceName.isNotEmpty
+        ? deviceName
+        : context.tr('unknown_device');
 
-    final zen = context.zenColors;
-    bool confirm = await showZenGlassDialog<bool>(
-          context: context,
-          accentColor: zen.danger,
-          builder: (ctx) {
-            final isDark = Theme.of(ctx).brightness == Brightness.dark;
-            final mutedColor =
-                isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final confirm =
+        await AppSheet.show<bool>(
+          context,
+          (ctx) => AppSheet(
+            title: context.tr('logout_device_title'),
+            icon: LucideIcons.logOut,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: zen.danger.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color: zen.danger.withOpacity(0.32)),
-                      ),
-                      child: Icon(LucideIcons.smartphone,
-                          color: zen.danger, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        context.tr('logout_device_title'),
-                        style: TextStyle(
-                          color: zen.danger,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
                 Text(
                   context
                       .tr('confirm_kick_device')
                       .replaceAll('{device}', displayDevice),
-                  style: TextStyle(fontSize: 14, height: 1.5, color: mutedColor),
                 ),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('btn_cancel'),
-                        isPrimary: false,
-                        onPressed: () => Navigator.pop(ctx, false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('btn_kick_device'),
-                        icon: LucideIcons.logOutDir,
-                        isDanger: true,
-                        onPressed: () => Navigator.pop(ctx, true),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 18),
+                DestructiveButton(
+                  label: context.tr('btn_kick_device'),
+                  icon: LucideIcons.logOut,
+                  onPressed: () => Navigator.pop(ctx, true),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(context.tr('btn_cancel')),
                 ),
               ],
-            );
-          },
+            ),
+          ),
         ) ??
         false;
-
     if (confirm) {
       if (!mounted) return;
       bool isReauthed = await ReauthHelper.reauthenticate(
@@ -180,7 +154,7 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
   }
 
   void _requestTrust(String deviceName) async {
-    if (_username == null) return;
+    if (_username == null || _isTrustRequested) return;
     setState(() {
       _isTrustRequested = true;
     });
@@ -190,11 +164,11 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
           .doc(_username)
           .collection('alerts')
           .add({
-        'type': 'trust_request',
-        'deviceName': deviceName,
-        'deviceId': _currentDeviceId,
-        'timestamp': FieldValue.serverTimestamp(),
-      });
+            'type': 'trust_request',
+            'deviceName': deviceName,
+            'deviceId': _currentDeviceId,
+            'timestamp': FieldValue.serverTimestamp(),
+          });
       if (mounted) {
         showFloatingToast(
           context,
@@ -217,57 +191,132 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
     }
   }
 
-  Widget _buildMetaRow(IconData icon, String text, Color mutedColor) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14.5, color: mutedColor),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, color: mutedColor),
-            ),
-          ),
-        ],
+  Widget _error() => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: ErrorState(
+        title: context.l10n.uiSessionsUnavailable,
+        message: context.l10n.uiSessionsRetry,
+        retryLabel: context.l10n.uiRetry,
+        onRetry: () {
+          setState(() => _sessions = null);
+          _fetchUsername();
+        },
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    Widget loading() => SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: SkeletonLoader(label: context.tr('menu_logged_devices')),
+    );
+    return Scaffold(
+      backgroundColor: c.canvas,
+      appBar: AppBar(title: Text(context.tr('menu_logged_devices'))),
+      body: SafeArea(
+        top: false,
+        child: _loadFailed
+            ? _error()
+            : _sessions == null || _currentDeviceId.isEmpty
+            ? loading()
+            : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _sessions,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return _error();
+                  if (!snapshot.hasData) return loading();
+                  final docs = snapshot.requireData.docs;
+                  if (docs.isEmpty)
+                    return Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: EmptyState(
+                          title: context.tr('msg_no_other_devices'),
+                          icon: LucideIcons.smartphone,
+                        ),
+                      ),
+                    );
+                  final trusted = docs.any(
+                    (doc) =>
+                        doc.id == _currentDeviceId &&
+                        doc.data()['isTrusted'] == true,
+                  );
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+                    itemCount: docs.length,
+                    separatorBuilder: (_, index) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final doc = docs[index];
+                      final data = doc.data();
+                      final name =
+                          data['deviceName'] as String? ??
+                          context.tr('unknown_device');
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 620),
+                          child: SessionDeviceCard(
+                            key: ValueKey(doc.id),
+                            data: data,
+                            isCurrentDevice: doc.id == _currentDeviceId,
+                            isCurrentDeviceTrusted: trusted,
+                            requested: _isTrustRequested,
+                            onRevoke: () => _revokeSession(doc.id, name),
+                            onRequestTrust: () => _requestTrust(name),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
       ),
     );
   }
+}
 
-  Widget _buildDeviceItem(
-    BuildContext context,
-    Map<String, dynamic> data,
-    String id,
-    bool isCurrentDevice,
-    bool isCurrentDeviceTrusted,
-    bool isDark,
-  ) {
-    final zen = context.zenColors;
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+/// The card owns no session state. The screen still performs reauthentication.
+class SessionDeviceCard extends StatelessWidget {
+  const SessionDeviceCard({
+    super.key,
+    required this.data,
+    required this.isCurrentDevice,
+    required this.isCurrentDeviceTrusted,
+    required this.requested,
+    required this.onRevoke,
+    required this.onRequestTrust,
+  });
+  final Map<String, dynamic> data;
+  final bool isCurrentDevice, isCurrentDeviceTrusted, requested;
+  final VoidCallback onRevoke, onRequestTrust;
 
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
     final bool isActive = data['isActive'] ?? false;
     final bool isTrusted = data['isTrusted'] ?? false;
-    final String deviceName = data['deviceName'] ?? 'Unknown Device';
-    final String os = data['os'] ?? 'Unknown OS';
-    final String location = data['location'] ?? 'Unknown Location';
+    final String deviceName =
+        data['deviceName'] ?? context.tr('unknown_device');
+    final String os = data['os'] ?? context.l10n.uiUnknown;
+    final String location = data['location'] ?? context.l10n.uiUnknown;
 
     final Timestamp? lastLoginTs = data['lastLogin'];
     final Timestamp? lastAccessTs = data['lastAccess'];
 
-    String lastLoginStr = 'Unknown';
+    String lastLoginStr = context.l10n.uiUnknown;
     if (lastLoginTs != null) {
-      lastLoginStr = DateFormat('HH:mm dd/MM/yyyy').format(lastLoginTs.toDate());
+      lastLoginStr = DateFormat(
+        'HH:mm dd/MM/yyyy',
+      ).format(lastLoginTs.toDate());
     }
 
-    String lastAccessStr = 'Unknown';
+    String lastAccessStr = context.l10n.uiUnknown;
     if (lastAccessTs != null) {
-      lastAccessStr =
-          DateFormat('HH:mm dd/MM/yyyy').format(lastAccessTs.toDate());
+      lastAccessStr = DateFormat(
+        'HH:mm dd/MM/yyyy',
+      ).format(lastAccessTs.toDate());
     }
 
     // Checking if > 30 days
@@ -279,375 +328,128 @@ class _LoggedDevicesScreenState extends State<LoggedDevicesScreen> {
     }
 
     final bool effectivelyActive = isActive && !isExpired;
-    final Color deviceAccent = isCurrentDevice
-        ? zen.primary
-        : (effectivelyActive ? AppColors.cyanGlow : mutedColor);
-
-    final bool isApple =
-        os.toLowerCase().contains('ios') || os.toLowerCase().contains('mac');
-
-    return ZenGlassCard(
-      margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(18),
-      isActive: isCurrentDevice,
-      glowColor: isCurrentDevice ? zen.primary : null,
-      blurSigma: isCurrentDevice ? 16 : 12,
-      child: Column(
+    Widget line(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  gradient: isCurrentDevice
-                      ? zen.brandHero
-                      : LinearGradient(
-                          colors: [
-                            deviceAccent.withOpacity(isDark ? 0.22 : 0.14),
-                            deviceAccent.withOpacity(isDark ? 0.08 : 0.06),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(
-                    color: isCurrentDevice
-                        ? Colors.white.withOpacity(0.32)
-                        : deviceAccent.withOpacity(0.28),
-                  ),
-                ),
-                child: Icon(
-                  isApple ? Icons.apple : LucideIcons.smartphone,
-                  size: 26,
-                  color: isCurrentDevice ? Colors.white : deviceAccent,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            deviceName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 16,
-                              color: effectivelyActive
-                                  ? textColor
-                                  : mutedColor.withOpacity(0.75),
-                            ),
-                          ),
-                        ),
-                        if (isTrusted) ...[
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: 'Trusted Device',
-                            child: Icon(
-                              LucideIcons.shieldCheck,
-                              color: isDark ? zen.primaryAccent : zen.primary,
-                              size: 18,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 5,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          os,
-                          style: TextStyle(
-                            color: mutedColor,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        if (isCurrentDevice)
-                          ZenGlassPill(
-                            blurSigma: 0,
-                            isSelected: true,
-                            glowColor: zen.success,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 3),
-                            child: Text(
-                              context.tr('this_device'),
-                              style: TextStyle(
-                                color: zen.success,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(
-              height: 1,
-              color: isDark
-                  ? Colors.white.withOpacity(0.09)
-                  : const Color(0xFFCBD5E1).withOpacity(0.55),
-            ),
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: c.textMuted),
           ),
-          _buildMetaRow(LucideIcons.mapPin, location, mutedColor),
-          _buildMetaRow(
-            LucideIcons.logInDir,
-            '${context.tr('last_login')} $lastLoginStr',
-            mutedColor,
-          ),
-          _buildMetaRow(
-            LucideIcons.clock,
-            '${context.tr('last_access')} $lastAccessStr',
-            mutedColor,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Online / Logged-out Status Pill
-              ZenGlassPill(
-                blurSigma: 0,
-                isSelected: effectivelyActive,
-                glowColor:
-                    effectivelyActive ? zen.success : zen.danger,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: effectivelyActive
-                            ? zen.success
-                            : mutedColor,
-                        boxShadow: effectivelyActive
-                            ? [
-                                BoxShadow(
-                                  color: zen.success.withOpacity(0.65),
-                                  blurRadius: 6,
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      effectivelyActive
-                          ? context.tr('status_logged_in')
-                          : context.tr('status_logged_out'),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: effectivelyActive
-                            ? zen.success
-                            : zen.danger,
-                      ),
-                    ),
-                  ],
-                ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: type.bodySmall!.copyWith(
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-
-              // Revoke Session Glass Button
-              if (effectivelyActive &&
-                  !isCurrentDevice &&
-                  isCurrentDeviceTrusted)
-                ZenGlassPill(
-                  blurSigma: 0,
-                  isSelected: true,
-                  glowColor: zen.danger,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  onTap: () => _revokeSession(id, deviceName),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.logOutDir,
-                          size: 14, color: zen.danger),
-                      const SizedBox(width: 5),
-                      Text(
-                        context.tr('btn_logout'),
-                        style: TextStyle(
-                          color: zen.danger,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // Request Trust Glass Pill
-              if (effectivelyActive && isCurrentDevice && !isTrusted)
-                _isTrustRequested
-                    ? ZenGlassPill(
-                        blurSigma: 0,
-                        isSelected: true,
-                        glowColor: zen.warning,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 11, vertical: 6),
-                        child: Text(
-                          context.tr('btn_request_sent'),
-                          style: TextStyle(
-                            color: zen.warning,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      )
-                    : ZenGlassPill(
-                        blurSigma: 0,
-                        isSelected: true,
-                        glowColor: zen.primary,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        onTap: () => _requestTrust(deviceName),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.shield,
-                              size: 14,
-                              color: isDark ? zen.primaryAccent : zen.primary,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              context.tr('btn_request_trust'),
-                              style: TextStyle(
-                                color: isDark ? zen.primaryAccent : zen.primary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-            ],
+            ),
           ),
         ],
       ),
     );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    return ZenGlassScaffold(
-      appBar: ZenGlassAppBar(
-        titleText: context.tr('menu_logged_devices'),
-      ),
-      body: _username == null
-          ? Center(
-              child: LogoLoadingIndicator(color: zen.primary, size: 28),
-            )
-          : StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .doc(_username)
-                  .collection('sessions')
-                  .orderBy('lastAccess', descending: true)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Center(
-                    child: LogoLoadingIndicator(color: zen.primary, size: 28),
-                  );
-                }
-
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: ZenGlassCard(
-                        blurSigma: 16,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 28, vertical: 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: zen.primary.withOpacity(0.12),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                LucideIcons.laptopMinimal,
-                                size: 46,
-                                color: isDark ? zen.primaryAccent : zen.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              context.tr('msg_no_other_devices'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: mutedColor,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+    final desktop = RegExp(
+      'mac|windows|linux',
+      caseSensitive: false,
+    ).hasMatch(os);
+    return ZenSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(11),
+                  child: Icon(
+                    desktop ? LucideIcons.monitor : LucideIcons.smartphone,
+                    color: c.accentOnSoft,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(deviceName, style: type.titleMedium),
+                    Text(
+                      os,
+                      style: type.bodySmall!.copyWith(color: c.textSecondary),
                     ),
-                  );
-                }
-
-                final docs = snapshot.data!.docs;
-
-                // Determine if current device is trusted
-                bool isCurrentTrusted = false;
-                for (var doc in docs) {
-                  if (doc.id == _currentDeviceId) {
-                    final d = doc.data() as Map<String, dynamic>;
-                    isCurrentTrusted = d['isTrusted'] ?? false;
-                    break;
-                  }
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 32),
-                  itemCount: docs.length,
-                  itemBuilder: (context, index) {
-                    final data = docs[index].data() as Map<String, dynamic>;
-                    final id = docs[index].id;
-                    final isCurrent = id == _currentDeviceId;
-
-                    return _buildDeviceItem(
-                      context,
-                      data,
-                      id,
-                      isCurrent,
-                      isCurrentTrusted,
-                      isDark,
-                    );
-                  },
-                );
-              },
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              StatusBadge(
+                label: context.tr(
+                  effectivelyActive ? 'status_logged_in' : 'status_logged_out',
+                ),
+                tone: effectivelyActive ? c.lan : c.offline,
+                dot: true,
+              ),
+              if (isCurrentDevice)
+                StatusBadge(
+                  label: context.tr('this_device'),
+                  tone: ZenTone(c.accentOnSoft, c.accentSoft),
+                ),
+              if (isTrusted)
+                StatusBadge(
+                  label: context.l10n.uiSessionTrusted,
+                  tone: c.lan,
+                  icon: LucideIcons.shieldCheck,
+                ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Divider(height: 1),
+          ),
+          line(LucideIcons.mapPin, location),
+          line(
+            LucideIcons.logInDir,
+            '${context.tr('last_login')} · $lastLoginStr',
+          ),
+          line(
+            LucideIcons.clock,
+            '${context.tr('last_access')} · $lastAccessStr',
+          ),
+          if (effectivelyActive &&
+              !isCurrentDevice &&
+              isCurrentDeviceTrusted) ...[
+            const SizedBox(height: 16),
+            DestructiveButton(
+              tonal: true,
+              icon: LucideIcons.logOut,
+              label: context.tr('btn_logout'),
+              onPressed: onRevoke,
             ),
+          ],
+          if (effectivelyActive && isCurrentDevice && !isTrusted) ...[
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: context.tr(
+                requested ? 'btn_request_sent' : 'btn_request_trust',
+              ),
+              icon: requested ? LucideIcons.check : LucideIcons.shieldCheck,
+              onPressed: requested ? null : onRequestTrust,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

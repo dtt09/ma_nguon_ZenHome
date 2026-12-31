@@ -2,7 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 class PasswordStrengthEvaluation {
   final bool hasMinLength;
@@ -57,143 +57,95 @@ class PasswordStrengthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool disableAnimations =
-        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final zen = context.zenColors;
-    final eval = evaluate(password);
-
-    final Color strengthColor;
-    if (eval.passedCount <= 2) {
-      strengthColor = zen.danger;
-    } else if (eval.passedCount <= 4) {
-      strengthColor = zen.warning;
-    } else {
-      strengthColor = zen.success;
-    }
-
-    final Color trackColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : const Color(0xFF94A3B8).withValues(alpha: 0.22);
-
-    return ZenGlassCard.lightweight(
-      borderRadius: borderRadius,
-      padding: padding,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              height: 6,
-              width: double.infinity,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: trackColor),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: AnimatedFractionallySizedBox(
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    widthFactor: eval.percent.clamp(0.0, 1.0),
-                    heightFactor: 1.0,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: strengthColor,
-                        borderRadius: BorderRadius.circular(6),
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    final values = evaluate(password);
+    final rules = [
+      (values.hasMinLength, l.req_min_length),
+      (values.hasUppercase, l.req_uppercase),
+      (values.hasLowercase, l.req_lowercase),
+      (values.hasNumber, l.req_number),
+      (values.hasSpecialChar, l.req_special_char),
+    ];
+    return RepaintBoundary(
+      child: ZenSurface(
+        color: c.subtle,
+        radius: borderRadius,
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: l.uiPasswordRules('${values.passedCount}'),
+              child: Row(
+                children: [
+                  for (final (i, _) in rules.indexed)
+                    Expanded(
+                      child: Container(
+                        height: 5,
+                        margin: EdgeInsetsDirectional.only(end: i == 4 ? 0 : 5),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          color: i < values.passedCount
+                              ? c.accentPrimary
+                              : c.borderStrong,
+                        ),
                       ),
                     ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final rule in rules)
+              Semantics(
+                label: rule.$1
+                    ? l.uiRuleMet(rule.$2)
+                    : l.uiRuleMissing(rule.$2),
+                excludeSemantics: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          rule.$1
+                              ? LucideIcons.circleCheck
+                              : LucideIcons.circle,
+                          size: 15,
+                          color: rule.$1 ? c.accentOnSoft : c.textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          rule.$2,
+                          style: type.bodySmall!.copyWith(
+                            color: rule.$1 ? c.accentOnSoft : c.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          _PasswordRequirementRow(
-            label: context.tr('req_min_length'),
-            met: eval.hasMinLength,
-            isDark: isDark,
-            metColor: zen.success,
-          ),
-          const SizedBox(height: 4),
-          _PasswordRequirementRow(
-            label: context.tr('req_uppercase'),
-            met: eval.hasUppercase,
-            isDark: isDark,
-            metColor: zen.success,
-          ),
-          const SizedBox(height: 4),
-          _PasswordRequirementRow(
-            label: context.tr('req_lowercase'),
-            met: eval.hasLowercase,
-            isDark: isDark,
-            metColor: zen.success,
-          ),
-          const SizedBox(height: 4),
-          _PasswordRequirementRow(
-            label: context.tr('req_number'),
-            met: eval.hasNumber,
-            isDark: isDark,
-            metColor: zen.success,
-          ),
-          const SizedBox(height: 4),
-          _PasswordRequirementRow(
-            label: context.tr('req_special_char'),
-            met: eval.hasSpecialChar,
-            isDark: isDark,
-            metColor: zen.success,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _PasswordRequirementRow extends StatelessWidget {
-  final String label;
-  final bool met;
-  final bool isDark;
-  final Color metColor;
-
-  const _PasswordRequirementRow({
-    required this.label,
-    required this.met,
-    required this.isDark,
-    required this.metColor,
-  });
-
+/// Only the checklist listens to each keystroke.
+class LivePasswordRules extends StatelessWidget {
+  const LivePasswordRules({super.key, required this.controller});
+  final TextEditingController controller;
   @override
-  Widget build(BuildContext context) {
-    final Color mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final Color activeTextColor =
-        isDark ? AppColors.darkText : AppColors.lightText;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Icon(
-          met
-              ? LucideIcons.circleCheck
-              : LucideIcons.circle,
-          size: 16,
-          color: met ? metColor : mutedColor,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: met ? FontWeight.w600 : FontWeight.w500,
-              color: met ? activeTextColor : mutedColor,
-              height: 1.3,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: controller,
+        builder: (_, value, _) => PasswordStrengthCard(password: value.text),
+      );
 }
