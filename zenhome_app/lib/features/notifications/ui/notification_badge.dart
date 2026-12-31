@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/utils/localization_extension.dart';
 
 class NotificationBadge extends StatelessWidget {
   final int unreadCount;
@@ -22,81 +23,66 @@ class NotificationBadge extends StatelessWidget {
     super.key,
     required this.unreadCount,
     required this.onPressed,
-  })  : blurSigma = 0.0,
-        surfaceMode = ZenGlassSurfaceMode.tintedGlass;
+  }) : blurSigma = 0.0,
+       surfaceMode = ZenGlassSurfaceMode.tintedGlass;
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final bool hasUnread = unreadCount > 0;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        ZenLiquidGlass(
-          width: 44,
-          height: 44,
-          borderRadius: 16,
-          blurSigma: blurSigma,
-          surfaceMode: surfaceMode,
-          rimWidth: 0.8,
-          glowColor: hasUnread ? zen.danger : zen.primary,
-          surfaceColor: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.white.withValues(alpha: 0.72),
-          alignment: Alignment.center,
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onPressed();
-          },
-          child: Icon(
-            hasUnread
-                ? LucideIcons.bellRing
-                : LucideIcons.bell,
-            size: 22,
-            color: hasUnread
-                ? (isDark ? Colors.white : zen.primary)
-                : (isDark ? AppColors.darkText : AppColors.lightText),
-          ),
-        ),
-        if (hasUnread)
-          Positioned(
-            right: -3,
-            top: -3,
-            child: IgnorePointer(
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+    final c = context.zenTokens;
+    final hasUnread = unreadCount > 0;
+    return Tooltip(
+      message: hasUnread
+          ? context.l10n.uiNoticesUnread('$unreadCount')
+          : context.tr('notification_history_title'),
+      child: Semantics(
+        button: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkResponse(
+            radius: 24,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onPressed();
+            },
+            child: SizedBox.square(
+              dimension: 48,
+              child: Stack(
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: zen.dangerGradient,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isDark ? AppColors.darkBg : Colors.white,
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: zen.danger.withValues(alpha: 0.22),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: c.card,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.borderSubtle),
                     ),
-                  ],
-                ),
-                child: Text(
-                  unreadCount > 9 ? '9+' : unreadCount.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    height: 1.1,
+                    child: Icon(
+                      LucideIcons.bell,
+                      color: c.textPrimary,
+                      size: 21,
+                    ),
                   ),
-                ),
+                  if (hasUnread)
+                    PositionedDirectional(
+                      top: 5,
+                      end: 5,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.dangerSolid,
+                          border: Border.all(color: c.card, width: 2),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }

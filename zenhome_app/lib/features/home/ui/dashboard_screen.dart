@@ -837,12 +837,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             sliver: SliverToBoxAdapter(
-              child: ExcludeFocus(
-                excluding: !connected,
-                child: AbsorbPointer(
-                  absorbing: !connected,
-                  child: const SceneSection(compactWhenEmpty: true),
-                ),
+              child: SceneSection(
+                compactWhenEmpty: true,
+                quick: true,
+                readOnly: !connected,
               ),
             ),
           ),

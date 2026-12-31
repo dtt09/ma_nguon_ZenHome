@@ -4265,4 +4265,165 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiCancelIntent => 'Cancel command';
+
+  @override
+  String get uiToday => 'Today';
+
+  @override
+  String get uiYesterday => 'Yesterday';
+
+  @override
+  String uiRecentCount(String count) {
+    return '$count notifications';
+  }
+
+  @override
+  String get uiFilterEmpty => 'No notifications in this category';
+
+  @override
+  String uiNoticesUnread(String count) {
+    return '$count unread notifications';
+  }
+
+  @override
+  String get uiAutomationSummary => 'Scenes, timers and schedules';
+
+  @override
+  String get uiViewingOffline => 'Viewing offline';
+
+  @override
+  String get uiOfflineUtilities =>
+      'You can view saved items. Reconnect to run or edit them.';
+
+  @override
+  String get uiReconnect => 'Reconnect';
+
+  @override
+  String get uiRun => 'Run';
+
+  @override
+  String get uiSceneRunDenied =>
+      'You do not have access to all devices in this scene.';
+
+  @override
+  String get uiAutomationDenied =>
+      'You do not have permission to manage automations.';
+
+  @override
+  String get uiAutomationNoDevices => 'There are no devices you can control.';
+
+  @override
+  String get uiDragScenes => 'Press and hold a scene to reorder it.';
+
+  @override
+  String get uiSceneName => 'Scene name';
+
+  @override
+  String get uiSceneIcons => 'Scene icon';
+
+  @override
+  String uiIconNumber(String number) {
+    return 'Icon $number';
+  }
+
+  @override
+  String uiColorNumber(String number) {
+    return 'Color $number';
+  }
+
+  @override
+  String get uiAutomationTitle => 'Automation';
+
+  @override
+  String get uiActiveUpcoming => 'Active and upcoming';
+
+  @override
+  String get uiTimerTitle => 'Countdown';
+
+  @override
+  String get uiStartTimer => 'Start timer';
+
+  @override
+  String get uiTimerEmpty => 'No timers yet';
+
+  @override
+  String get uiTimerRecent => 'Recent timers';
+
+  @override
+  String get uiTimerCancelled => 'Cancelled';
+
+  @override
+  String get uiTimerDone => 'Ended';
+
+  @override
+  String get uiTimerCancelDenied =>
+      'You do not have permission to cancel this timer.';
+
+  @override
+  String uiTimerSetMany(String count, String minutes) {
+    return 'Set a timer for $count devices in $minutes minutes.';
+  }
+
+  @override
+  String get uiPickDevice => 'Choose devices';
+
+  @override
+  String get uiTime => 'Time';
+
+  @override
+  String get uiCustomTime => 'Custom';
+
+  @override
+  String get uiScheduleTitle => 'Schedules';
+
+  @override
+  String get uiRepeat => 'Repeat';
+
+  @override
+  String get uiTurnsOn => 'On time';
+
+  @override
+  String get uiTurnsOff => 'Off time';
+
+  @override
+  String uiByCreator(String name) {
+    return 'Created by $name';
+  }
+
+  @override
+  String get uiNoScheduleAccess => 'You can only view this schedule.';
+
+  @override
+  String get uiNoTimerAccess => 'You can only view this timer.';
+
+  @override
+  String get uiAutomatic => 'Automatic';
+
+  @override
+  String get uiEveryDay => 'Every day';
+
+  @override
+  String get uiWeekdays => 'Weekdays';
+
+  @override
+  String get uiWeekend => 'Weekend';
+
+  @override
+  String get uiDuration => 'Duration';
+
+  @override
+  String get uiActiveTimers => 'Active timers';
+
+  @override
+  String get uiDeviceActions => 'Device actions';
+
+  @override
+  String get uiEnable => 'Turn on';
+
+  @override
+  String get uiDisable => 'Turn off';
+
+  @override
+  String get uiSaveError =>
+      'Could not save. Check your connection and try again.';
 }

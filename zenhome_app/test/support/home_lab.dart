@@ -99,17 +99,19 @@ class SampleNetwork implements LocalNetworkService {
 
 class SampleMqtt extends MqttRepository {
   final alarms = StreamController<Map<String, dynamic>>.broadcast();
+  Completer<bool>? pending;
   final published = <(String, String)>[];
   @override
   Stream<Map<String, dynamic>> get anomalyStream => alarms.stream;
   @override
   Future<bool> publishCmd(String topic, String payload) async {
     published.add((topic, payload));
-    return true;
+    return pending == null ? true : await pending!.future;
   }
 }
 
-class _EmptyNews extends NotificationNotifier {
+class SampleNews extends NotificationNotifier {
+  void replace(List<Map<String, dynamic>> rows) => state = rows;
   @override
   Future<void> loadNotifications() async {}
   @override
@@ -117,6 +119,7 @@ class _EmptyNews extends NotificationNotifier {
 }
 
 class HomeLab {
+  final news = SampleNews();
   final SampleHome home = SampleHome();
   final SampleMqtt mqtt = SampleMqtt();
   late final SampleNetwork network;
@@ -130,7 +133,7 @@ class HomeLab {
         localNetworkServiceProvider.overrideWithValue(network),
         mqttRepositoryProvider.overrideWithValue(mqtt),
         localSyncBridgeProvider.overrideWith((_) {}),
-        notificationProvider.overrideWith((_) => _EmptyNews()),
+        notificationProvider.overrideWith((_) => news),
       ],
     );
     addTearDown(() {

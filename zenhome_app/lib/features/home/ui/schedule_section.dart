@@ -9,17 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:zenhome_app/core/providers/mqtt_provider.dart';
-import 'package:zenhome_app/core/utils/helpers.dart'; 
+import 'package:zenhome_app/core/utils/helpers.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
-import 'package:zenhome_app/core/widgets/bouncing_button.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 class ScheduleSection extends ConsumerStatefulWidget {
-  const ScheduleSection({super.key});
+  const ScheduleSection({super.key, this.readOnly = false});
+  final bool readOnly;
 
   @override
   ConsumerState<ScheduleSection> createState() => _ScheduleSectionState();
@@ -53,154 +53,115 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
         .doc(targetId)
         .collection('schedules')
         .snapshots()
-        .listen((snap) async {
-      final prefs = await SharedPreferences.getInstance();
-      String? schedulesString = prefs.getString('schedules_data_$targetId');
-      List<dynamic> localRaw = (schedulesString != null) ? jsonDecode(schedulesString) : [];
-      // CHỈ giữ lại lịch cá nhân cục bộ, loại bỏ triệt để lịch chia sẻ cũ đã bị xóa trên Firestore (Chống Zombie Document)
-      List<dynamic> localPersonalSchedules = localRaw.where((e) => e['isShared'] != true).toList();
-      List<dynamic> firestoreSchedules = snap.docs.map((doc) => doc.data()).toList();
+        .listen(
+          (snap) async {
+            final prefs = await SharedPreferences.getInstance();
+            String? schedulesString = prefs.getString(
+              'schedules_data_$targetId',
+            );
+            List<dynamic> localRaw = (schedulesString != null)
+                ? jsonDecode(schedulesString)
+                : [];
+            // CHỈ giữ lại lịch cá nhân cục bộ, loại bỏ triệt để lịch chia sẻ cũ đã bị xóa trên Firestore (Chống Zombie Document)
+            List<dynamic> localPersonalSchedules = localRaw
+                .where((e) => e['isShared'] != true)
+                .toList();
+            List<dynamic> firestoreSchedules = snap.docs
+                .map((doc) => doc.data())
+                .toList();
 
-      List<Map<String, dynamic>> combined = [];
-      combined.addAll(localPersonalSchedules.map((e) => Map<String, dynamic>.from(e)));
-      combined.addAll(firestoreSchedules.map((e) => Map<String, dynamic>.from(e)));
+            List<Map<String, dynamic>> combined = [];
+            combined.addAll(
+              localPersonalSchedules.map((e) => Map<String, dynamic>.from(e)),
+            );
+            combined.addAll(
+              firestoreSchedules.map((e) => Map<String, dynamic>.from(e)),
+            );
 
-      Map<String, Map<String, dynamic>> uniqueMap = {};
-      for (var item in combined) {
-        if (item['id'] != null) {
-          uniqueMap[item['id']] = item;
-        }
-      }
+            Map<String, Map<String, dynamic>> uniqueMap = {};
+            for (var item in combined) {
+              if (item['id'] != null) {
+                uniqueMap[item['id']] = item;
+              }
+            }
 
-      if (mounted) {
-        setState(() {
-          _savedSchedules = uniqueMap.values.map((item) => {
-            'id': item['id'],
-            'topic': item['topic'],
-            'topics': item['topics'] != null ? List<String>.from(item['topics']) : (item['topic'] != null ? [item['topic']] : []),
-            'timeOn': item['timeOn'],
-            'timeOff': item['timeOff'],
-            'days': List<bool>.from(item['days'] ?? List.filled(7, true)),
-            'isActive': item['isActive'] ?? true,
-            'isShared': item['isShared'] ?? false,
-            'authorUid': item['authorUid'] ?? '',
-            'authorName': item['authorName'] ?? '',
-          }).toList();
-        });
-      }
-    }, onError: (err) {
-      debugPrint("Lỗi stream schedules: $err");
-    });
+            if (mounted) {
+              setState(() {
+                _savedSchedules = uniqueMap.values
+                    .map(
+                      (item) => {
+                        'id': item['id'],
+                        'topic': item['topic'],
+                        'topics': item['topics'] != null
+                            ? List<String>.from(item['topics'])
+                            : (item['topic'] != null ? [item['topic']] : []),
+                        'timeOn': item['timeOn'],
+                        'timeOff': item['timeOff'],
+                        'days': List<bool>.from(
+                          item['days'] ?? List.filled(7, true),
+                        ),
+                        'isActive': item['isActive'] ?? true,
+                        'isShared': item['isShared'] ?? false,
+                        'authorUid': item['authorUid'] ?? '',
+                        'authorName': item['authorName'] ?? '',
+                      },
+                    )
+                    .toList();
+              });
+            }
+          },
+          onError: (err) {
+            debugPrint("Lỗi stream schedules: $err");
+          },
+        );
   }
 
-  Widget _buildSelector({
-    required String title,
-    required String valueText,
-    required VoidCallback onTap,
-    IconData icon = LucideIcons.monitorSmartphone,
-  }) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-
-    return ZenLiquidGlass(
-      blurSigma: 0,
-      borderRadius: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      glowColor: zen.primary,
-      surfaceColor: isDark
-          ? Colors.white.withOpacity(0.06)
-          : Colors.white.withOpacity(0.68),
-      customShadows: const [],
-      onTap: onTap,
-      child: Row(
-        children: [
-          ZenLiquidGlass(
-            blurSigma: 0,
-            borderRadius: 12,
-            padding: const EdgeInsets.all(9),
-            glowColor: zen.primary,
-            surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
-            customShadows: const [],
-            child: Icon(
-              icon,
-              color: isDark ? zen.primaryAccent : zen.primary,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  valueText,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.darkText : AppColors.lightText,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            LucideIcons.chevronRightDir,
-            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-          ),
-        ],
-      ),
-    );
+  final _changing = <String>{};
+  List<String> get _days => [
+    for (final key in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+      context.tr(key),
+  ];
+  String _repeatLabel(List<bool> days) {
+    final labels = _days;
+    if (days.length == 7 && days.every((value) => value))
+      return context.l10n.uiEveryDay;
+    if (days.length == 7 &&
+        days.take(5).every((v) => v) &&
+        !days[5] &&
+        !days[6])
+      return '${labels.first} – ${labels[4]}';
+    if (days.length == 7 && days.take(5).every((v) => !v) && days[5] && days[6])
+      return context.l10n.uiWeekend;
+    return [
+      for (int i = 0; i < days.length && i < labels.length; i++)
+        if (days[i]) labels[i],
+    ].join(' · ');
   }
 
-  Widget _buildPresetPill({
-    required String label,
-    required bool isDark,
-    required VoidCallback onTap,
-  }) {
-    return ZenGlassPill(
-      blurSigma: 0,
-      borderRadius: 12,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-      onTap: onTap,
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-        ),
-      ),
-    );
-  }
+  List<String> _topics(Map<String, dynamic> item) => List<String>.from(
+    item['topics'] ?? (item['topic'] != null ? [item['topic']] : []),
+  );
+  String _displayTime(TimeOfDay value) =>
+      '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
   Future<void> _loadSchedulesFromDisk() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     String targetId = activeConfig.userId;
-    
+
     // Migration: nếu có dữ liệu cũ chưa có targetId, nạp nó lên và sau đó xóa
     String? schedulesString = prefs.getString('schedules_data_$targetId');
     if (schedulesString == null && prefs.containsKey('schedules_data')) {
       schedulesString = prefs.getString('schedules_data');
       prefs.remove('schedules_data');
     }
-    
+
     List<dynamic> localSchedules = [];
     if (schedulesString != null) {
       localSchedules = jsonDecode(schedulesString);
     }
-    
+
     List<dynamic> sharedSchedules = [];
     if (targetId.isNotEmpty && targetId != 'guest') {
       try {
@@ -216,35 +177,45 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
         debugPrint("Error fetching shared schedules: $e");
       }
     }
-    
+
     List<Map<String, dynamic>> combined = [];
     combined.addAll(localSchedules.map((e) => Map<String, dynamic>.from(e)));
     combined.addAll(sharedSchedules.map((e) => Map<String, dynamic>.from(e)));
-    
+
     Map<String, Map<String, dynamic>> uniqueMap = {};
     for (var item in combined) {
       uniqueMap[item['id']] = item;
     }
 
+    if (!mounted) return;
     setState(() {
-      _savedSchedules = uniqueMap.values.map((item) => {
-        'id': item['id'],
-        'topic': item['topic'],
-        'topics': item['topics'] != null ? List<String>.from(item['topics']) : (item['topic'] != null ? [item['topic']] : []),
-        'timeOn': item['timeOn'],
-        'timeOff': item['timeOff'],
-        'days': List<bool>.from(item['days']),
-        'isActive': item['isActive'],
-        'isShared': item['isShared'] ?? false,
-        'authorUid': item['authorUid'] ?? '',
-        'authorName': item['authorName'] ?? '',
-      }).toList();
+      _savedSchedules = uniqueMap.values
+          .map(
+            (item) => {
+              'id': item['id'],
+              'topic': item['topic'],
+              'topics': item['topics'] != null
+                  ? List<String>.from(item['topics'])
+                  : (item['topic'] != null ? [item['topic']] : []),
+              'timeOn': item['timeOn'],
+              'timeOff': item['timeOff'],
+              'days': List<bool>.from(item['days']),
+              'isActive': item['isActive'],
+              'isShared': item['isShared'] ?? false,
+              'authorUid': item['authorUid'] ?? '',
+              'authorName': item['authorName'] ?? '',
+            },
+          )
+          .toList();
     });
   }
 
   Future<void> _saveSchedulesToDisk() async {
     final prefs = await SharedPreferences.getInstance();
-    final localSchedules = _savedSchedules.where((e) => e['isShared'] != true).toList();
+    if (!mounted) return;
+    final localSchedules = _savedSchedules
+        .where((e) => e['isShared'] != true)
+        .toList();
     final String encodedData = jsonEncode(localSchedules);
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     String targetId = activeConfig.userId;
@@ -262,37 +233,54 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       return authorUid.isEmpty || authorUid == currentUid;
     }
 
-    final topics = (schedule['topics'] as List?)?.whereType<String>() ?? [schedule['topic'] ?? ''].whereType<String>();
-    return activeConfig.mayEditAutomation && topics.every(activeConfig.canControlTopic);
+    final topics =
+        (schedule['topics'] as List?)?.whereType<String>() ??
+        [schedule['topic'] ?? ''].whereType<String>();
+    return activeConfig.mayEditAutomation &&
+        topics.every(activeConfig.canControlTopic);
   }
 
-  bool _checkConflict(List<String> newDevices, TimeOfDay timeOn, TimeOfDay timeOff, List<bool> newDays, String? ignoreId) {
+  bool _checkConflict(
+    List<String> newDevices,
+    TimeOfDay timeOn,
+    TimeOfDay timeOff,
+    List<bool> newDays,
+    String? ignoreId,
+  ) {
     int startMins = timeOn.hour * 60 + timeOn.minute;
     int endMins = timeOff.hour * 60 + timeOff.minute;
     if (endMins <= startMins) endMins += 24 * 60;
-    
+
     for (var s in _savedSchedules) {
       if (s['id'] == ignoreId) continue;
-      
-      List<String> sTopics = List<String>.from(s['topics'] ?? (s['topic'] != null ? [s['topic']] : []));
+
+      List<String> sTopics = List<String>.from(
+        s['topics'] ?? (s['topic'] != null ? [s['topic']] : []),
+      );
       bool hasSameDevice = false;
       for (String dev in newDevices) {
-        if (sTopics.contains(dev)) { hasSameDevice = true; break; }
+        if (sTopics.contains(dev)) {
+          hasSameDevice = true;
+          break;
+        }
       }
       if (!hasSameDevice) continue;
 
       bool hasSameDay = false;
-      for (int i = 0; i < 7; i++) { 
-        if (newDays[i] && s['days'][i]) { hasSameDay = true; break; } 
+      for (int i = 0; i < 7; i++) {
+        if (newDays[i] && s['days'][i]) {
+          hasSameDay = true;
+          break;
+        }
       }
-      
+
       if (!hasSameDay) continue;
-      
+
       List<String> sOn = s['timeOn'].split(':');
       List<String> sOff = s['timeOff'].split(':');
       int exStartMins = int.parse(sOn[0]) * 60 + int.parse(sOn[1]);
       int exEndMins = int.parse(sOff[0]) * 60 + int.parse(sOff[1]);
-      
+
       if (exEndMins <= exStartMins) exEndMins += 24 * 60;
       if (startMins < exEndMins && endMins > exStartMins) return true;
     }
@@ -300,6 +288,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
   }
 
   void _showScheduleBottomSheet({Map<String, dynamic>? editSchedule}) {
+    if (widget.readOnly) return;
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
 
     // Kiểm tra nếu tài khoản đang bị Chủ nhà tạm khóa
@@ -307,7 +296,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       showFloatingToast(
         context,
         context.tr('error'),
-        context.tr('member_disabled_msg') ?? 'Tài khoản của bạn đã bị Chủ nhà tạm khóa quyền điều khiển!',
+        context.tr('member_disabled_msg'),
         isError: true,
       );
       return;
@@ -318,7 +307,7 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       showFloatingToast(
         context,
         context.tr('error'),
-        'Bạn chưa được cấp quyền quản lý tự động hóa.',
+        context.l10n.uiAutomationDenied,
         isError: true,
       );
       return;
@@ -330,932 +319,528 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
     }).toList();
 
     if (dynamicDeviceTopicsList.isEmpty) {
-      showFloatingToast(context, context.tr('error'), 'Bạn không có quyền điều khiển thiết bị nào để tạo lịch trình.', isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        context.l10n.uiAutomationNoDevices,
+        isError: true,
+      );
       return;
     }
 
     bool isEdit = editSchedule != null;
-    List<String> newDevices = isEdit 
-      ? List<String>.from(editSchedule['topics'] ?? (editSchedule['topic'] != null ? [editSchedule['topic']] : [])) 
-      : (dynamicDeviceTopicsList.isNotEmpty ? [dynamicDeviceTopicsList.first] : []);
-    TimeOfDay timeOn = isEdit ? TimeOfDay(hour: int.parse(editSchedule['timeOn'].split(':')[0]), minute: int.parse(editSchedule['timeOn'].split(':')[1])) : const TimeOfDay(hour: 18, minute: 0);
-    TimeOfDay timeOff = isEdit ? TimeOfDay(hour: int.parse(editSchedule['timeOff'].split(':')[0]), minute: int.parse(editSchedule['timeOff'].split(':')[1])) : const TimeOfDay(hour: 6, minute: 0);
-    List<bool> selectedDays = isEdit ? List<bool>.from(editSchedule['days']) : [true, true, true, true, true, true, true];
-    bool _shareWithAll = isEdit ? (editSchedule['isShared'] ?? false) : false;
-    final List<String> dayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    List<String> newDevices = isEdit
+        ? List<String>.from(
+            editSchedule['topics'] ??
+                (editSchedule['topic'] != null ? [editSchedule['topic']] : []),
+          )
+        : (dynamicDeviceTopicsList.isNotEmpty
+              ? [dynamicDeviceTopicsList.first]
+              : []);
+    TimeOfDay timeOn = isEdit
+        ? TimeOfDay(
+            hour: int.parse(editSchedule['timeOn'].split(':')[0]),
+            minute: int.parse(editSchedule['timeOn'].split(':')[1]),
+          )
+        : const TimeOfDay(hour: 18, minute: 0);
+    TimeOfDay timeOff = isEdit
+        ? TimeOfDay(
+            hour: int.parse(editSchedule['timeOff'].split(':')[0]),
+            minute: int.parse(editSchedule['timeOff'].split(':')[1]),
+          )
+        : const TimeOfDay(hour: 6, minute: 0);
+    List<bool> selectedDays = isEdit
+        ? List<bool>.from(editSchedule['days'])
+        : [true, true, true, true, true, true, true];
+    bool shareWithAll = isEdit ? (editSchedule['isShared'] ?? false) : false;
+    final homeId = activeConfig.userId;
+    String? problem;
+    var busy = false;
+    AppSheet.show<void>(
+      context,
+      (_) => StatefulBuilder(
+        builder: (ctx, update) {
+          final c = ctx.zenTokens;
+          final l = ctx.l10n;
+          final type = Theme.of(ctx).textTheme;
+          final dayLabels = _days;
+          final from = timeOn.hour * 60 + timeOn.minute;
+          final until = timeOff.hour * 60 + timeOff.minute;
+          final duration = (until <= from ? until + 1440 : until) - from;
+          final hours = duration ~/ 60;
+          final minutes = duration % 60;
+          final summary = [
+            if (hours > 0) '$hours ${l.hours}',
+            if (minutes > 0) '$minutes ${l.minutes}',
+          ].join(' ');
+          Future<void> save() async {
+            if (busy || !mounted || widget.readOnly) return;
+            final live = ref.read(homeConfigProvider).activeConfig;
+            if (live.userId != homeId ||
+                !live.mayEditAutomation ||
+                !newDevices.every(live.canControlTopic)) {
+              update(() => problem = l.uiAutomationDenied);
+              return;
+            }
+            if (newDevices.isEmpty) {
+              update(() => problem = ctx.tr('err_select_device'));
+              return;
+            }
+            if (!selectedDays.contains(true)) {
+              update(() => problem = ctx.tr('err_select_day'));
+              return;
+            }
+            if (_checkConflict(
+              newDevices,
+              timeOn,
+              timeOff,
+              selectedDays,
+              isEdit ? editSchedule['id'] : null,
+            )) {
+              update(() => problem = ctx.tr('err_conflict'));
+              return;
+            }
+            update(() {
+              busy = true;
+              problem = null;
+            });
+            try {
+              HapticFeedback.mediumImpact();
 
-    String calculateDuration(TimeOfDay on, TimeOfDay off) {
-      int start = on.hour * 60 + on.minute;
-      int end = off.hour * 60 + off.minute;
-      if (end <= start) end += 24 * 60;
-      int diff = end - start;
-      int h = diff ~/ 60;
-      int m = diff % 60;
-      if (m == 0) return '$h giờ';
-      return '$h giờ $m phút';
-    }
+              String hOn = timeOn.hour.toString().padLeft(2, '0');
+              String mOn = timeOn.minute.toString().padLeft(2, '0');
+              String hOff = timeOff.hour.toString().padLeft(2, '0');
+              String mOff = timeOff.minute.toString().padLeft(2, '0');
+              String daysBinary = selectedDays
+                  .map((d) => d ? '1' : '0')
+                  .join('');
+              String newId = isEdit
+                  ? editSchedule['id']
+                  : DateTime.now().millisecondsSinceEpoch.toString();
 
-    showZenGlassBottomSheet(
-      context: context,
-      maxHeightFactor: 0.90,
-      accentColor: context.zenColors.primary,
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
-            final zen = ctx.zenColors;
-            final durationStr = calculateDuration(timeOn, timeOff);
+              for (String dev in newDevices) {
+                if (!await ref
+                    .read(mqttRepositoryProvider)
+                    .publishCmd(
+                      '$dev/schedule',
+                      '$newId|$hOn:$mOn|$hOff:$mOff|$daysBinary|1',
+                    )) {
+                  if (mounted)
+                    showFloatingToast(
+                      context,
+                      context.tr('error'),
+                      context.tr('toast_mqtt_timeout'),
+                      isError: true,
+                    );
+                  return;
+                }
+                if (!mounted) return;
+              }
 
-            return SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 6,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom +
-                    MediaQuery.of(ctx).padding.bottom +
-                    22,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ZenLiquidGlass(
-                        blurSigma: 0,
-                        width: 46,
-                        height: 46,
-                        borderRadius: 15,
-                        alignment: Alignment.center,
-                        customGradient: zen.brandHero,
-                        glowColor: zen.primary,
-                        rimWidth: 1.3,
-                        customShadows: [
-                          BoxShadow(
-                            color: zen.primary.withOpacity(isDark ? 0.36 : 0.22),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                        child: const Icon(
-                          LucideIcons.clock3,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isEdit
-                                  ? context.tr('schedule_edit')
-                                  : context.tr('schedule_add'),
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: isDark ? AppColors.darkText : AppColors.lightText,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              context.tr('schedule_auto_desc'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ZenGlassIconButton(
-                        icon: LucideIcons.x,
-                        size: 38,
-                        iconSize: 19,
-                        blurSigma: 0,
-                        onTap: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+              final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+              final currentName =
+                  FirebaseAuth.instance.currentUser?.displayName ??
+                  FirebaseAuth.instance.currentUser?.email ??
+                  'Thành viên';
+              final authorUid = isEdit
+                  ? (editSchedule['authorUid'] ?? currentUid)
+                  : currentUid;
+              final authorName = isEdit
+                  ? (editSchedule['authorName'] ?? currentName)
+                  : currentName;
 
-                  _buildSelector(
-                    title: context.tr('select_device'),
-                    valueText: newDevices.isEmpty
-                        ? context.tr('select_device')
-                        : newDevices
-                            .map((t) => getDeviceNameHelper(context, t, activeConfig))
-                            .join(', '),
-                    icon: LucideIcons.monitorSmartphone,
-                    onTap: () {
-                      showCustomMultiSelectBottomSheetPicker(
+              Map<String, dynamic> newSchedule = {
+                'id': newId,
+                'topics': newDevices,
+                'timeOn': '$hOn:$mOn',
+                'timeOff': '$hOff:$mOff',
+                'days': List.from(selectedDays),
+                'isActive': true,
+                'isShared': shareWithAll,
+                'authorUid': authorUid,
+                'authorName': authorName,
+              };
+
+              final activeConfig = ref.read(homeConfigProvider).activeConfig;
+              String targetId = activeConfig.userId;
+              if (shareWithAll && targetId.isNotEmpty && targetId != 'guest') {
+                if (!await HomeAccessService.saveAutomation(
+                  context,
+                  activeConfig,
+                  'schedules',
+                  newId,
+                  'set',
+                  newSchedule,
+                ))
+                  return;
+                if (!mounted) return;
+
+                if (activeConfig.role != 'owner' &&
+                    FirebaseAuth.instance.currentUser != null) {
+                  String name =
+                      FirebaseAuth.instance.currentUser!.displayName ??
+                      FirebaseAuth.instance.currentUser!.email ??
+                      context.tr('a_member');
+                  FirebaseFirestore.instance
+                      .collection('users')
+                      .doc(targetId)
+                      .collection('alerts')
+                      .add({
+                        'type': 'automation_edit',
+                        'author': name,
+                        'actionName': isEdit
+                            ? (context.tr('act_edit_schedule'))
+                            : (context.tr('act_add_schedule')),
+                        'timestamp': FieldValue.serverTimestamp(),
+                      });
+                }
+              } else if (isEdit &&
+                  editSchedule['isShared'] == true &&
+                  targetId.isNotEmpty &&
+                  targetId != 'guest') {
+                if (!await HomeAccessService.saveAutomation(
+                  context,
+                  activeConfig,
+                  'schedules',
+                  newId,
+                  'delete',
+                ))
+                  return;
+              }
+              if (!mounted) return;
+              setState(() {
+                if (isEdit) {
+                  int idx = _savedSchedules.indexWhere(
+                    (e) => e['id'] == editSchedule['id'],
+                  );
+                  if (idx != -1) _savedSchedules[idx] = newSchedule;
+                } else if (!_savedSchedules.any(
+                  (entry) => entry['id'] == newId,
+                )) {
+                  _savedSchedules.add(newSchedule);
+                }
+              });
+
+              _saveSchedulesToDisk();
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!mounted) return;
+              showAlertDialogHelper(
+                context,
+                context.tr('msg_saved_title'),
+                context.tr('msg_schedule_saved'),
+              );
+            } catch (_) {
+              if (ctx.mounted) update(() => problem = l.uiSaveError);
+            } finally {
+              if (ctx.mounted) update(() => busy = false);
+            }
+          }
+
+          Widget timeButton(bool on) {
+            final time = on ? timeOn : timeOff;
+            return ZenSurface(
+              radius: 16,
+              color: c.subtle,
+              padding: const EdgeInsets.all(12),
+              onTap: busy
+                  ? null
+                  : () async {
+                      HapticFeedback.lightImpact();
+                      final picked = await showTimePicker(
                         context: ctx,
-                        title: context.tr('select_device'),
-                        currentValues: newDevices,
-                        items: dynamicDeviceTopicsList
-                            .map((topic) => PickerItem(
-                                topic, getDeviceNameHelper(context, topic, activeConfig)))
-                            .toList(),
-                        onSelected: (val) => setModalState(() => newDevices = val),
+                        initialTime: time,
                       );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 20,
-                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                          glowColor: AppColors.amberGlow,
-                          rimWidth: 1.35,
-                          surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.14 : 0.12),
-                          customGradient: LinearGradient(
-                            colors: isDark
-                                ? [
-                                    AppColors.amberGlow.withOpacity(0.22),
-                                    AppColors.amberDeep.withOpacity(0.08),
-                                  ]
-                                : [
-                                    const Color(0xFFFFFBEB).withOpacity(0.88),
-                                    const Color(0xFFFEF3C7).withOpacity(0.76),
-                                  ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          customShadows: [
-                            BoxShadow(
-                              color: AppColors.amberGlow.withOpacity(isDark ? 0.16 : 0.08),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          onTap: () async {
-                            HapticFeedback.lightImpact();
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: timeOn,
-                            );
-                            if (picked != null) setModalState(() => timeOn = picked);
-                          },
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.amberGlow.withOpacity(0.22),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      LucideIcons.sun,
-                                      color: isDark
-                                          ? AppColors.amberGlow
-                                          : AppColors.amberDeep,
-                                      size: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      context.tr('schedule_turn_on'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? const Color(0xFFFBBF24)
-                                            : const Color(0xFFB45309),
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  timeOn.format(ctx),
-                                  style: TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF78350F),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                context.tr('schedule_tap_to_change'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : const Color(0xFF92400E),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-
-                      Expanded(
-                        child: ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 20,
-                          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                          glowColor: const Color(0xFF6366F1),
-                          rimWidth: 1.35,
-                          surfaceColor:
-                              const Color(0xFF6366F1).withOpacity(isDark ? 0.14 : 0.12),
-                          customGradient: LinearGradient(
-                            colors: isDark
-                                ? [
-                                    const Color(0xFF6366F1).withOpacity(0.22),
-                                    const Color(0xFF4338CA).withOpacity(0.08),
-                                  ]
-                                : [
-                                    const Color(0xFFEEF2FF).withOpacity(0.88),
-                                    const Color(0xFFE0E7FF).withOpacity(0.76),
-                                  ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          customShadows: [
-                            BoxShadow(
-                              color:
-                                  const Color(0xFF6366F1).withOpacity(isDark ? 0.16 : 0.08),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          onTap: () async {
-                            HapticFeedback.lightImpact();
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: timeOff,
-                            );
-                            if (picked != null) setModalState(() => timeOff = picked);
-                          },
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF6366F1).withOpacity(0.22),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      LucideIcons.moon,
-                                      color: isDark
-                                          ? const Color(0xFFA5B4FC)
-                                          : const Color(0xFF4F46E5),
-                                      size: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      context.tr('schedule_turn_off'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? const Color(0xFFA5B4FC)
-                                            : const Color(0xFF3730A3),
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  timeOff.format(ctx),
-                                  style: TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF1E1B4B),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                context.tr('schedule_tap_to_change'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : const Color(0xFF4338CA),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  Center(
-                    child: ZenGlassPill(
-                      blurSigma: 0,
-                      borderRadius: 20,
-                      isSelected: true,
-                      glowColor: zen.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.timer,
-                            size: 15,
-                            color: isDark ? zen.primaryAccent : zen.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              '${context.tr('schedule_activity_duration')}: $durationStr',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? AppColors.darkText : AppColors.lightText,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          context.tr('schedule_repeat'),
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: isDark ? AppColors.darkText : AppColors.lightText,
-                          ),
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _buildPresetPill(
-                              label: context.tr('schedule_preset_all'),
-                              isDark: isDark,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setModalState(() {
-                                  for (int i = 0; i < 7; i++) {
-                                    selectedDays[i] = true;
-                                  }
-                                });
-                              },
-                            ),
-                            _buildPresetPill(
-                              label: context.tr('schedule_preset_weekdays'),
-                              isDark: isDark,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setModalState(() {
-                                  for (int i = 0; i < 5; i++) {
-                                    selectedDays[i] = true;
-                                  }
-                                  selectedDays[5] = false;
-                                  selectedDays[6] = false;
-                                });
-                              },
-                            ),
-                            _buildPresetPill(
-                              label: context.tr('schedule_preset_weekends'),
-                              isDark: isDark,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setModalState(() {
-                                  for (int i = 0; i < 5; i++) {
-                                    selectedDays[i] = false;
-                                  }
-                                  selectedDays[5] = true;
-                                  selectedDays[6] = true;
-                                });
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  Row(
-                    children: List.generate(7, (index) {
-                      final isSelected = selectedDays[index];
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: index < 6 ? 6 : 0),
-                          child: ZenLiquidGlass(
-                            blurSigma: 0,
-                            height: 44,
-                            borderRadius: 13,
-                            alignment: Alignment.center,
-                            glowColor: isSelected ? zen.primary : null,
-                            rimWidth: isSelected ? 1.4 : 1.0,
-                            customGradient: isSelected ? zen.navPillGradient : null,
-                            surfaceColor: isSelected
-                                ? null
-                                : (isDark
-                                    ? Colors.white.withOpacity(0.06)
-                                    : Colors.white.withOpacity(0.66)),
-                            customShadows: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: zen.primary.withOpacity(isDark ? 0.35 : 0.22),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ]
-                                : const [],
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setModalState(
-                                  () => selectedDays[index] = !selectedDays[index]);
-                            },
-                            child: Text(
-                              dayLabels[index],
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : (isDark
-                                        ? AppColors.darkTextMuted
-                                        : AppColors.lightTextMuted),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 18),
-
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    borderRadius: 18,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    glowColor: _shareWithAll ? zen.primary : null,
-                    surfaceColor: isDark
-                        ? Colors.white.withOpacity(0.06)
-                        : Colors.white.withOpacity(0.68),
-                    customShadows: const [],
-                    child: Row(
-                      children: [
-                        ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 11,
-                          padding: const EdgeInsets.all(8.5),
-                          glowColor: zen.primary,
-                          surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
-                          customShadows: const [],
-                          child: Icon(
-                            LucideIcons.usersRound,
-                            color: isDark ? zen.primaryAccent : zen.primary,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.tr('share_with_all'),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                  color: isDark ? AppColors.darkText : AppColors.lightText,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                context.tr('schedule_shared_hint'),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.darkTextMuted
-                                      : AppColors.lightTextMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _shareWithAll,
-                          onChanged: (val) => setModalState(() => _shareWithAll = val),
-                          activeColor: isDark ? zen.primaryAccent : zen.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ZenGlassButton(
-                      label: context.tr('schedule_save'),
-                      icon: LucideIcons.circleCheck,
-                      isPrimary: true,
-                      borderRadius: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                      onPressed: () async {
-                        if (newDevices.isEmpty) {
-                          Navigator.pop(ctx);
-                          if (!mounted) return;
-                          showAlertDialogHelper(
-                            context,
-                            context.tr('error'),
-                            context.tr('err_select_device'),
-                            isError: true,
-                          );
-                          return;
-                        }
-                        if (!selectedDays.contains(true)) {
-                          Navigator.pop(ctx);
-                          if (!mounted) return;
-                          showAlertDialogHelper(
-                            context,
-                            context.tr('error'),
-                            context.tr('err_select_day'),
-                            isError: true,
-                          );
-                          return;
-                        }
-                        if (_checkConflict(
-                          newDevices,
-                          timeOn,
-                          timeOff,
-                          selectedDays,
-                          isEdit ? editSchedule['id'] : null,
-                        )) {
-                          Navigator.pop(ctx);
-                          if (!mounted) return;
-                          showAlertDialogHelper(
-                            context,
-                            context.tr('error'),
-                            context.tr('err_conflict'),
-                            isError: true,
-                          );
-                          return;
-                        }
-
-
-                        HapticFeedback.mediumImpact();
-
-                        String hOn = timeOn.hour.toString().padLeft(2, '0');
-                        String mOn = timeOn.minute.toString().padLeft(2, '0');
-                        String hOff = timeOff.hour.toString().padLeft(2, '0');
-                        String mOff = timeOff.minute.toString().padLeft(2, '0');
-                        String daysBinary = selectedDays.map((d) => d ? '1' : '0').join('');
-                        String newId = isEdit
-                            ? editSchedule['id']
-                            : DateTime.now().millisecondsSinceEpoch.toString();
-
-                        for (String dev in newDevices) {
-                          if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', '$newId|$hOn:$mOn|$hOff:$mOff|$daysBinary|1')) {
-          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
-          return;
-        }
-        if (!mounted) return;
-                        }
-
-                        final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
-                        final currentName =
-                            FirebaseAuth.instance.currentUser?.displayName ??
-                                FirebaseAuth.instance.currentUser?.email ??
-                                'Thành viên';
-                        final authorUid =
-                            isEdit ? (editSchedule['authorUid'] ?? currentUid) : currentUid;
-                        final authorName = isEdit
-                            ? (editSchedule['authorName'] ?? currentName)
-                            : currentName;
-
-                        Map<String, dynamic> newSchedule = {
-                          'id': newId,
-                          'topics': newDevices,
-                          'timeOn': '$hOn:$mOn',
-                          'timeOff': '$hOff:$mOff',
-                          'days': List.from(selectedDays),
-                          'isActive': true,
-                          'isShared': _shareWithAll,
-                          'authorUid': authorUid,
-                          'authorName': authorName,
-                        };
-
-                        final activeConfig = ref.read(homeConfigProvider).activeConfig;
-                        String targetId = activeConfig.userId;
-                        if (_shareWithAll &&
-                            targetId.isNotEmpty &&
-                            targetId != 'guest') {
-                          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', newId, 'set', newSchedule)) return;
-
-                          if (activeConfig.role != 'owner' &&
-                              FirebaseAuth.instance.currentUser != null) {
-                            String name =
-                                FirebaseAuth.instance.currentUser!.displayName ??
-                                    FirebaseAuth.instance.currentUser!.email ??
-                                    context.tr('a_member') ??
-                                    'Một thành viên';
-                            FirebaseFirestore.instance
-                                .collection('users')
-                                .doc(targetId)
-                                .collection('alerts')
-                                .add({
-                              'type': 'automation_edit',
-                              'author': name,
-                              'actionName': isEdit
-                                  ? (context.tr('act_edit_schedule') ??
-                                      'vừa sửa một lịch trình')
-                                  : (context.tr('act_add_schedule') ??
-                                      'vừa thêm một lịch trình mới'),
-                              'timestamp': FieldValue.serverTimestamp(),
-                            });
-                          }
-                        } else if (isEdit && editSchedule['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-                          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', newId, 'delete')) return;
-                        }
-                        if (!mounted) return;
-                        setState(() {
-                          if (isEdit) {
-                            int idx = _savedSchedules
-                                .indexWhere((e) => e['id'] == editSchedule['id']);
-                            if (idx != -1) _savedSchedules[idx] = newSchedule;
-                          } else if (!_savedSchedules.any((entry) => entry['id'] == newId)) {
-                            _savedSchedules.add(newSchedule);
+                      if (picked != null && ctx.mounted)
+                        update(() {
+                          if (on) {
+                            timeOn = picked;
+                          } else {
+                            timeOff = picked;
                           }
                         });
-
-                        _saveSchedulesToDisk();
-                        Navigator.pop(ctx);
-                        if (!mounted) return;
-                        showAlertDialogHelper(
-                          context,
-                          context.tr('msg_saved_title'),
-                          context.tr('msg_schedule_saved'),
-                        );
-                      },
+                    },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(on ? l.uiTurnsOn : l.uiTurnsOff, style: type.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    _displayTime(time),
+                    style: type.titleLarge!.tabular.copyWith(
+                      color: c.accentOnSoft,
                     ),
                   ),
                 ],
               ),
             );
-          },
-        );
-      },
-    );
-  }
+          }
 
-  void _showViewOnlyScheduleBottomSheet(Map<String, dynamic> schedule) {
-    final activeConfig = ref.read(homeConfigProvider).activeConfig;
-    List<String> sTopics = List<String>.from(
-        schedule['topics'] ?? (schedule['topic'] != null ? [schedule['topic']] : []));
-    String deviceNames =
-        sTopics.map((t) => getDeviceNameHelper(context, t, activeConfig)).join(', ');
-
-    showZenGlassBottomSheet(
-      context: context,
-      accentColor: context.zenColors.primary,
-      builder: (BuildContext ctx) {
-        final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final zen = ctx.zenColors;
-
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            22,
-            6,
-            22,
-            MediaQuery.of(ctx).padding.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    width: 42,
-                    height: 42,
-                    borderRadius: 13,
-                    alignment: Alignment.center,
-                    glowColor: zen.primary,
-                    surfaceColor: zen.primary.withOpacity(isDark ? 0.20 : 0.12),
-                    customShadows: const [],
-                    child: Icon(
-                      LucideIcons.eye,
-                      color: isDark ? zen.primaryAccent : zen.primary,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      context.tr('schedule_view_only'),
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
+          return AppSheet(
+            title: ctx.tr(isEdit ? 'schedule_edit' : 'schedule_add'),
+            icon: LucideIcons.calendarClock,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ZenSurface(
+                  onTap: busy
+                      ? null
+                      : () {
+                          showCustomMultiSelectBottomSheetPicker(
+                            context: ctx,
+                            title: context.tr('select_device'),
+                            currentValues: newDevices,
+                            items: dynamicDeviceTopicsList
+                                .map(
+                                  (topic) => PickerItem(
+                                    topic,
+                                    getDeviceNameHelper(
+                                      context,
+                                      topic,
+                                      activeConfig,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onSelected: (val) {
+                              if (ctx.mounted) update(() => newDevices = val);
+                            },
+                          );
+                        },
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.monitorSmartphone,
+                        color: c.accentPrimary,
                       ),
-                    ),
-                  ),
-                  ZenGlassIconButton(
-                    icon: LucideIcons.x,
-                    size: 36,
-                    iconSize: 18,
-                    blurSigma: 0,
-                    onTap: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _buildDetailRow(
-                LucideIcons.monitorSmartphone,
-                context.tr('device_label'),
-                deviceNames,
-                isDark,
-                accentColor: isDark ? zen.primaryAccent : zen.primary,
-              ),
-              const SizedBox(height: 10),
-              _buildDetailRow(
-                LucideIcons.sun,
-                context.tr('time_on_label'),
-                schedule['timeOn'] ?? '',
-                isDark,
-                accentColor: isDark ? AppColors.amberGlow : AppColors.amberDeep,
-              ),
-              const SizedBox(height: 10),
-              _buildDetailRow(
-                LucideIcons.moon,
-                context.tr('time_off_label'),
-                schedule['timeOff'] ?? '',
-                isDark,
-                accentColor: const Color(0xFF6366F1),
-              ),
-              if (schedule['authorName'] != null &&
-                  schedule['authorName'].toString().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _buildDetailRow(
-                  LucideIcons.userRound,
-                  context.tr('schedule_author'),
-                  schedule['authorName'],
-                  isDark,
-                  accentColor: isDark ? zen.primaryAccent : zen.primary,
-                ),
-              ],
-              const SizedBox(height: 18),
-              ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 14,
-                padding: const EdgeInsets.all(12),
-                glowColor: AppColors.amberGlow,
-                surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.14 : 0.10),
-                customShadows: const [],
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.info,
-                      color: isDark ? AppColors.amberGlow : AppColors.amberDeep,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        context.tr('err_no_permission_schedule'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.amberGlow : const Color(0xFF92400E),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l.uiPickDevice, style: type.bodySmall),
+                            Text(
+                              newDevices.isEmpty
+                                  ? ctx.tr('select_device')
+                                  : newDevices
+                                        .map(
+                                          (t) => getDeviceNameHelper(
+                                            context,
+                                            t,
+                                            activeConfig,
+                                          ),
+                                        )
+                                        .join(', '),
+                              style: type.titleSmall,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                      const Icon(LucideIcons.chevronRight, size: 20),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (_, box) =>
+                      box.maxWidth < MediaQuery.textScalerOf(ctx).scale(228)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            timeButton(true),
+                            const SizedBox(height: 8),
+                            timeButton(false),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: timeButton(true)),
+                            const SizedBox(width: 12),
+                            Expanded(child: timeButton(false)),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 8),
+                Text('${l.uiDuration} · $summary', style: type.bodySmall),
+                const SizedBox(height: 16),
+                Text(l.uiRepeat, style: type.titleSmall),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final entry in [
+                      l.uiEveryDay,
+                      l.uiWeekdays,
+                      l.uiWeekend,
+                    ].indexed)
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : () => update(
+                                () => selectedDays = List.generate(
+                                  7,
+                                  (i) =>
+                                      entry.$1 == 0 ||
+                                      (entry.$1 == 1 ? i < 5 : i >= 5),
+                                ),
+                              ),
+                        child: Text(entry.$2),
+                      ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                child: ZenGlassButton(
-                  label: context.tr('btn_close'),
-                  icon: LucideIcons.x,
-                  isPrimary: false,
-                  borderRadius: 16,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  onPressed: () => Navigator.pop(ctx),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final day in dayLabels.indexed)
+                      FilterChip(
+                        showCheckmark: false,
+                        label: Text(day.$2),
+                        selected: selectedDays[day.$1],
+                        onSelected: busy
+                            ? null
+                            : (v) => update(() => selectedDays[day.$1] = v),
+                      ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildDetailRow(
-    IconData icon,
-    String title,
-    String value,
-    bool isDark, {
-    Color? accentColor,
-  }) {
-    final Color iconTint = accentColor ?? AppColors.cyanGlow;
-    return ZenLiquidGlass(
-      blurSigma: 0,
-      borderRadius: 15,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      surfaceColor: isDark
-          ? Colors.white.withOpacity(0.06)
-          : Colors.white.withOpacity(0.68),
-      customShadows: const [],
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6.5),
-            decoration: BoxDecoration(
-              color: iconTint.withOpacity(isDark ? 0.18 : 0.12),
-              borderRadius: BorderRadius.circular(9),
+                const SizedBox(height: 12),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ctx.tr('share_with_all')),
+                  subtitle: Text(
+                    ctx.tr('schedule_shared_hint'),
+                    style: type.bodySmall,
+                  ),
+                  value: shareWithAll,
+                  onChanged: busy
+                      ? null
+                      : (v) => update(() => shareWithAll = v),
+                ),
+                if (problem != null)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      problem!,
+                      style: type.bodyMedium!.copyWith(color: c.danger.ink),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: ctx.tr('schedule_save'),
+                  icon: LucideIcons.check,
+                  isLoading: busy,
+                  onPressed: save,
+                ),
+              ],
             ),
-            child: Icon(icon, size: 16, color: iconTint),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkText : AppColors.lightText,
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
+  void _showViewOnlyScheduleBottomSheet(Map<String, dynamic> item) {
+    final config = ref.read(homeConfigProvider).activeConfig;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final name = _topics(
+      item,
+    ).map((t) => getDeviceNameHelper(context, t, config)).join(', ');
+    final author = (item['authorName'] as String?)?.trim() ?? '';
+    AppSheet.show<void>(
+      context,
+      (ctx) => AppSheet(
+        title: l.uiScheduleTitle,
+        icon: LucideIcons.calendarClock,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(name, style: type.titleMedium),
+            const SizedBox(height: 12),
+            Text(
+              '${l.uiTurnsOn} · ${item['timeOn']}',
+              style: type.bodyLarge!.tabular,
+            ),
+            Text(
+              '${l.uiTurnsOff} · ${item['timeOff']}',
+              style: type.bodyLarge!.tabular,
+            ),
+            const SizedBox(height: 8),
+            Text(_repeatLabel(List<bool>.from(item['days']))),
+            const SizedBox(height: 8),
+            Text(
+              ctx.tr(item['isShared'] == true ? 'shared' : 'private'),
+              style: type.bodySmall,
+            ),
+            if (author.isNotEmpty)
+              Text(l.uiByCreator(author), style: type.bodySmall),
+            if (!_canManageSchedule(item))
+              Text(l.uiNoScheduleAccess, style: type.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleSchedule(Map<String, dynamic> schedule, bool val) async {
+    final id = schedule['id'] as String;
+    if (widget.readOnly || !_canManageSchedule(schedule) || !_changing.add(id))
+      return;
+    setState(() {});
+    try {
+      String daysBinary = List<bool>.from(
+        schedule['days'],
+      ).map((d) => d ? '1' : '0').join('');
+      String activeFlag = val ? '1' : '0';
+      String payload =
+          '${schedule['id']}|${schedule['timeOn']}|${schedule['timeOff']}|$daysBinary|$activeFlag';
+      List<String> sTopics = List<String>.from(
+        schedule['topics'] ??
+            (schedule['topic'] != null ? [schedule['topic']] : []),
+      );
+      for (String dev in sTopics) {
+        if (!await ref
+            .read(mqttRepositoryProvider)
+            .publishCmd('$dev/schedule', payload)) {
+          if (mounted)
+            showFloatingToast(
+              context,
+              context.tr('error'),
+              context.tr('toast_mqtt_timeout'),
+              isError: true,
+            );
+          return;
+        }
+        if (!mounted) return;
+      }
+
+      setState(() => schedule['isActive'] = val);
+      final activeConfig = ref.read(homeConfigProvider).activeConfig;
+      String targetId = activeConfig.userId;
+      if (schedule['isShared'] == true &&
+          targetId.isNotEmpty &&
+          targetId != 'guest') {
+        if (!await HomeAccessService.saveAutomation(
+          context,
+          activeConfig,
+          'schedules',
+          schedule['id'],
+          'update',
+          {'isActive': val},
+        ))
+          return;
+      } else {
+        _saveSchedulesToDisk();
+      }
+    } finally {
+      _changing.remove(id);
+      if (mounted) setState(() {});
+    }
+  }
+
   void _deleteSchedule(String id) {
-    
+    if (widget.readOnly) return;
+
     showPremiumConfirmDialog(
       context: context,
       title: context.tr('confirm_title'),
@@ -1265,36 +850,76 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       isDanger: true,
       icon: LucideIcons.trash2,
       onConfirm: () async {
-        final scheduleToDel = _savedSchedules.firstWhere((s) => s['id'] == id);
-        List<String> sTopics = List<String>.from(scheduleToDel['topics'] ?? (scheduleToDel['topic'] != null ? [scheduleToDel['topic']] : []));
+        if (!mounted || widget.readOnly) return;
+        final scheduleToDel = _savedSchedules
+            .where((s) => s['id'] == id)
+            .firstOrNull;
+        if (scheduleToDel == null || !_canManageSchedule(scheduleToDel)) return;
+        List<String> sTopics = List<String>.from(
+          scheduleToDel['topics'] ??
+              (scheduleToDel['topic'] != null ? [scheduleToDel['topic']] : []),
+        );
         for (String topic in sTopics) {
-          if (!await ref.read(mqttRepositoryProvider).publishCmd('$topic/schedule', '${scheduleToDel['id']}|00:00|00:00|0000000|0')) {
-          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
-          return;
+          if (!await ref
+              .read(mqttRepositoryProvider)
+              .publishCmd(
+                '$topic/schedule',
+                '${scheduleToDel['id']}|00:00|00:00|0000000|0',
+              )) {
+            if (mounted)
+              showFloatingToast(
+                context,
+                context.tr('error'),
+                context.tr('toast_mqtt_timeout'),
+                isError: true,
+              );
+            return;
+          }
+          if (!mounted) return;
         }
-        if (!mounted) return;
-        }
-        
+
         setState(() => _savedSchedules.removeWhere((s) => s['id'] == id));
-        
+
         final activeConfig = ref.read(homeConfigProvider).activeConfig;
         String targetId = activeConfig.userId;
-        if (scheduleToDel['isShared'] == true && targetId.isNotEmpty && targetId != 'guest') {
-          if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', id, 'delete')) return;
-          
-          if (activeConfig.role != 'owner' && FirebaseAuth.instance.currentUser != null) {
-            String name = FirebaseAuth.instance.currentUser!.displayName ?? FirebaseAuth.instance.currentUser!.email ?? context.tr('a_member');
-            FirebaseFirestore.instance.collection('users').doc(targetId).collection('alerts').add({
-              'type': 'automation_edit',
-              'author': name,
-              'actionName': context.tr('act_delete_schedule'),
-              'timestamp': FieldValue.serverTimestamp(),
-            });
+        if (scheduleToDel['isShared'] == true &&
+            targetId.isNotEmpty &&
+            targetId != 'guest') {
+          if (!await HomeAccessService.saveAutomation(
+            context,
+            activeConfig,
+            'schedules',
+            id,
+            'delete',
+          ))
+            return;
+
+          if (activeConfig.role != 'owner' &&
+              FirebaseAuth.instance.currentUser != null) {
+            String name =
+                FirebaseAuth.instance.currentUser!.displayName ??
+                FirebaseAuth.instance.currentUser!.email ??
+                context.tr('a_member');
+            FirebaseFirestore.instance
+                .collection('users')
+                .doc(targetId)
+                .collection('alerts')
+                .add({
+                  'type': 'automation_edit',
+                  'author': name,
+                  'actionName': context.tr('act_delete_schedule'),
+                  'timestamp': FieldValue.serverTimestamp(),
+                });
           }
         }
         _saveSchedulesToDisk();
-        
-        showFloatingToast(context, context.tr('msg_deleted_title'), context.tr('msg_schedule_deleted_desc'));
+
+        if (mounted)
+          showFloatingToast(
+            context,
+            context.tr('msg_deleted_title'),
+            context.tr('msg_schedule_deleted_desc'),
+          );
       },
     );
   }
@@ -1309,537 +934,189 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
       }
     });
 
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final dayLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
+    final config = ref.watch(
+      homeConfigProvider.select((home) => home.activeConfig),
+    );
+    final l = context.l10n;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Section Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    borderRadius: 11,
-                    padding: const EdgeInsets.all(7.5),
-                    glowColor: zen.primary,
-                    surfaceColor: zen.primary.withOpacity(isDark ? 0.18 : 0.12),
-                    customShadows: const [],
-                    child: Icon(
-                      LucideIcons.alarmClockCheck,
-                      color: isDark ? zen.primaryAccent : zen.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      context.tr('schedule_title'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
-                      ),
-                    ),
-                  ),
-                  if (_savedSchedules.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    ZenGlassPill(
-                      blurSigma: 0,
-                      borderRadius: 10,
-                      padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 2.5),
-                      isSelected: true,
-                      glowColor: zen.primary,
-                      child: Text(
-                        '${_savedSchedules.length}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? zen.primaryAccent : zen.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            BouncingButton(
-              onTap: () => _showScheduleBottomSheet(),
-              child: ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6.5),
-                customGradient: zen.navPillGradient,
-                glowColor: zen.primary,
-                rimWidth: 1.25,
-                customShadows: [
-                  BoxShadow(
-                    color: zen.primary.withOpacity(isDark ? 0.35 : 0.22),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.plus, color: Colors.white, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      context.tr('btn_add') ?? 'Add',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+        SectionHeader(
+          title: l.uiScheduleTitle,
+          count: _savedSchedules.length.toString(),
+          action: config.mayEditAutomation
+              ? TextButton.icon(
+                  key: const ValueKey('add-schedule'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  icon: const Icon(LucideIcons.plus, size: 18),
+                  label: Text(context.tr('btn_add')),
+                  onPressed: widget.readOnly
+                      ? null
+                      : () => _showScheduleBottomSheet(),
+                )
+              : null,
         ),
-        const SizedBox(height: 14),
-
+        const SizedBox(height: 8),
         if (_savedSchedules.isEmpty)
-          ZenGlassCard(
-            isActive: false,
-            glowColor: zen.primary,
-            blurSigma: 12,
-            borderRadius: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: Center(
-              child: Column(
-                children: [
-                  ZenLiquidGlass(
-                    blurSigma: 0,
-                    width: 56,
-                    height: 56,
-                    borderRadius: 18,
-                    alignment: Alignment.center,
-                    glowColor: zen.primary,
-                    surfaceColor: zen.primary.withOpacity(isDark ? 0.14 : 0.09),
-                    customShadows: const [],
-                    child: Icon(
-                      LucideIcons.calendar,
-                      size: 26,
-                      color: (isDark ? zen.primaryAccent : zen.primary).withOpacity(0.75),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    context.tr('schedule_empty'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _savedSchedules.length,
-            itemBuilder: (context, index) {
-              final schedule = _savedSchedules[index];
-              final bool isActive = schedule['isActive'] ?? false;
-              final List<String> topics = List<String>.from(schedule['topics'] ??
-                  (schedule['topic'] != null ? [schedule['topic']] : []));
-              final String deviceNames = topics
-                  .map((t) =>
-                      getDeviceNameHelper(context, t, ref.watch(homeConfigProvider).activeConfig))
-                  .join(', ');
-              final bool isShared = schedule['isShared'] == true;
-
-              return ZenGlassCard(
-                isActive: isActive,
-                glowColor: zen.primary,
-                blurSigma: 12,
-                borderRadius: 22,
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top row: Icon, device names, shared chip, and switch
-                    Row(
-                      children: [
-                        ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 14,
-                          padding: const EdgeInsets.all(9.5),
-                          glowColor: isActive ? zen.primary : null,
-                          surfaceColor: isActive
-                              ? zen.primary.withOpacity(isDark ? 0.22 : 0.14)
-                              : (isDark
-                                  ? Colors.white.withOpacity(0.06)
-                                  : Colors.black.withOpacity(0.04)),
-                          customShadows: const [],
-                          child: Icon(
-                            LucideIcons.alarmClock,
-                            color: isActive
-                                ? (isDark ? zen.primaryAccent : zen.primary)
-                                : (isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted),
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                deviceNames,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: isDark ? AppColors.darkText : AppColors.lightText,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              if (isShared)
-                                ZenGlassPill(
-                                  blurSigma: 0,
-                                  borderRadius: 8,
-                                  isSelected: true,
-                                  glowColor: AppColors.cyanGlow,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2.5),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.usersRound,
-                                        size: 11,
-                                        color: isDark
-                                            ? AppColors.cyanGlow
-                                            : const Color(0xFF0284C7),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          schedule['authorUid'] ==
-                                                  FirebaseAuth.instance.currentUser?.uid
-                                              ? '${context.tr('shared')} (${Localizations.localeOf(context).languageCode == 'en' ? 'You' : 'Bạn tạo'})'
-                                              : ((schedule['authorName'] != null &&
-                                                      schedule['authorName']
-                                                          .toString()
-                                                          .isNotEmpty)
-                                                  ? '${context.tr('shared')} (${schedule['authorName']})'
-                                                  : context.tr('shared')),
-                                          style: TextStyle(
-                                            color: isDark
-                                                ? AppColors.cyanGlow
-                                                : const Color(0xFF0284C7),
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                ZenGlassPill(
-                                  blurSigma: 0,
-                                  borderRadius: 8,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2.5),
-                                  child: Text(
-                                    context.tr('private'),
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? AppColors.darkTextMuted
-                                          : AppColors.lightTextMuted,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Transform.scale(
-                          scale: 0.85,
-                          child: Switch(
-                            value: isActive,
-                            activeColor: isDark ? zen.primaryAccent : zen.primary,
-                            onChanged: !_canManageSchedule(schedule)
-                                ? null
-                                : (val) async {
-
-                                    String daysBinary = List<bool>.from(schedule['days'])
-                                        .map((d) => d ? '1' : '0')
-                                        .join('');
-                                    String activeFlag = val ? '1' : '0';
-                                    String payload =
-                                        '${schedule['id']}|${schedule['timeOn']}|${schedule['timeOff']}|$daysBinary|$activeFlag';
-                                    List<String> sTopics = List<String>.from(
-                                        schedule['topics'] ??
-                                            (schedule['topic'] != null
-                                                ? [schedule['topic']]
-                                                : []));
-                                    for (String dev in sTopics) {
-if (!await ref.read(mqttRepositoryProvider).publishCmd('$dev/schedule', payload)) {
-          if (mounted) showFloatingToast(context, context.tr('error'), context.tr('toast_mqtt_timeout'), isError: true);
-          return;
-        }
-        if (!mounted) return;
-                                    }
-
-                                    setState(() => schedule['isActive'] = val);
-                                    final activeConfig =
-                                        ref.read(homeConfigProvider).activeConfig;
-                                    String targetId = activeConfig.userId;
-                                    if (schedule['isShared'] == true &&
-                                        targetId.isNotEmpty &&
-                                        targetId != 'guest') {
-                                      if (!await HomeAccessService.saveAutomation(context, activeConfig, 'schedules', schedule['id'], 'update', {'isActive': val})) return;
-                                    } else {
-                                      _saveSchedulesToDisk();
-                                    }
-                                  },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Glowing active time display
-                    ZenLiquidGlass(
-                      blurSigma: 0,
-                      borderRadius: 14,
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9.5),
-                      glowColor: isActive ? zen.primary : null,
-                      rimWidth: isActive ? 1.25 : 1.0,
-                      surfaceColor: isActive
-                          ? zen.primary.withOpacity(isDark ? 0.14 : 0.08)
-                          : (isDark
-                              ? Colors.white.withOpacity(0.05)
-                              : Colors.white.withOpacity(0.55)),
-                      customShadows: isActive
-                          ? [
-                              BoxShadow(
-                                color: zen.primary.withOpacity(isDark ? 0.22 : 0.10),
-                                blurRadius: 12,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : const [],
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.sun,
-                              size: 15,
-                              color: isDark ? AppColors.amberGlow : AppColors.amberDeep,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${context.tr('status_on')}: ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                              ),
-                            ),
-                            Text(
-                              '${schedule['timeOn']}',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                                color: isActive
-                                    ? (isDark ? Colors.white : AppColors.lightText)
-                                    : (isDark
-                                        ? AppColors.darkTextMuted
-                                        : AppColors.lightTextMuted),
-                                shadows: isActive && isDark
-                                    ? [
-                                        Shadow(
-                                          color: AppColors.amberGlow.withOpacity(0.55),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              child: Icon(
-                                LucideIcons.arrowRightDir,
-                                size: 13,
-                                color: isActive
-                                    ? (isDark ? zen.primaryAccent : zen.primary)
-                                    : (isDark ? Colors.white38 : Colors.black38),
-                              ),
-                            ),
-                            Icon(
-                              LucideIcons.moon,
-                              size: 15,
-                              color: isActive
-                                  ? (isDark ? zen.primaryAccent : zen.primary)
-                                  : const Color(0xFF6366F1),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${context.tr('status_off')}: ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.darkTextMuted
-                                    : AppColors.lightTextMuted,
-                              ),
-                            ),
-                            Text(
-                              '${schedule['timeOff']}',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                                color: isActive
-                                    ? (isDark ? Colors.white : AppColors.lightText)
-                                    : (isDark
-                                        ? AppColors.darkTextMuted
-                                        : AppColors.lightTextMuted),
-                                shadows: isActive && isDark
-                                    ? [
-                                        Shadow(
-                                          color: zen.primaryAccent.withOpacity(0.55),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 7-day glass pills & actions
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: List.generate(7, (dayIndex) {
-                                  final bool isActiveDay = schedule['days'][dayIndex];
-                                  return ZenGlassPill(
-                                    blurSigma: 0,
-                                    borderRadius: 8,
-                                    margin: EdgeInsets.only(right: dayIndex < 6 ? 5 : 0),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 7, vertical: 3.5),
-                                    isSelected: isActiveDay && isActive,
-                                    glowColor: zen.primary,
-                                    color: isActiveDay ? zen.primary : null,
-                                    child: Text(
-                                      dayLabels[dayIndex],
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight:
-                                            isActiveDay ? FontWeight.w800 : FontWeight.w600,
-                                        color: isActiveDay
-                                            ? (isActive
-                                                ? (isDark ? zen.primaryAccent : zen.primary)
-                                                : (isDark
-                                                    ? AppColors.darkText
-                                                    : AppColors.lightText))
-                                            : (isDark
-                                                ? AppColors.darkTextMuted.withOpacity(0.65)
-                                                : AppColors.lightTextMuted
-                                                    .withOpacity(0.75)),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!_canManageSchedule(schedule)) ...[
-                              ZenGlassIconButton(
-                                icon: LucideIcons.eye,
-                                size: 32,
-                                iconSize: 16,
-                                borderRadius: 10,
-                                blurSigma: 0,
-                                iconColor: isDark ? zen.primaryAccent : zen.primary,
-                                glowColor: zen.primary,
-                                onTap: () => _showViewOnlyScheduleBottomSheet(schedule),
-                              ),
-                            ] else ...[
-                              ZenGlassIconButton(
-                                icon: LucideIcons.pencil,
-                                size: 32,
-                                iconSize: 16,
-                                borderRadius: 10,
-                                blurSigma: 0,
-                                iconColor: isDark ? zen.primaryAccent : zen.primary,
-                                glowColor: zen.primary,
-                                onTap: () =>
-                                    _showScheduleBottomSheet(editSchedule: schedule),
-                              ),
-                              const SizedBox(width: 6),
-                              ZenGlassIconButton(
-                                icon: LucideIcons.trash2,
-                                size: 32,
-                                iconSize: 16,
-                                borderRadius: 10,
-                                blurSigma: 0,
-                                iconColor: AppColors.roseGlow,
-                                glowColor: AppColors.roseGlow,
-                                onTap: () => _deleteSchedule(schedule['id']),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+          EmptyState(
+            icon: LucideIcons.calendarClock,
+            title: context.tr('schedule_empty'),
+          ),
+        for (final item in _savedSchedules) ...[
+          Builder(
+            builder: (context) {
+              final id = item['id'] as String;
+              final manage = _canManageSchedule(item);
+              final enabled =
+                  manage && !widget.readOnly && !_changing.contains(id);
+              return ScheduleTile(
+                key: ValueKey('schedule-$id'),
+                name: _topics(item)
+                    .map((t) => getDeviceNameHelper(context, t, config))
+                    .join(', '),
+                start: item['timeOn'],
+                end: item['timeOff'],
+                days: _repeatLabel(List<bool>.from(item['days'])),
+                active: item['isActive'] == true,
+                shared: item['isShared'] == true,
+                busy: _changing.contains(id),
+                canManage: manage,
+                onToggle: enabled
+                    ? (value) => _toggleSchedule(item, value)
+                    : null,
+                onView: () => _showViewOnlyScheduleBottomSheet(item),
+                onEdit: enabled
+                    ? () => _showScheduleBottomSheet(editSchedule: item)
+                    : null,
+                onDelete: enabled ? () => _deleteSchedule(id) : null,
               );
             },
           ),
+          const SizedBox(height: 12),
+        ],
       ],
+    );
+  }
+}
+
+class ScheduleTile extends StatelessWidget {
+  const ScheduleTile({
+    super.key,
+    required this.name,
+    required this.start,
+    required this.end,
+    required this.days,
+    required this.active,
+    required this.shared,
+    required this.busy,
+    required this.canManage,
+    required this.onToggle,
+    required this.onView,
+    required this.onEdit,
+    required this.onDelete,
+  });
+  final String name, start, end, days;
+  final bool active, shared, busy, canManage;
+  final ValueChanged<bool>? onToggle;
+  final VoidCallback onView;
+  final VoidCallback? onEdit, onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final times = Semantics(
+      label: '${l.uiTurnsOn} $start, ${l.uiTurnsOff} $end',
+      excludeSemantics: true,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          Text(start, style: type.titleLarge!.tabular),
+          Icon(LucideIcons.arrowRight, color: c.textMuted, size: 18),
+          Text(end, style: type.titleLarge!.tabular),
+        ],
+      ),
+    );
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (busy)
+          const SizedBox.square(
+            dimension: 48,
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          )
+        else
+          Semantics(
+            label: '${l.uiScheduleTitle} · $name',
+            child: Switch.adaptive(value: active, onChanged: onToggle),
+          ),
+        if (canManage)
+          PopupMenuButton<int>(
+            enabled: onEdit != null,
+            icon: const Icon(LucideIcons.ellipsis, size: 22),
+            onSelected: (v) => v == 0 ? onEdit?.call() : onDelete?.call(),
+            itemBuilder: (ctx) => [
+              PopupMenuItem(value: 0, child: Text(ctx.tr('schedule_edit'))),
+              PopupMenuItem(
+                value: 1,
+                child: Text(
+                  ctx.tr('btn_delete'),
+                  style: type.labelLarge!.copyWith(color: c.danger.ink),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+    return ZenSurface(
+      onTap: onView,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) {
+              if (box.maxWidth <
+                  110 + MediaQuery.textScalerOf(context).scale(178)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    times,
+                    Align(alignment: Alignment.centerRight, child: controls),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: times),
+                  controls,
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 4),
+          Text(name, style: type.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(days, style: type.bodySmall),
+              StatusBadge(
+                tone: shared ? c.cloud : ZenTone(c.textSecondary, c.subtle),
+                label: context.tr(shared ? 'shared' : 'private'),
+                icon: shared ? LucideIcons.users : LucideIcons.lockKeyhole,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -13,6 +13,8 @@ import 'package:zenhome_app/features/home/ui/scene_section.dart';
 import 'package:zenhome_app/features/home/ui/schedule_section.dart';
 import 'package:zenhome_app/features/home/ui/timer_section.dart';
 import 'package:zenhome_app/features/setup/ui/wifi_setup_screen.dart';
+import '../../../core/widgets/zen_ui/zen_ui.dart';
+import 'components/home_connection_status.dart';
 
 class ScenesScreen extends ConsumerStatefulWidget {
   const ScenesScreen({super.key});
@@ -66,40 +68,74 @@ class _ScenesScreenState extends ConsumerState<ScenesScreen>
   Widget build(BuildContext context) {
     super.build(context);
     final (linked, disabled, owner) = ref.watch(
-      homeConfigProvider.select((s) {
-        final config = s.activeConfig;
-        return (config.isHubLinked, config.isDisabled, config.role == 'owner');
-      }),
+      homeConfigProvider.select(
+        (s) => (
+          s.activeConfig.isHubLinked,
+          s.activeConfig.isDisabled,
+          s.activeConfig.role == 'owner',
+        ),
+      ),
     );
-    final local =
-        ref.watch(isLocalNetworkAvailableProvider).value ??
-        ref.read(localNetworkServiceProvider).isLocalAvailable;
-    final cloud =
-        ref.watch(mqttConnectionStateProvider) == 2 &&
-        ref.watch(espOnlineStateProvider);
-    final canControl = linked && !disabled && (!owner || local || cloud);
-    final zen = context.zenColors;
-
+    final kind = watchHomeConnection(ref);
+    final readOnly = !kind.available || disabled;
+    final c = context.zenTokens;
+    final text = Theme.of(context).textTheme;
+    final l = context.l10n;
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: c.canvas,
       body: SafeArea(
         child: RefreshIndicator(
-          color: zen.primary,
+          color: c.accentPrimary,
           onRefresh: () => _checkConnection(refreshData: true),
           child: ListView(
             key: PageStorageKey('utilities-scroll-$_selectedTab'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
             children: [
+              Semantics(
+                header: true,
+                child: Text(context.tr('tab_scene'), style: text.headlineSmall),
+              ),
+              const SizedBox(height: 4),
+              Text(l.uiAutomationSummary, style: text.bodySmall),
+              const SizedBox(height: 16),
+              if (readOnly) ...[
+                OfflineBanner(
+                  key: const ValueKey('utilities-connection'),
+                  title: disabled
+                      ? context.tr('status_disabled')
+                      : linked
+                      ? l.uiViewingOffline
+                      : context.tr('hub_unlinked_short'),
+                  message: disabled
+                      ? context.tr('member_disabled_msg')
+                      : linked
+                      ? l.uiOfflineUtilities
+                      : l.uiUnlinkedBody,
+                  unlinked: !linked,
+                  label: linked ? l.uiReconnect : context.tr('btn_setup_hub'),
+                  onPressed: _checking || disabled || (!owner && !linked)
+                      ? null
+                      : () {
+                          if (linked) {
+                            _checkConnection(refreshData: !owner);
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const WifiSetupScreen(),
+                              ),
+                            );
+                          }
+                        },
+                ),
+                const SizedBox(height: 12),
+              ],
               ZenGlassSegmentedBar<int>(
                 height: 48,
-                borderRadius: 22,
+                borderRadius: 18,
                 margin: const EdgeInsets.only(bottom: 12),
-                surfaceMode: ZenGlassSurfaceMode.tintedGlass,
                 selectedValue: _selectedTab,
-                slideDuration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
+                slideDuration: ZenMotion.of(context),
                 onValueChanged: (index) => setState(() => _selectedTab = index),
                 items: [
                   ZenGlassSegmentedItem(
@@ -114,72 +150,13 @@ class _ScenesScreenState extends ConsumerState<ScenesScreen>
                   ),
                 ],
               ),
-              if (!canControl)
-                ZenGlassContainer.lightweight(
-                  key: const ValueKey('utilities-connection'),
-                  borderRadius: 18,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: OverflowBar(
-                    alignment: MainAxisAlignment.spaceBetween,
-                    overflowAlignment: OverflowBarAlignment.start,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        context.tr(
-                          linked
-                              ? 'device_offline_title'
-                              : 'device_not_linked_title',
-                        ),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      TextButton.icon(
-                        icon: Icon(
-                          linked ? LucideIcons.refreshCw : LucideIcons.router,
-                          size: 18,
-                        ),
-                        label: Text(
-                          context.tr(
-                            linked ? 'btn_reconnect' : 'btn_setup_hub',
-                          ),
-                        ),
-                        onPressed: _checking
-                            ? null
-                            : () {
-                                if (linked) {
-                                  _checkConnection();
-                                } else {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const WifiSetupScreen(),
-                                    ),
-                                  );
-                                }
-                              },
-                      ),
-                    ],
-                  ),
-                ),
-              // The outer list keeps its scroll and accessibility actions offline.
-              // Controls inside these sections require a connected Hub.
-              ExcludeFocus(
-                excluding: !canControl,
-                child: IgnorePointer(
-                  ignoring: !canControl,
-                  child: _selectedTab == 0
-                      ? const SceneSection()
-                      : const Column(
-                          children: [
-                            TimerSection(),
-                            SizedBox(height: 16),
-                            ScheduleSection(),
-                          ],
-                        ),
-                ),
-              ),
+              if (_selectedTab == 0)
+                SceneSection(readOnly: readOnly)
+              else ...[
+                TimerSection(readOnly: readOnly),
+                const SizedBox(height: 16),
+                ScheduleSection(readOnly: readOnly),
+              ],
             ],
           ),
         ),

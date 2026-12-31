@@ -6,7 +6,7 @@ import 'package:zenhome_app/core/services/app_update_service.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/features/notifications/logic/notification_provider.dart';
 
@@ -31,13 +31,18 @@ class _NotificationHistoryScreenState
     'action',
     'other',
   ];
+  bool _initializing = true;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      ref.read(notificationProvider.notifier).markAllAsRead();
+      try {
+        await ref.read(notificationProvider.notifier).markAllAsRead();
+      } finally {
+        if (mounted) setState(() => _initializing = false);
+      }
     });
   }
 
@@ -56,40 +61,15 @@ class _NotificationHistoryScreenState
     );
   }
 
-  IconData _getIconForCategory(String? category) {
-    switch (category) {
-      case 'update':
-        return LucideIcons.smartphone;
-      case 'important':
-        return LucideIcons.triangleAlert;
-      case 'schedule':
-        return LucideIcons.clock3;
-      case 'timer':
-        return LucideIcons.timer;
-      case 'action':
-        return LucideIcons.hand;
-      default:
-        return LucideIcons.bellRing;
-    }
-  }
-
-  Color _getColorForCategory(BuildContext context, String? category) {
-    final zen = context.zenColors;
-    switch (category) {
-      case 'update':
-        return zen.primary;
-      case 'important':
-        return zen.danger;
-      case 'schedule':
-        return zen.success;
-      case 'timer':
-        return zen.warning;
-      case 'action':
-        return zen.info;
-      default:
-        return AppColors.purpleGlow;
-    }
-  }
+  (IconData, ZenTone) _categoryStyle(ZenTokens c, String category) =>
+      switch (category) {
+        'important' => (LucideIcons.shieldAlert, c.danger),
+        'update' => (LucideIcons.packageOpen, c.cloud),
+        'schedule' => (LucideIcons.calendarClock, c.sleep),
+        'timer' => (LucideIcons.timer, c.warning),
+        'action' => (LucideIcons.zap, c.lan),
+        _ => (LucideIcons.bell, c.offline),
+      };
 
   String _getCategoryName(String category) {
     switch (category) {
@@ -112,408 +92,340 @@ class _NotificationHistoryScreenState
     }
   }
 
+  static String _category(Map<String, dynamic> n) =>
+      n['category']?.toString() ?? 'other';
+  static DateTime? _timestamp(Map<String, dynamic> n) {
+    final ms = int.tryParse('${n['timestamp']}');
+    return ms == null || ms <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
     final notifications = ref.watch(notificationProvider);
-    final activeConfig = ref.watch(homeConfigProvider).activeConfig;
-
-    final List<Map<String, dynamic>> filteredNotifs = _selectedCategory == 'all'
+    final id = ref.watch(
+      homeConfigProvider.select((state) => state.activeConfig.userId),
+    );
+    final filtered = _selectedCategory == 'all'
         ? notifications
         : notifications
-            .where((n) => (n['category'] ?? 'other') == _selectedCategory)
-            .toList();
+              .where((n) => _category(n) == _selectedCategory)
+              .toList();
+    final counts = <String, int>{};
+    for (final n in notifications) {
+      counts.update(_category(n), (v) => v + 1, ifAbsent: () => 1);
+    }
+    counts['all'] = notifications.length;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
+    final dateFormat = DateFormat('dd/MM/yyyy');
+    final clock = DateFormat('HH:mm');
+    String day(DateTime? time) {
+      if (time == null) return _getCategoryName('other');
+      if (DateUtils.isSameDay(time, today)) return l.uiToday;
+      if (DateUtils.isSameDay(time, yesterday)) return l.uiYesterday;
+      return dateFormat.format(time);
+    }
 
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    return ZenGlassScaffold(
-      appBar: ZenGlassAppBar(
-        toolbarHeight: 64,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.tr('notification_history_title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 17.5,
-                color: textColor,
-                letterSpacing: -0.3,
-              ),
-            ),
-            Text(
-              '${notifications.length} ${context.tr('notification')}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: mutedColor,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (filteredNotifs.isNotEmpty)
-            Center(
+    Widget chip(String key) {
+      final selected = _selectedCategory == key;
+      final tone = _categoryStyle(c, key).$2;
+      final count = counts[key] ?? 0;
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(28),
+              onTap: () => setState(() => _selectedCategory = key),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: ZenGlassPill.lightweight(
-                  isSelected: true,
-                  glowColor: zen.danger,
-                  borderRadius: 14,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  onTap: _clearHistory,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.listX,
-                        color: zen.danger,
-                        size: 16,
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? c.accentSoft : c.card,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: selected ? c.accentBorder : c.borderSubtle,
                       ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          context.tr('clear_all'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: zen.danger,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _getCategoryName(key),
+                          style: type.labelLarge!.copyWith(
+                            fontSize: 13,
+                            color: selected ? c.accentOnSoft : c.textSecondary,
                           ),
                         ),
-                      ),
-                    ],
+                        if (count > 0) ...[
+                          const SizedBox(width: 7),
+                          StatusBadge(
+                            label: '$count',
+                            tone: key == 'all'
+                                ? ZenTone(c.accentOnSoft, c.accentSoft)
+                                : tone,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const SizedBox(height: 12),
-          ZenGlassScrollableFilterBar<String>(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            borderRadius: 16,
-            items: _categories.map((cat) {
-              final Color pillColor = cat == 'all'
-                  ? zen.primary
-                  : _getColorForCategory(context, cat);
-              final int count = cat == 'all'
-                  ? notifications.length
-                  : notifications
-                      .where((n) => (n['category'] ?? 'other') == cat)
-                      .length;
-
-              return ZenGlassFilterItem<String>(
-                value: cat,
-                label: _getCategoryName(cat),
-                icon: cat == 'all'
-                    ? LucideIcons.infinity
-                    : _getIconForCategory(cat),
-                color: pillColor,
-                badgeCount: count > 0 ? count : null,
-              );
-            }).toList(),
-            selectedValue: _selectedCategory,
-            onSelected: (cat) {
-              setState(() {
-                _selectedCategory = cat;
-              });
-            },
           ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: filteredNotifs.isEmpty
-                ? Align(
-                    alignment: Alignment.topCenter,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: ZenGlassCard.lightweight(
-                        borderRadius: 28,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 20,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    zen.primary.withValues(alpha: 0.18),
-                                    zen.primaryAccent.withValues(alpha: 0.06),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: zen.primary.withValues(alpha: 0.24),
-                                  width: 1.0,
-                                ),
-                              ),
-                              child: Icon(
-                                LucideIcons.bell,
-                                size: 28,
-                                color: isDark ? zen.primaryAccent : zen.primary,
-                              ),
+        ),
+      );
+    }
+
+    Widget entry(int i) {
+      final item = filtered[i];
+      final category = _category(item);
+      final (icon, tone) = _categoryStyle(c, category);
+      final time = _timestamp(item);
+      final date = day(time);
+      final showDay = i == 0 || date != day(_timestamp(filtered[i - 1]));
+      final shared =
+          item['homeId'] != null &&
+          item['homeId'].toString().isNotEmpty &&
+          item['homeId'] != id;
+      final read = item['isRead'] != false;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showDay)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 10),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  date,
+                  style: type.labelMedium!.copyWith(color: c.textMuted),
+                ),
+              ),
+            ),
+          ZenSurface(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 10),
+            borderColor: read
+                ? c.borderSubtle
+                : tone.ink.withValues(alpha: .50),
+            onTap: category == 'update'
+                ? () => AppUpdateService.checkAndPromptUpdate(
+                    context,
+                    isManualCheck: true,
+                  )
+                : null,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: tone.fill,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, color: tone.ink, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                if (!read)
+                                  WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        end: 6,
+                                      ),
+                                      child: Icon(
+                                        LucideIcons.dot,
+                                        color: tone.ink,
+                                        size: 15,
+                                      ),
+                                    ),
+                                  ),
+                                TextSpan(text: item['title']?.toString() ?? ''),
+                              ],
                             ),
-                            const SizedBox(height: 12),
+                            style: type.titleSmall!.copyWith(
+                              fontWeight: read
+                                  ? FontWeight.w600
+                                  : FontWeight.w700,
+                            ),
+                          ),
+                          if (time != null)
                             Text(
-                              context.tr('no_notifications'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.w800,
+                              clock.format(time),
+                              style: type.bodySmall!.tabular.copyWith(
+                                fontSize: 11,
+                                color: c.textMuted,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              context.tr('empty_notification_desc'),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: mutedColor,
-                                fontSize: 13.5,
-                                height: 1.45,
-                              ),
-                            ),
-                          ],
+                        ],
+                      ),
+                      if ((item['body']?.toString() ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          item['body'].toString(),
+                          style: type.bodySmall!.copyWith(height: 1.48),
                         ),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          StatusBadge(
+                            label: _getCategoryName(category),
+                            tone: tone,
+                          ),
+                          if (shared)
+                            StatusBadge(
+                              label: context.tr('shared_home_badge'),
+                              tone: c.ble,
+                              icon: LucideIcons.house,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final compact =
+        MediaQuery.sizeOf(context).width <
+        MediaQuery.textScalerOf(context).scale(382);
+    return Scaffold(
+      body: SafeArea(
+        child: CustomScrollView(
+          key: PageStorageKey('notifications-$_selectedCategory'),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    const BackButton(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              context.tr('notification_history_title'),
+                              style: type.titleMedium,
+                            ),
+                          ),
+                          Text(
+                            l.uiRecentCount('${notifications.length}'),
+                            style: type.bodySmall!.tabular,
+                          ),
+                        ],
                       ),
                     ),
-                  )
-                : ListView.builder(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                    itemCount: filteredNotifs.length,
-                    itemBuilder: (context, index) {
-                      final notif = filteredNotifs[index];
-                      final cat = notif['category'] as String?;
-                      final catColor = _getColorForCategory(context, cat);
-                      final catIcon = _getIconForCategory(cat);
-
-                      final DateTime time = DateTime.fromMillisecondsSinceEpoch(
-                        notif['timestamp'] ?? 0,
-                      );
-                      final String formattedTime =
-                          DateFormat('dd/MM/yyyy HH:mm').format(time);
-
-                      final bool isRead = notif['isRead'] ?? true;
-                      final bool isSharedHome = notif['homeId'] != null &&
-                          notif['homeId'].toString().isNotEmpty &&
-                          notif['homeId'] != activeConfig.userId;
-
-                      return RepaintBoundary(
-                        child: ZenGlassCard.lightweight(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          borderRadius: 22,
-                          isActive: !isRead,
-                          glowColor: catColor,
-                          padding: const EdgeInsets.all(15),
-                          onTap: notif['category'] == 'update'
-                              ? () {
-                                  AppUpdateService.checkAndPromptUpdate(
-                                    context,
-                                    isManualCheck: true,
-                                  );
-                                }
+                    if (notifications.isNotEmpty)
+                      Tooltip(
+                        message: context.tr('clear_all'),
+                        child: compact
+                            ? IconButton(
+                                onPressed: _clearHistory,
+                                icon: Icon(
+                                  LucideIcons.trash2,
+                                  size: 19,
+                                  color: c.danger.ink,
+                                ),
+                              )
+                            : DestructiveButton(
+                                tonal: true,
+                                compact: true,
+                                expand: false,
+                                label: context.tr('clear_all'),
+                                icon: LucideIcons.trash2,
+                                onPressed: _clearHistory,
+                              ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 6,
+                ),
+                child: Row(
+                  children: [for (final key in _categories) chip(key)],
+                ),
+              ),
+            ),
+            if (filtered.isEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverToBoxAdapter(
+                  child: _initializing
+                      ? SkeletonLoader(label: context.tr('msg_processing'))
+                      : EmptyState(
+                          icon: LucideIcons.bellOff,
+                          title: notifications.isEmpty
+                              ? context.tr('no_notifications')
+                              : l.uiFilterEmpty,
+                          message: notifications.isEmpty
+                              ? context.tr('empty_notification_desc')
                               : null,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 46,
-                                height: 46,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      catColor.withValues(
-                                        alpha: isDark ? 0.22 : 0.14,
-                                      ),
-                                      catColor.withValues(
-                                        alpha: isDark ? 0.08 : 0.04,
-                                      ),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: catColor.withValues(
-                                      alpha: isDark ? 0.30 : 0.22,
-                                    ),
-                                    width: 0.9,
-                                  ),
+                          action: notifications.isEmpty
+                              ? null
+                              : TextButton(
+                                  onPressed: () =>
+                                      setState(() => _selectedCategory = 'all'),
+                                  child: Text(context.tr('see_all')),
                                 ),
-                                child: Icon(catIcon, color: catColor, size: 22),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            notif['title'] ?? '',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: isRead
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w800,
-                                              fontSize: 15,
-                                              color: textColor,
-                                            ),
-                                          ),
-                                        ),
-                                        if (isSharedHome) ...[
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            flex: 0,
-                                            child: ZenGlassPill.lightweight(
-                                              isSelected: true,
-                                              glowColor: AppColors.purpleGlow,
-                                              borderRadius: 8,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2.5,
-                                              ),
-                                              child: Text(
-                                                context.tr('shared_home_badge'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 9.5,
-                                                  color: AppColors.purpleGlow,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                        if (!isRead) ...[
-                                          const SizedBox(width: 8),
-                                          Container(
-                                            width: 8,
-                                            height: 8,
-                                            decoration: BoxDecoration(
-                                              color: catColor,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      notif['body'] ?? '',
-                                      style: TextStyle(
-                                        color: mutedColor,
-                                        fontSize: 13.2,
-                                        height: 1.38,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 9),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: Wrap(
-                                        alignment: WrapAlignment.spaceBetween,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        spacing: 8,
-                                        runSpacing: 6,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8.5,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: catColor.withValues(
-                                                alpha: isDark ? 0.16 : 0.10,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                              border: Border.all(
-                                                color: catColor.withValues(
-                                                  alpha: 0.22,
-                                                ),
-                                                width: 0.8,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              _getCategoryName(cat ?? 'other'),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: catColor,
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                LucideIcons.clock,
-                                                size: 12,
-                                                color: mutedColor.withValues(
-                                                  alpha: 0.8,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  formattedTime,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: mutedColor.withValues(
-                                                      alpha: 0.85,
-                                                    ),
-                                                    fontSize: 11.2,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                sliver: SliverList.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (_, index) => entry(index),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

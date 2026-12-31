@@ -7711,6 +7711,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel command'**
   String get uiCancelIntent;
+
+  /// No description provided for @uiToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get uiToday;
+
+  /// No description provided for @uiYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get uiYesterday;
+
+  /// No description provided for @uiRecentCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} notifications'**
+  String uiRecentCount(String count);
+
+  /// No description provided for @uiFilterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications in this category'**
+  String get uiFilterEmpty;
+
+  /// No description provided for @uiNoticesUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unread notifications'**
+  String uiNoticesUnread(String count);
+
+  /// No description provided for @uiAutomationSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes, timers and schedules'**
+  String get uiAutomationSummary;
+
+  /// No description provided for @uiViewingOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewing offline'**
+  String get uiViewingOffline;
+
+  /// No description provided for @uiOfflineUtilities.
+  ///
+  /// In en, this message translates to:
+  /// **'You can view saved items. Reconnect to run or edit them.'**
+  String get uiOfflineUtilities;
+
+  /// No description provided for @uiReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get uiReconnect;
+
+  /// No description provided for @uiRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get uiRun;
+
+  /// No description provided for @uiSceneRunDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have access to all devices in this scene.'**
+  String get uiSceneRunDenied;
+
+  /// No description provided for @uiAutomationDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to manage automations.'**
+  String get uiAutomationDenied;
+
+  /// No description provided for @uiAutomationNoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no devices you can control.'**
+  String get uiAutomationNoDevices;
+
+  /// No description provided for @uiDragScenes.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a scene to reorder it.'**
+  String get uiDragScenes;
+
+  /// No description provided for @uiSceneName.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene name'**
+  String get uiSceneName;
+
+  /// No description provided for @uiSceneIcons.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene icon'**
+  String get uiSceneIcons;
+
+  /// No description provided for @uiIconNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon {number}'**
+  String uiIconNumber(String number);
+
+  /// No description provided for @uiColorNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Color {number}'**
+  String uiColorNumber(String number);
+
+  /// No description provided for @uiAutomationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation'**
+  String get uiAutomationTitle;
+
+  /// No description provided for @uiActiveUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Active and upcoming'**
+  String get uiActiveUpcoming;
+
+  /// No description provided for @uiTimerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown'**
+  String get uiTimerTitle;
+
+  /// No description provided for @uiStartTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Start timer'**
+  String get uiStartTimer;
+
+  /// No description provided for @uiTimerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No timers yet'**
+  String get uiTimerEmpty;
+
+  /// No description provided for @uiTimerRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent timers'**
+  String get uiTimerRecent;
+
+  /// No description provided for @uiTimerCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get uiTimerCancelled;
+
+  /// No description provided for @uiTimerDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended'**
+  String get uiTimerDone;
+
+  /// No description provided for @uiTimerCancelDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to cancel this timer.'**
+  String get uiTimerCancelDenied;
+
+  /// No description provided for @uiTimerSetMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a timer for {count} devices in {minutes} minutes.'**
+  String uiTimerSetMany(String count, String minutes);
+
+  /// No description provided for @uiPickDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose devices'**
+  String get uiPickDevice;
+
+  /// No description provided for @uiTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get uiTime;
+
+  /// No description provided for @uiCustomTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get uiCustomTime;
+
+  /// No description provided for @uiScheduleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedules'**
+  String get uiScheduleTitle;
+
+  /// No description provided for @uiRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get uiRepeat;
+
+  /// No description provided for @uiTurnsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On time'**
+  String get uiTurnsOn;
+
+  /// No description provided for @uiTurnsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off time'**
+  String get uiTurnsOff;
+
+  /// No description provided for @uiByCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Created by {name}'**
+  String uiByCreator(String name);
+
+  /// No description provided for @uiNoScheduleAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You can only view this schedule.'**
+  String get uiNoScheduleAccess;
+
+  /// No description provided for @uiNoTimerAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You can only view this timer.'**
+  String get uiNoTimerAccess;
+
+  /// No description provided for @uiAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get uiAutomatic;
+
+  /// No description provided for @uiEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get uiEveryDay;
+
+  /// No description provided for @uiWeekdays.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekdays'**
+  String get uiWeekdays;
+
+  /// No description provided for @uiWeekend.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekend'**
+  String get uiWeekend;
+
+  /// No description provided for @uiDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get uiDuration;
+
+  /// No description provided for @uiActiveTimers.
+  ///
+  /// In en, this message translates to:
+  /// **'Active timers'**
+  String get uiActiveTimers;
+
+  /// No description provided for @uiDeviceActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Device actions'**
+  String get uiDeviceActions;
+
+  /// No description provided for @uiEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get uiEnable;
+
+  /// No description provided for @uiDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get uiDisable;
+
+  /// No description provided for @uiSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Check your connection and try again.'**
+  String get uiSaveError;
 }
 
 class _AppLocalizationsDelegate

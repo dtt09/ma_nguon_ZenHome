@@ -4287,4 +4287,166 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get uiCancelIntent => 'Hủy lệnh';
+
+  @override
+  String get uiToday => 'Hôm nay';
+
+  @override
+  String get uiYesterday => 'Hôm qua';
+
+  @override
+  String uiRecentCount(String count) {
+    return '$count thông báo';
+  }
+
+  @override
+  String get uiFilterEmpty => 'Chưa có thông báo thuộc nhóm này';
+
+  @override
+  String uiNoticesUnread(String count) {
+    return '$count thông báo chưa đọc';
+  }
+
+  @override
+  String get uiAutomationSummary => 'Ngữ cảnh, hẹn giờ và lịch trình tự động';
+
+  @override
+  String get uiViewingOffline => 'Đang xem ngoại tuyến';
+
+  @override
+  String get uiOfflineUtilities =>
+      'Bạn vẫn xem được danh sách đã lưu. Kết nối lại để chạy hoặc chỉnh sửa.';
+
+  @override
+  String get uiReconnect => 'Kết nối lại';
+
+  @override
+  String get uiRun => 'Chạy';
+
+  @override
+  String get uiSceneRunDenied =>
+      'Bạn không có quyền điều khiển tất cả thiết bị trong ngữ cảnh này.';
+
+  @override
+  String get uiAutomationDenied =>
+      'Bạn chưa được cấp quyền quản lý tự động hóa.';
+
+  @override
+  String get uiAutomationNoDevices =>
+      'Chưa có thiết bị bạn được phép điều khiển.';
+
+  @override
+  String get uiDragScenes => 'Nhấn giữ một ngữ cảnh để đổi thứ tự.';
+
+  @override
+  String get uiSceneName => 'Tên ngữ cảnh';
+
+  @override
+  String get uiSceneIcons => 'Biểu tượng ngữ cảnh';
+
+  @override
+  String uiIconNumber(String number) {
+    return 'Biểu tượng $number';
+  }
+
+  @override
+  String uiColorNumber(String number) {
+    return 'Màu $number';
+  }
+
+  @override
+  String get uiAutomationTitle => 'Tự động hóa';
+
+  @override
+  String get uiActiveUpcoming => 'Đang chạy và sắp tới';
+
+  @override
+  String get uiTimerTitle => 'Đếm ngược';
+
+  @override
+  String get uiStartTimer => 'Bắt đầu đếm ngược';
+
+  @override
+  String get uiTimerEmpty => 'Chưa có bộ đếm ngược';
+
+  @override
+  String get uiTimerRecent => 'Bộ đếm gần đây';
+
+  @override
+  String get uiTimerCancelled => 'Đã hủy';
+
+  @override
+  String get uiTimerDone => 'Đã kết thúc';
+
+  @override
+  String get uiTimerCancelDenied =>
+      'Chỉ người có quyền quản lý mới hủy được bộ đếm này.';
+
+  @override
+  String uiTimerSetMany(String count, String minutes) {
+    return 'Đã hẹn giờ cho $count thiết bị sau $minutes phút.';
+  }
+
+  @override
+  String get uiPickDevice => 'Chọn thiết bị';
+
+  @override
+  String get uiTime => 'Thời gian';
+
+  @override
+  String get uiCustomTime => 'Tùy chỉnh';
+
+  @override
+  String get uiScheduleTitle => 'Lịch trình';
+
+  @override
+  String get uiRepeat => 'Lặp lại';
+
+  @override
+  String get uiTurnsOn => 'Giờ bật';
+
+  @override
+  String get uiTurnsOff => 'Giờ tắt';
+
+  @override
+  String uiByCreator(String name) {
+    return 'Tạo bởi $name';
+  }
+
+  @override
+  String get uiNoScheduleAccess => 'Bạn chỉ có quyền xem lịch trình này.';
+
+  @override
+  String get uiNoTimerAccess => 'Bạn chỉ có quyền xem bộ đếm này.';
+
+  @override
+  String get uiAutomatic => 'Tự động';
+
+  @override
+  String get uiEveryDay => 'Hằng ngày';
+
+  @override
+  String get uiWeekdays => 'Ngày trong tuần';
+
+  @override
+  String get uiWeekend => 'Cuối tuần';
+
+  @override
+  String get uiDuration => 'Thời lượng';
+
+  @override
+  String get uiActiveTimers => 'Đang đếm ngược';
+
+  @override
+  String get uiDeviceActions => 'Hành động của thiết bị';
+
+  @override
+  String get uiEnable => 'Bật';
+
+  @override
+  String get uiDisable => 'Tắt';
+
+  @override
+  String get uiSaveError =>
+      'Chưa lưu được thay đổi. Kiểm tra kết nối và thử lại.';
 }
