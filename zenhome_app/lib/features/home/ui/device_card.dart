@@ -1,11 +1,9 @@
+import 'dart:async';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
-import 'package:zenhome_app/core/widgets/bouncing_button.dart';
-import 'package:zenhome_app/core/widgets/loading_overlay.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 /// Builds only visible rows, letting the tallest device name set each row's height.
 class SliverDeviceGrid extends StatelessWidget {
@@ -26,7 +24,11 @@ class SliverDeviceGrid extends StatelessWidget {
     Widget? rows;
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final columns = ((constraints.crossAxisExtent + gap) ~/ (minWidth + gap)).clamp(1, 4);
+        final columns =
+            ((constraints.crossAxisExtent + gap) ~/ (minWidth + gap)).clamp(
+              1,
+              4,
+            );
         // Scrolling also changes sliver constraints. Reuse the delegate until
         // layout columns or the device inputs change.
         if (columns == previousColumns) return rows!;
@@ -56,6 +58,66 @@ class SliverDeviceGrid extends StatelessWidget {
   }
 }
 
+/// Maps legacy saved icon keys and the current editor keys to the same symbols.
+IconData deviceIcon(String key) => switch (key.toLowerCase()) {
+  'light' ||
+  'lightbulb' ||
+  'lightbulb_rounded' ||
+  'lamp' ||
+  'led' => LucideIcons.lightbulb,
+  'lamp_ceiling' || 'ceiling' => LucideIcons.lampCeiling,
+  'fan' || 'mode_fan_off' || 'toys' => LucideIcons.fan,
+  'ac' || 'wind' || 'air_conditioner' || 'ac_unit' => LucideIcons.wind,
+  'bedtime_rounded' || 'bedtime' || 'moon' || 'night' => LucideIcons.moon,
+  'water_drop' ||
+  'pump' ||
+  'water' ||
+  'heater' ||
+  'droplet' => LucideIcons.droplet,
+  'socket' || 'plug' || 'electrical_services' || 'power' => LucideIcons.plug,
+  'tv' || 'television' => LucideIcons.tv,
+  'speaker' || 'music' => LucideIcons.speaker,
+  'curtain' || 'blinds' => LucideIcons.blinds,
+  'door' || 'gate' => LucideIcons.doorOpen,
+  _ => LucideIcons.boxes,
+};
+
+ZenTone deviceTone(ZenTokens c, IconData icon) {
+  if ([
+    LucideIcons.lightbulb,
+    LucideIcons.flashlight,
+    LucideIcons.lampCeiling,
+  ].contains(icon)) {
+    return c.light;
+  }
+  if ([
+    LucideIcons.moon,
+    LucideIcons.moonStar,
+    LucideIcons.bed,
+  ].contains(icon)) {
+    return c.sleep;
+  }
+  if ([LucideIcons.fan, LucideIcons.wind].contains(icon)) return c.fan;
+  if ([
+    LucideIcons.droplet,
+    LucideIcons.waves,
+    LucideIcons.bath,
+  ].contains(icon)) {
+    return c.water;
+  }
+  if ([
+    LucideIcons.tv,
+    LucideIcons.speaker,
+    LucideIcons.music2,
+    LucideIcons.gamepad2,
+  ].contains(icon)) {
+    return c.entertainment;
+  }
+  return c.plug;
+}
+
+enum DeviceVisualState { on, off, unknown, pending, locked, restricted }
+
 class DeviceCard extends StatelessWidget {
   final String deviceName;
   final String roomName;
@@ -66,7 +128,8 @@ class DeviceCard extends StatelessWidget {
   final bool showRoomName;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-
+  final bool stateKnown, offline;
+  final DateTime? lockedUntil;
   const DeviceCard({
     super.key,
     required this.deviceName,
@@ -78,207 +141,319 @@ class DeviceCard extends StatelessWidget {
     this.showRoomName = true,
     required this.onTap,
     this.onLongPress,
+    this.stateKnown = true,
+    this.offline = false,
+    this.lockedUntil,
   });
 
-  Color _getGlowColor(BuildContext context) {
-    if (icon == LucideIcons.lightbulb ||
-        icon == LucideIcons.flashlight ||
-        icon == LucideIcons.lampCeiling) {
-      return AppColors.amberGlow;
-    }
-    if (icon == LucideIcons.moon ||
-        icon == LucideIcons.moonStar ||
-        icon == LucideIcons.bed) {
-      return AppColors.purpleGlow;
-    }
-    if (icon == LucideIcons.fan || icon == LucideIcons.wind) {
-      return AppColors.cyanGlow;
-    }
-    if (icon == LucideIcons.droplet ||
-        icon == LucideIcons.waves ||
-        icon == LucideIcons.bath) {
-      return const Color(0xFF0EA5E9);
-    }
-    if (icon == LucideIcons.plugZap ||
-        icon == LucideIcons.plug ||
-        icon == LucideIcons.zap) {
-      return AppColors.emeraldGlow;
-    }
-    if (icon == LucideIcons.tv ||
-        icon == LucideIcons.speaker ||
-        icon == LucideIcons.music2 ||
-        icon == LucideIcons.gamepad2) {
-      return AppColors.roseGlow;
-    }
-    return context.zenColors.primaryLight;
+  DeviceVisualState get visualState {
+    if (lockedUntil != null) return DeviceVisualState.locked;
+    if (isRestricted) return DeviceVisualState.restricted;
+    if (isCooldown) return DeviceVisualState.pending;
+    if (!stateKnown) return DeviceVisualState.unknown;
+    return isOn ? DeviceVisualState.on : DeviceVisualState.off;
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color glowColor = _getGlowColor(context);
-    final switchDuration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-
-    final Color primaryTextColor =
-        isDark ? AppColors.darkText : AppColors.lightText;
-    final Color secondaryTextColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final Color iconColor = isOn
-        ? (isDark ? Colors.white : Color.lerp(glowColor, AppColors.lightText, 0.35)!)
-        : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted);
-
-    final Widget card = ZenGlassCard.lightweight(
-      borderRadius: 26,
-      isActive: isOn,
-      glowColor: glowColor,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(11.8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isOn
-                      ? glowColor.withValues(alpha: isDark ? 0.18 : 0.13)
-                      : Colors.white.withValues(alpha: isDark ? 0.07 : 0.54),
-                ),
-                child: Icon(icon, size: 26, color: iconColor),
-              ),
-              if (isRestricted)
-                ZenGlassPill.lightweight(
-                  isSelected: true,
-                  glowColor: context.zenColors.warning,
-                  borderRadius: 12,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Icon(
-                    LucideIcons.lockKeyhole,
-                    size: 14,
-                    color: context.zenColors.warning,
-                  ),
-                )
-              else if (isCooldown)
-                LogoLoadingIndicator(color: primaryTextColor, size: 22)
-              else
-                AnimatedContainer(
-                  duration: switchDuration,
-                  curve: Curves.easeOutCubic,
-                  width: 42,
-                  height: 24,
-                  padding: const EdgeInsets.all(2.5),
+    final c = context.zenTokens;
+    final text = Theme.of(context).textTheme;
+    final state = visualState;
+    final locked = state == DeviceVisualState.locked;
+    final pending = state == DeviceVisualState.pending;
+    final active =
+        !offline &&
+        (state == DeviceVisualState.on || (pending && isOn && stateKnown));
+    final idle = ZenTone(c.textMuted, c.subtle);
+    final tone = locked
+        ? c.danger
+        : active
+        ? deviceTone(c, icon)
+        : idle;
+    final statusTone = isRestricted && !locked ? c.warning : tone;
+    final label = switch (state) {
+      DeviceVisualState.on => context.tr('action_turn_on'),
+      DeviceVisualState.off => context.tr('action_turn_off'),
+      DeviceVisualState.unknown => context.l10n.uiUnknown,
+      DeviceVisualState.pending => context.tr('msg_processing'),
+      DeviceVisualState.locked => context.l10n.uiSafetyLock,
+      DeviceVisualState.restricted => context.l10n.uiReadOnly,
+    };
+    final last =
+        offline &&
+        (state == DeviceVisualState.on || state == DeviceVisualState.off);
+    final caption = last ? context.l10n.uiLastKnown(label) : label;
+    final background = locked
+        ? c.danger.fill
+        : active
+        ? c.cardActive
+        : offline || isRestricted
+        ? Color.lerp(c.card, c.canvas, .44)!
+        : c.card;
+    final rim = locked
+        ? c.danger.ink.withValues(alpha: .50)
+        : pending || !stateKnown
+        ? c.borderStrong
+        : active
+        ? tone.ink.withValues(alpha: .35)
+        : c.borderSubtle;
+    final control = switch (state) {
+      DeviceVisualState.locked => LockCountdown(until: lockedUntil!),
+      DeviceVisualState.restricted => StatusBadgeIcon(
+        icon: LucideIcons.lockKeyhole,
+        tone: c.warning,
+      ),
+      DeviceVisualState.unknown => StatusBadgeIcon(
+        icon: LucideIcons.circleHelp,
+        tone: idle,
+      ),
+      DeviceVisualState.pending => SizedBox.square(
+        dimension: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value: MediaQuery.disableAnimationsOf(context) ? .75 : null,
+          color: c.accentPrimary,
+          backgroundColor: c.sunken,
+        ),
+      ),
+      _ => _SwitchMark(on: isOn, ink: tone.ink, offline: offline),
+    };
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: !pending,
+      toggled: stateKnown && !locked && !isRestricted && !offline ? isOn : null,
+      child: ZenSurface(
+        color: background,
+        borderColor: rim,
+        padding: const EdgeInsets.all(14),
+        onTap: pending ? null : onTap,
+        onLongPress: pending || locked || isRestricted || !stateKnown || offline
+            ? null
+            : onLongPress,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    color: isOn
-                        ? glowColor
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.14)
-                            : const Color(0xFFCBD5E1).withValues(alpha: 0.72)),
-                    border: Border.all(
-                      color: isOn
-                          ? glowColor.withValues(alpha: 0.35)
-                          : Colors.white.withValues(alpha: isDark ? 0.10 : 0.55),
-                      width: 0.8,
-                    ),
+                    color: locked
+                        ? c.danger.ink.withValues(alpha: .13)
+                        : tone.fill,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: AnimatedAlign(
-                    duration: switchDuration,
-                    curve: Curves.easeOutCubic,
-                    alignment:
-                        isOn ? Alignment.centerRight : Alignment.centerLeft,
-                    child: Container(
-                      width: 18.5,
-                      height: 18.5,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                      ),
-                    ),
+                  child: Icon(
+                    locked ? LucideIcons.triangleAlert : icon,
+                    color: tone.ink,
+                    size: 21,
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showRoomName) ...[
-                Text(
-                  roomName.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: secondaryTextColor,
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: control,
                   ),
                 ),
-                const SizedBox(height: 3),
               ],
+            ),
+            const SizedBox(height: 15),
+            if (showRoomName) ...[
               Text(
-                deviceName,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                  color: primaryTextColor,
+                roomName,
+                style: text.bodySmall!.copyWith(
+                  fontSize: 11,
+                  color: c.textMuted,
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 5),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+              const SizedBox(height: 2),
+            ],
+            Text(
+              deviceName,
+              style: text.titleSmall!.copyWith(
+                fontWeight: FontWeight.w600,
+                color: isRestricted || offline
+                    ? c.textSecondary
+                    : c.textPrimary,
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                if (locked)
+                  Icon(LucideIcons.shieldAlert, color: statusTone.ink, size: 14)
+                else
                   Container(
-                    width: isOn ? 8 : 6,
-                    height: isOn ? 8 : 6,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isOn
-                          ? glowColor
-                          : (isDark ? Colors.white30 : Colors.black26),
+                      color: statusTone.ink,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      isOn ? context.tr('status_on') : context.tr('status_off'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: isOn ? FontWeight.w700 : FontWeight.w600,
-                        color: isOn
-                            ? (isDark ? glowColor : AppColors.lightText)
-                            : secondaryTextColor,
-                      ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    caption,
+                    style: text.labelMedium!.copyWith(
+                      color: statusTone.ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-        ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
+  }
+}
 
-    return BouncingButton(
-      onTap: isCooldown
-          ? null
-          : () {
-              HapticFeedback.mediumImpact();
-              onTap();
-            },
-      onLongPress: isCooldown ? null : onLongPress,
-      scaleFactor: 0.985,
-      child: card,
+class _SwitchMark extends StatelessWidget {
+  const _SwitchMark({
+    required this.on,
+    required this.ink,
+    required this.offline,
+  });
+  final bool on, offline;
+  final Color ink;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final track = on ? ink : c.sunken;
+    final thumb = on
+        ? Colors.white
+        : Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF8492A5)
+        : const Color(0xFF7C8986);
+    return AnimatedContainer(
+      key: const ValueKey('device-switch'),
+      width: 44,
+      height: 25,
+      padding: const EdgeInsets.all(3),
+      duration: ZenMotion.of(context),
+      curve: Curves.easeOutCubic,
+      alignment: on
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        color: track,
+        border: Border.all(color: on ? track : c.borderStrong),
+      ),
+      child: DecoratedBox(
+        key: const ValueKey('device-thumb'),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: offline && on ? c.card : thumb,
+        ),
+        child: const SizedBox.square(dimension: 17),
+      ),
     );
   }
+}
+
+class StatusBadgeIcon extends StatelessWidget {
+  const StatusBadgeIcon({super.key, required this.icon, required this.tone});
+  final IconData icon;
+  final ZenTone tone;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(6),
+    decoration: BoxDecoration(color: tone.fill, shape: BoxShape.circle),
+    child: Icon(icon, color: tone.ink, size: 18),
+  );
+}
+
+/// Repaints the countdown only. Expiration is owned by the existing
+/// anomaly timer, so a delayed frame cannot independently unlock a relay.
+class LockCountdown extends StatefulWidget {
+  const LockCountdown({super.key, required this.until});
+  final DateTime until;
+  @override
+  State<LockCountdown> createState() => _LockCountdownState();
+}
+
+class _LockCountdownState extends State<LockCountdown> {
+  Timer? _ticker;
+  int get remaining =>
+      (widget.until.difference(DateTime.now()).inMilliseconds / 1000)
+          .ceil()
+          .clamp(0, 30);
+  void _listen() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (remaining <= 0) timer.cancel();
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(LockCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.until != widget.until) _listen();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final danger = context.zenTokens.danger;
+    return RepaintBoundary(
+      child: StatusBadge(
+        label: context.l10n.anomaly_locked_pill('$remaining'),
+        tone: ZenTone(
+          danger.ink,
+          Color.alphaBlend(danger.ink.withValues(alpha: .09), danger.fill),
+        ),
+      ),
+    );
+  }
+}
+
+class DeviceIntentDialog extends StatelessWidget {
+  const DeviceIntentDialog({super.key, required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    insetPadding: const EdgeInsets.all(20),
+    icon: const Icon(LucideIcons.circleHelp),
+    title: Text(context.l10n.uiIntentTitle(name)),
+    content: Text(context.l10n.uiIntentBody),
+    actionsOverflowButtonSpacing: 8,
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.tr('btn_cancel')),
+      ),
+      for (final target in [false, true])
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, target),
+          child: Text(
+            context.tr(target ? 'action_turn_on' : 'action_turn_off'),
+          ),
+        ),
+    ],
+  );
 }

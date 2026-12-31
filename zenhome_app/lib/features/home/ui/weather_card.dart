@@ -9,8 +9,8 @@ import 'package:http/http.dart' as http;
 import 'package:zenhome_app/core/providers/mqtt_provider.dart';
 
 import 'package:zenhome_app/core/utils/localization_extension.dart';
-import 'package:zenhome_app/core/widgets/animations/animated_counting_number.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
+import 'package:zenhome_app/core/theme/app_theme.dart';
 
 class WeatherCard extends StatefulWidget {
   const WeatherCard({super.key});
@@ -123,75 +123,88 @@ class _WeatherCardState extends State<WeatherCard> {
   }
 
   @override
+  Widget build(BuildContext context) => WeatherSummaryStrip(
+    city: _currentCity,
+    temperature: _outdoorTemp,
+    loading: _isLoading,
+    onRefresh: _getWeatherFromGPS,
+  );
+}
+
+/// Only the indoor reading subscribes to telemetry. GPS and the network request
+/// remain in WeatherCard so a temperature change cannot restart location work.
+class WeatherSummaryStrip extends StatelessWidget {
+  const WeatherSummaryStrip({
+    super.key,
+    required this.city,
+    required this.temperature,
+    required this.loading,
+    required this.onRefresh,
+  });
+  final String city, temperature;
+  final bool loading;
+  final VoidCallback onRefresh;
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ZenGlassCard.lightweight(
-      borderRadius: 20,
-      padding: const EdgeInsets.fromLTRB(14, 0, 6, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                LucideIcons.mapPin,
-                size: 18,
-                color: theme.colorScheme.primary,
+    final c = context.zenTokens;
+    return RepaintBoundary(
+      child: ZenSurface(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final indoor = Consumer(
+              builder: (context, ref, _) => _TemperatureReading(
+                icon: LucideIcons.house,
+                label: context.tr('temp_indoor'),
+                tone: ZenTone(c.accentOnSoft, c.accentSoft),
+                raw: ref.watch(mqttIndoorTempProvider),
+                warnWhenHot: true,
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(_currentCity, style: theme.textTheme.bodyMedium),
-              ),
-              IconButton(
-                tooltip: MaterialLocalizations.of(
-                  context,
-                ).refreshIndicatorSemanticLabel,
-                onPressed: _isLoading ? null : _getWeatherFromGPS,
-                icon: AnimatedRotation(
-                  turns: _isLoading ? 0.5 : 0,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: const Icon(LucideIcons.refreshCw, size: 19),
+            );
+            final outdoor = Tooltip(
+              message: context.l10n.uiRefreshWeather,
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: loading ? null : onRefresh,
+                  child: _TemperatureReading(
+                    icon: LucideIcons.cloud,
+                    loading: loading,
+                    tone: c.warning,
+                    label: city.isEmpty ? context.tr('temp_outdoor') : city,
+                    raw: temperature,
+                  ),
                 ),
               ),
-            ],
-          ),
-          LayoutBuilder(
-            builder: (context, bounds) {
-              final indoor = Consumer(
-                builder: (context, ref, _) => _TemperatureReading(
-                  label: context.tr('temp_indoor'),
-                  raw: ref.watch(mqttIndoorTempProvider),
-                  icon: LucideIcons.house,
-                  warnWhenHot: true,
+            );
+            final stack =
+                bounds.maxWidth <
+                97 + MediaQuery.textScalerOf(context).scale(186);
+            if (stack) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [indoor, const Divider(height: 16), outdoor],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: indoor),
+                Container(
+                  width: 1,
+                  height: 32,
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  color: c.borderSubtle,
                 ),
-              );
-              final outdoor = _TemperatureReading(
-                label: context.tr('temp_outdoor'),
-                raw: _outdoorTemp,
-                icon: LucideIcons.cloud,
-              );
-              final minReadingWidth =
-                  40 + MediaQuery.textScalerOf(context).scale(100);
-              if (bounds.maxWidth < 2 * minReadingWidth + 12) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [indoor, const SizedBox(height: 8), outdoor],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: indoor),
-                  const SizedBox(width: 12),
-                  Expanded(child: outdoor),
-                ],
-              );
-            },
-          ),
-        ],
+                Expanded(child: outdoor),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -199,55 +212,85 @@ class _WeatherCardState extends State<WeatherCard> {
 
 class _TemperatureReading extends StatelessWidget {
   const _TemperatureReading({
+    required this.icon,
+    required this.tone,
     required this.label,
     required this.raw,
-    required this.icon,
     this.warnWhenHot = false,
+    this.loading = false,
   });
-
-  final String label;
-  final String raw;
   final IconData icon;
-  final bool warnWhenHot;
-
+  final ZenTone tone;
+  final String label, raw;
+  final bool warnWhenHot, loading;
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final c = context.zenTokens;
+    final text = Theme.of(context).textTheme;
     final value = double.tryParse(raw);
     final valid = value != null && value.isFinite;
     final warning = warnWhenHot && valid && value >= 50;
-    final color = warning
-        ? theme.colorScheme.error
-        : theme.colorScheme.onSurface;
-    final style = theme.textTheme.titleMedium?.copyWith(
+    final visual = warning ? c.danger : tone;
+    final color = warning ? visual.ink : c.textPrimary;
+    final main = text.titleMedium!.tabular.copyWith(
       color: color,
       fontWeight: FontWeight.w700,
     );
-    return Wrap(
-      spacing: 6,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
-        Text(label, style: theme.textTheme.bodySmall),
-        Wrap(
-          spacing: 1,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (valid)
-              AnimatedCountingNumber(
-                number: value,
-                fractionDigits: raw.contains('.') ? 1 : 0,
-                style: style,
-              )
-            else
-              Text(raw, style: style),
-            Text('°C', style: theme.textTheme.bodySmall),
-            if (warning)
-              Icon(LucideIcons.triangleAlert, size: 16, color: color),
-          ],
-        )
-      ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: visual.fill,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: AnimatedOpacity(
+              opacity: loading ? .68 : 1,
+              duration: ZenMotion.of(context),
+              child: Icon(icon, size: 19, color: visual.ink),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      valid
+                          ? value.toStringAsFixed(
+                              value == value.truncateToDouble() ? 0 : 1,
+                            )
+                          : '–',
+                      style: main,
+                    ),
+                    Text('°C', style: main.copyWith(fontSize: 14)),
+                    if (warning)
+                      Icon(LucideIcons.triangleAlert, size: 16, color: color),
+                  ],
+                ),
+                Text(
+                  label,
+                  style: text.bodySmall!.copyWith(
+                    color: c.textMuted,
+                    fontSize: 12,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

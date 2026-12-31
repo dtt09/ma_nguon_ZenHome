@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../../core/widgets/zen_liquid_glass.dart';
+import '../../../core/widgets/zen_ui/zen_ui.dart';
 
 /// TabBarView handles adjacent swipes and animates straight to a distant tab.
 class HomeTabScaffold extends StatelessWidget {
@@ -28,14 +28,14 @@ class HomeTabScaffold extends StatelessWidget {
           ? Duration.zero
           : transition,
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: context.zenTokens.canvas,
         body:
             disabledBody ??
             SafeArea(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (information != null) information!,
+                  ?information,
                   Expanded(
                     child: TabBarView(
                       physics: const BouncingScrollPhysics(),
@@ -81,7 +81,11 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
 
   void _bindController() {
     widget.controller.addListener(_syncIndex);
-    _motion = Listenable.merge([widget.controller.animation!, _dragPage, _releaseOffset]);
+    _motion = Listenable.merge([
+      widget.controller.animation!,
+      _dragPage,
+      _releaseOffset,
+    ]);
     _syncIndex();
   }
 
@@ -143,17 +147,18 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
     final controller = widget.controller;
     if (index == controller.index) return;
     HapticFeedback.selectionClick();
-    controller.animateTo(index, curve: Curves.easeOutCubic,
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : null);
+    controller.animateTo(
+      index,
+      curve: Curves.easeOutCubic,
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : null,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark
-        ? context.zenColors.primaryAccent
-        : context.zenColors.primary;
-    final muted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+    final c = context.zenTokens;
+    final accent = c.accentOnSoft;
+    final muted = c.textSecondary;
     final tabs = [
       (LucideIcons.house, context.tr('tab_home')),
       (LucideIcons.layoutGrid, context.tr('tab_scene')),
@@ -166,10 +171,10 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: ZenGlassContainer.lightweight(
-            margin: EdgeInsets.zero,
+          child: ZenSurface(
+            tier: ZenSurfaceTier.dockOpaque,
             padding: const EdgeInsets.all(4),
-            borderRadius: 26,
+            radius: 24,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 void track(Offset position) {
@@ -198,15 +203,17 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
                             child: Flow(
                               clipBehavior: Clip.none,
                               delegate: _DockIndicatorFlow(
-                                motion: _motion, position: _indicatorPage,
-                                tabs: tabs.length, rtl: rtl,
+                                motion: _motion,
+                                position: _indicatorPage,
+                                tabs: tabs.length,
+                                rtl: rtl,
                               ),
                               children: [
                                 DecoratedBox(
                                   key: const ValueKey('home-dock-indicator'),
                                   decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: isDark ? 0.15 : 0.10),
-                                    borderRadius: BorderRadius.circular(22),
+                                    color: c.accentSoft,
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
                                 ),
                               ],
@@ -216,62 +223,62 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
                         ValueListenableBuilder<int>(
                           valueListenable: _selected,
                           builder: (context, selected, _) => Row(
-                          children: [
-                            for (var i = 0; i < tabs.length; i++)
-                              Expanded(
-                                child: Semantics(
-                                  selected: i == selected,
-                                  button: true,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(22),
-                                    onTap: () => _select(i),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 48,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 3,
-                                          vertical: 5,
+                            children: [
+                              for (var i = 0; i < tabs.length; i++)
+                                Expanded(
+                                  child: Semantics(
+                                    selected: i == selected,
+                                    button: true,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(20),
+                                      onTap: () => _select(i),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 48,
                                         ),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              tabs[i].$1,
-                                              size: 20,
-                                              color:
-                                                  i == selected
-                                                  ? accent
-                                                  : muted,
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              tabs[i].$2,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                height: 1.2,
-                                                fontWeight:
-                                                    i == selected
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w500,
-                                                color:
-                                                    i == selected
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 3,
+                                            vertical: 6,
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                tabs[i].$1,
+                                                size: 21,
+                                                color: i == selected
                                                     ? accent
                                                     : muted,
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                tabs[i].$2,
+                                                textAlign: TextAlign.center,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium!
+                                                    .copyWith(
+                                                      fontSize: 12,
+                                                      height: 1.2,
+                                                      fontWeight: i == selected
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                      color: i == selected
+                                                          ? accent
+                                                          : muted,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
                           ),
                         ),
                       ],
@@ -290,7 +297,10 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
 /// Move the selected tab highlight at paint time without rebuilding the dock.
 class _DockIndicatorFlow extends FlowDelegate {
   _DockIndicatorFlow({
-    required this.motion, required this.position, required this.tabs, required this.rtl,
+    required this.motion,
+    required this.position,
+    required this.tabs,
+    required this.rtl,
   }) : super(repaint: motion);
 
   final Listenable motion;
@@ -300,13 +310,23 @@ class _DockIndicatorFlow extends FlowDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
-      BoxConstraints.tightFor(width: constraints.maxWidth / tabs, height: constraints.maxHeight);
+      BoxConstraints.tightFor(
+        width: constraints.maxWidth / tabs,
+        height: constraints.maxHeight,
+      );
 
   @override
   void paintChildren(FlowPaintingContext context) {
     final page = position().clamp(0.0, tabs - 1.0);
     final slot = rtl ? tabs - 1 - page : page;
-    context.paintChild(0, transform: Matrix4.translationValues(slot * context.size.width / tabs, 0, 0));
+    context.paintChild(
+      0,
+      transform: Matrix4.translationValues(
+        slot * context.size.width / tabs,
+        0,
+        0,
+      ),
+    );
   }
 
   @override
@@ -314,5 +334,8 @@ class _DockIndicatorFlow extends FlowDelegate {
 
   @override
   bool shouldRepaint(_DockIndicatorFlow old) =>
-      motion != old.motion || position != old.position || rtl != old.rtl || tabs != old.tabs;
+      motion != old.motion ||
+      position != old.position ||
+      rtl != old.rtl ||
+      tabs != old.tabs;
 }

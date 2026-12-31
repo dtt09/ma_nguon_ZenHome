@@ -59,13 +59,9 @@ class SectionHeader extends StatelessWidget {
               Expanded(child: heading),
               if (action != null) ...[
                 const SizedBox(width: 8),
-                Flexible(
-                  fit: FlexFit.loose,
-                  child: Align(
-                    widthFactor: 1,
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: action,
-                  ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * .42),
+                  child: action,
                 ),
               ],
             ],

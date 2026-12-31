@@ -4130,4 +4130,139 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dns_settings_unavailable =>
       'Open Network in your device settings to check the connection.';
+
+  @override
+  String get uiLanOnline => 'LAN · Online';
+
+  @override
+  String get uiCloudOnline => 'Cloud · Online';
+
+  @override
+  String get uiBleBackup => 'BLE · Backup';
+
+  @override
+  String get uiConnectionCheck => 'Check connection';
+
+  @override
+  String get uiOfflineBody =>
+      'You can view saved data. Reconnect the hub to control devices.';
+
+  @override
+  String get uiUnlinkedBody => 'Link your hub to start controlling devices.';
+
+  @override
+  String get uiAllDevices => 'All devices';
+
+  @override
+  String uiDevicesInRoom(String room) {
+    return 'Devices · $room';
+  }
+
+  @override
+  String uiOnCount(String on, String total) {
+    return '$on on / $total';
+  }
+
+  @override
+  String get uiUnknown => 'Unknown';
+
+  @override
+  String get uiReadOnly => 'View only';
+
+  @override
+  String get uiSafetyLock => 'Safety lock';
+
+  @override
+  String uiLockedDescription(String name, String seconds) {
+    return '$name was turned off after repeated relay switching. Wait $seconds seconds before trying again.';
+  }
+
+  @override
+  String uiIntentTitle(String name) {
+    return 'Choose a command for $name';
+  }
+
+  @override
+  String get uiIntentBody =>
+      'The hub has not confirmed the device state. Turn it on or off?';
+
+  @override
+  String uiLastKnown(String state) {
+    return '$state (last known)';
+  }
+
+  @override
+  String get uiQuickActions => 'Quick scenes';
+
+  @override
+  String get uiSeeConnection => 'View connection';
+
+  @override
+  String get uiSort => 'Sort';
+
+  @override
+  String get uiByName => 'By name';
+
+  @override
+  String get uiByRoom => 'By room';
+
+  @override
+  String get uiOnFirst => 'On first';
+
+  @override
+  String get uiStatusChanged =>
+      'The state just changed. Review it before sending a command.';
+
+  @override
+  String get uiHubStatus => 'Hub connection';
+
+  @override
+  String get uiHubSelect => 'Select a home';
+
+  @override
+  String get uiHubLinked => 'Hub linked';
+
+  @override
+  String get uiHubWifi => 'Local network';
+
+  @override
+  String get uiBleNearby => 'In range';
+
+  @override
+  String get uiHubBle => 'Bluetooth backup';
+
+  @override
+  String get uiHubCloud => 'Remote connection';
+
+  @override
+  String get uiRefreshWeather => 'Refresh outdoor weather';
+
+  @override
+  String get uiLastReading => 'Last reading';
+
+  @override
+  String get uiViaServer => 'Cloud · Server';
+
+  @override
+  String get uiHubApi =>
+      'The server responded. Direct hub presence is unconfirmed.';
+
+  @override
+  String uiSafetyMessage(String name) {
+    return '$name was turned off after repeated relay switching. Wait for the safety lock to end before trying again.';
+  }
+
+  @override
+  String uiQuickTimerConfirmed(String action, String name, String minutes) {
+    return 'Scheduled $action for $name in $minutes minutes.';
+  }
+
+  @override
+  String get uiDefaultOrder => 'Original order';
+
+  @override
+  String get uiOfflineReading => 'Last reading';
+
+  @override
+  String get uiCancelIntent => 'Cancel command';
 }

@@ -7477,6 +7477,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Network in your device settings to check the connection.'**
   String get dns_settings_unavailable;
+
+  /// No description provided for @uiLanOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN · Online'**
+  String get uiLanOnline;
+
+  /// No description provided for @uiCloudOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud · Online'**
+  String get uiCloudOnline;
+
+  /// No description provided for @uiBleBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'BLE · Backup'**
+  String get uiBleBackup;
+
+  /// No description provided for @uiConnectionCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connection'**
+  String get uiConnectionCheck;
+
+  /// No description provided for @uiOfflineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can view saved data. Reconnect the hub to control devices.'**
+  String get uiOfflineBody;
+
+  /// No description provided for @uiUnlinkedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Link your hub to start controlling devices.'**
+  String get uiUnlinkedBody;
+
+  /// No description provided for @uiAllDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'All devices'**
+  String get uiAllDevices;
+
+  /// No description provided for @uiDevicesInRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices · {room}'**
+  String uiDevicesInRoom(String room);
+
+  /// No description provided for @uiOnCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} on / {total}'**
+  String uiOnCount(String on, String total);
+
+  /// No description provided for @uiUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get uiUnknown;
+
+  /// No description provided for @uiReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get uiReadOnly;
+
+  /// No description provided for @uiSafetyLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety lock'**
+  String get uiSafetyLock;
+
+  /// No description provided for @uiLockedDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was turned off after repeated relay switching. Wait {seconds} seconds before trying again.'**
+  String uiLockedDescription(String name, String seconds);
+
+  /// No description provided for @uiIntentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a command for {name}'**
+  String uiIntentTitle(String name);
+
+  /// No description provided for @uiIntentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The hub has not confirmed the device state. Turn it on or off?'**
+  String get uiIntentBody;
+
+  /// No description provided for @uiLastKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'{state} (last known)'**
+  String uiLastKnown(String state);
+
+  /// No description provided for @uiQuickActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick scenes'**
+  String get uiQuickActions;
+
+  /// No description provided for @uiSeeConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'View connection'**
+  String get uiSeeConnection;
+
+  /// No description provided for @uiSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get uiSort;
+
+  /// No description provided for @uiByName.
+  ///
+  /// In en, this message translates to:
+  /// **'By name'**
+  String get uiByName;
+
+  /// No description provided for @uiByRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'By room'**
+  String get uiByRoom;
+
+  /// No description provided for @uiOnFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'On first'**
+  String get uiOnFirst;
+
+  /// No description provided for @uiStatusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The state just changed. Review it before sending a command.'**
+  String get uiStatusChanged;
+
+  /// No description provided for @uiHubStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub connection'**
+  String get uiHubStatus;
+
+  /// No description provided for @uiHubSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a home'**
+  String get uiHubSelect;
+
+  /// No description provided for @uiHubLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub linked'**
+  String get uiHubLinked;
+
+  /// No description provided for @uiHubWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Local network'**
+  String get uiHubWifi;
+
+  /// No description provided for @uiBleNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'In range'**
+  String get uiBleNearby;
+
+  /// No description provided for @uiHubBle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth backup'**
+  String get uiHubBle;
+
+  /// No description provided for @uiHubCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote connection'**
+  String get uiHubCloud;
+
+  /// No description provided for @uiRefreshWeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh outdoor weather'**
+  String get uiRefreshWeather;
+
+  /// No description provided for @uiLastReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Last reading'**
+  String get uiLastReading;
+
+  /// No description provided for @uiViaServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud · Server'**
+  String get uiViaServer;
+
+  /// No description provided for @uiHubApi.
+  ///
+  /// In en, this message translates to:
+  /// **'The server responded. Direct hub presence is unconfirmed.'**
+  String get uiHubApi;
+
+  /// No description provided for @uiSafetyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was turned off after repeated relay switching. Wait for the safety lock to end before trying again.'**
+  String uiSafetyMessage(String name);
+
+  /// No description provided for @uiQuickTimerConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled {action} for {name} in {minutes} minutes.'**
+  String uiQuickTimerConfirmed(String action, String name, String minutes);
+
+  /// No description provided for @uiDefaultOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Original order'**
+  String get uiDefaultOrder;
+
+  /// No description provided for @uiOfflineReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Last reading'**
+  String get uiOfflineReading;
+
+  /// No description provided for @uiCancelIntent.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel command'**
+  String get uiCancelIntent;
 }
 
 class _AppLocalizationsDelegate

@@ -4152,4 +4152,139 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get dns_settings_unavailable =>
       'Mở phần Mạng trong Cài đặt của thiết bị để kiểm tra.';
+
+  @override
+  String get uiLanOnline => 'LAN · Trực tuyến';
+
+  @override
+  String get uiCloudOnline => 'Cloud · Trực tuyến';
+
+  @override
+  String get uiBleBackup => 'BLE · Dự phòng';
+
+  @override
+  String get uiConnectionCheck => 'Kiểm tra kết nối';
+
+  @override
+  String get uiOfflineBody =>
+      'Bạn có thể xem dữ liệu đã lưu. Kết nối lại Hub để điều khiển thiết bị.';
+
+  @override
+  String get uiUnlinkedBody => 'Liên kết Hub để bắt đầu điều khiển thiết bị.';
+
+  @override
+  String get uiAllDevices => 'Tất cả thiết bị';
+
+  @override
+  String uiDevicesInRoom(String room) {
+    return 'Thiết bị · $room';
+  }
+
+  @override
+  String uiOnCount(String on, String total) {
+    return '$on bật / $total';
+  }
+
+  @override
+  String get uiUnknown => 'Chưa rõ';
+
+  @override
+  String get uiReadOnly => 'Chỉ xem';
+
+  @override
+  String get uiSafetyLock => 'Tạm khóa an toàn';
+
+  @override
+  String uiLockedDescription(String name, String seconds) {
+    return '$name đã ngắt do rơ-le đóng ngắt bất thường. Vui lòng chờ $seconds giây trước khi thử lại.';
+  }
+
+  @override
+  String uiIntentTitle(String name) {
+    return 'Chọn lệnh cho $name';
+  }
+
+  @override
+  String get uiIntentBody =>
+      'Hub chưa xác nhận trạng thái thiết bị. Bạn muốn bật hay tắt?';
+
+  @override
+  String uiLastKnown(String state) {
+    return '$state (lần cuối)';
+  }
+
+  @override
+  String get uiQuickActions => 'Ngữ cảnh nhanh';
+
+  @override
+  String get uiSeeConnection => 'Xem kết nối';
+
+  @override
+  String get uiSort => 'Sắp xếp';
+
+  @override
+  String get uiByName => 'Theo tên';
+
+  @override
+  String get uiByRoom => 'Theo phòng';
+
+  @override
+  String get uiOnFirst => 'Đang bật trước';
+
+  @override
+  String get uiStatusChanged =>
+      'Trạng thái vừa thay đổi. Hãy kiểm tra lại trước khi gửi lệnh.';
+
+  @override
+  String get uiHubStatus => 'Kết nối Hub';
+
+  @override
+  String get uiHubSelect => 'Chọn nhà';
+
+  @override
+  String get uiHubLinked => 'Đã liên kết Hub';
+
+  @override
+  String get uiHubWifi => 'Mạng nội bộ';
+
+  @override
+  String get uiBleNearby => 'Trong phạm vi';
+
+  @override
+  String get uiHubBle => 'Bluetooth dự phòng';
+
+  @override
+  String get uiHubCloud => 'Kết nối từ xa';
+
+  @override
+  String get uiRefreshWeather => 'Cập nhật thời tiết ngoài trời';
+
+  @override
+  String get uiLastReading => 'Lần đo cuối';
+
+  @override
+  String get uiViaServer => 'Cloud · Máy chủ';
+
+  @override
+  String get uiHubApi =>
+      'Máy chủ phản hồi. Hub chưa báo trạng thái kết nối trực tiếp.';
+
+  @override
+  String uiSafetyMessage(String name) {
+    return '$name đã ngắt do rơ-le đóng ngắt bất thường. Chờ hết thời gian khóa trước khi thử lại.';
+  }
+
+  @override
+  String uiQuickTimerConfirmed(String action, String name, String minutes) {
+    return 'Đã hẹn $action $name sau $minutes phút.';
+  }
+
+  @override
+  String get uiDefaultOrder => 'Thứ tự ban đầu';
+
+  @override
+  String get uiOfflineReading => 'Giá trị gần nhất';
+
+  @override
+  String get uiCancelIntent => 'Hủy lệnh';
 }

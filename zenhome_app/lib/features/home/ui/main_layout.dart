@@ -11,7 +11,7 @@ import 'package:zenhome_app/core/services/session_manager.dart';
 import 'package:zenhome_app/core/utils/helpers.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/features/home/logic/auth_sync_mixin.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/features/home/logic/home_sync_mixin.dart';
@@ -88,7 +88,11 @@ class _MainLayoutState extends ConsumerState<MainLayout>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(homeConfigProvider.select((p) => (p.activeConfig.userId, p.activeConfig.role)), (previous, next) {
+    ref.listen(
+      homeConfigProvider.select(
+        (p) => (p.activeConfig.userId, p.activeConfig.role),
+      ),
+      (previous, next) {
         disposeHomeSync();
         initHomeSync();
 
@@ -110,7 +114,8 @@ class _MainLayoutState extends ConsumerState<MainLayout>
               mqttPass: activeConfig.mqttPass,
             );
 
-        if (activeConfig.role == 'owner' && activeConfig.macAddress.isNotEmpty &&
+        if (activeConfig.role == 'owner' &&
+            activeConfig.macAddress.isNotEmpty &&
             activeConfig.macAddress != 'unknown_mac' &&
             activeConfig.macAddress != 'unknown') {
           ref
@@ -124,12 +129,16 @@ class _MainLayoutState extends ConsumerState<MainLayout>
                 allowedDevices: activeConfig.allowedDevices,
               );
         }
-    });
+      },
+    );
 
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final (homeId, isDisabled) = ref.watch(homeConfigProvider.select(
-      (config) => (config.activeConfig.userId, config.activeConfig.isDisabled),
-    ));
+    final (homeId, isDisabled) = ref.watch(
+      homeConfigProvider.select(
+        (config) =>
+            (config.activeConfig.userId, config.activeConfig.isDisabled),
+      ),
+    );
 
     final List<Widget> screens = const [
       DashboardScreen(key: ValueKey<int>(0)),
@@ -137,19 +146,14 @@ class _MainLayoutState extends ConsumerState<MainLayout>
       SettingsScreen(key: ValueKey<int>(2)),
     ];
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Lớp Nền Cực Quang Khúc Xạ Đa Tầng cho toàn bộ 3 Tab chính
-        const ZenAmbientMeshBackground(intensity: 1.05),
-
-        HomeTabScaffold(
-          key: ValueKey(homeId),
-          pages: screens,
-          information: const HomeInformationBar(),
-          disabledBody: isDisabled ? DisabledView(isDark: isDark) : null,
-        ),
-      ],
+    return ColoredBox(
+      color: context.zenTokens.canvas,
+      child: HomeTabScaffold(
+        key: ValueKey(homeId),
+        pages: screens,
+        information: const HomeInformationBar(),
+        disabledBody: isDisabled ? DisabledView(isDark: isDark) : null,
+      ),
     );
   }
 }
