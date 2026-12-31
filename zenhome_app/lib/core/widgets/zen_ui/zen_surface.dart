@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import 'zen_glass_panel.dart';
 
 enum ZenSurfaceTier { solidFlat, dockOpaque, frostedOverlay }
 
 /// Opaque by default. Only a standalone modal may opt in to the overlay tint.
-/// The overlay deliberately uses a flat fill, even on fast devices.
 class ZenSurface extends StatelessWidget {
   const ZenSurface({
     super.key,
@@ -41,34 +41,49 @@ class ZenSurface extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final body = Padding(padding: padding, child: child);
     final interactive = onTap != null || onLongPress != null;
-    Widget surface = DecoratedBox(
+    final content = Material(
+      type: MaterialType.transparency,
+      child: interactive
+          ? InkWell(
+              borderRadius: corners,
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: body,
+            )
+          : body,
+    );
+    if (!dock && !elevated) {
+      return Padding(
+        padding: margin,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: corners,
+            border: Border.all(color: rim),
+          ),
+          child: content,
+        ),
+      );
+    }
+    final panel = DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
         borderRadius: corners,
-        border: Border.all(color: rim),
-        boxShadow: dock || elevated
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .055),
-                  blurRadius: 14,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .055),
+            blurRadius: 14,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: interactive
-            ? InkWell(
-                borderRadius: corners,
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: body,
-              )
-            : body,
+      child: ZenGlassPanel(
+        color: background,
+        rim: rim,
+        corners: corners,
+        dock: dock,
+        child: content,
       ),
     );
-    if (dock) surface = RepaintBoundary(child: surface);
-    return Padding(padding: margin, child: surface);
+    return Padding(padding: margin, child: panel);
   }
 }

@@ -2,6 +2,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/zen_ui/zen_glass_panel.dart';
+import '../../../core/widgets/zen_ui/zen_glass_preference.dart';
 import '../../../core/utils/localization_extension.dart';
 
 class AppearancePreferences extends StatelessWidget {
@@ -99,7 +101,7 @@ class AppearancePreferences extends StatelessWidget {
       );
     }
 
-    return Padding(
+    Widget controls({required bool compact}) => Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,6 +131,7 @@ class AppearancePreferences extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+          if (!compact) ...[const _GlassControl(), const SizedBox(height: 16)],
           Text(context.tr('language'), style: label),
           const SizedBox(height: 8),
           _Segments(
@@ -147,6 +150,7 @@ class AppearancePreferences extends StatelessWidget {
                 ),
             ],
           ),
+          if (compact) ...[const SizedBox(height: 16), const _GlassControl()],
           if (onPresetChanged != null) ...[
             const SizedBox(height: 16),
             Divider(height: 1, color: c.borderSubtle),
@@ -187,6 +191,16 @@ class AppearancePreferences extends StatelessWidget {
           ],
         ],
       ),
+    );
+
+    // A settings list already provides vertical scrolling. A bounded host
+    // needs its own viewport and keeps both primary choices above the detail.
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        if (!bounds.hasBoundedHeight) return controls(compact: false);
+        final compact = bounds.maxHeight < scale.scale(420);
+        return SingleChildScrollView(child: controls(compact: compact));
+      },
     );
   }
 }
@@ -270,6 +284,65 @@ class _Choice extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _GlassControl extends StatelessWidget {
+  const _GlassControl();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final reduced = ZenGlassPanel.reduced(context);
+    final setting = ZenGlassPreference.shared;
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    return ValueListenableBuilder<bool>(
+      valueListenable: setting,
+      builder: (context, enabled, _) {
+        Future<void> change(bool next) async {
+          final saved = await setting.setEnabled(next);
+          if (!saved && context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(l.uiGlassSessionOnly)));
+          }
+        }
+
+        return MergeSemantics(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => change(!enabled),
+            child: Row(
+              children: [
+                Icon(LucideIcons.layers, color: c.accentPrimary, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.uiGlassTitle, style: type.titleSmall),
+                      const SizedBox(height: 3),
+                      Text(
+                        reduced ? l.uiGlassReduced : l.uiGlassCaption,
+                        style: type.bodySmall!.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Switch(
+                  key: const ValueKey('settings-glass'),
+                  value: enabled,
+                  activeTrackColor: c.accentPrimary,
+                  onChanged: change,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

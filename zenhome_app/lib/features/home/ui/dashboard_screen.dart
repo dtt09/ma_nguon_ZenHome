@@ -646,6 +646,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final c = context.zenTokens;
     final text = Theme.of(context).textTheme;
     final l = context.l10n;
+    final compact = MediaQuery.sizeOf(context).height <= 880;
     return RefreshIndicator(
       onRefresh: _onRefresh,
       color: c.accentPrimary,
@@ -654,7 +655,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+            padding: EdgeInsets.fromLTRB(20, 4, 20, compact ? 6 : 10),
             sliver: SliverToBoxAdapter(
               child: RepaintBoundary(
                 child: Column(
@@ -727,10 +728,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             showHomeConnectionSheet(context, activeConfig),
                       ),
                     ],
-                    const SizedBox(height: 14),
+                    SizedBox(height: compact ? 10 : 14),
                     const WeatherCard(),
                     if (rooms.length > 1) ...[
-                      const SizedBox(height: 10),
+                      SizedBox(height: compact ? 8 : 10),
                       RoomChipBar(
                         rooms: rooms,
                         selected: selected,
@@ -810,7 +811,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, compact ? 12 : 16),
             sliver: devices.isEmpty
                 ? SliverToBoxAdapter(
                     child: EmptyState(

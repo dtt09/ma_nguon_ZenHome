@@ -515,7 +515,7 @@
   "enter_new_phone_desc": "Enter your new phone number to receive a code by text message.",
   "enter_new_email_desc": "Enter your new email address to receive a verification link.",
   "email_address": "Email address",
-  "send_verify_email": "Send Verification Email",
+  "send_verify_email": "Send verification email",
   "err_require_trusted_device": "Only trusted devices can change linked accounts",
   "err_cannot_unlink_last": "Cannot unlink the only method (at least 1 Phone or Google link is required).",
   "msg_google_unlinked": "Google account unlinked successfully",
@@ -2026,5 +2026,9 @@
   "uiInstallNow": "Install now",
   "uiUpdateResume": "Resume · {progress}",
   "@uiUpdateResume": {"placeholders":{"progress":{"type":"String"}}},
-  "uiUpdateReady": "Your update is ready to install."
+  "uiUpdateReady": "Your update is ready to install.",
+  "uiGlassTitle": "Frosted glass",
+  "uiGlassCaption": "Blur the background of pop-ups and highlight the navigation bar.",
+  "uiGlassReduced": "Using solid surfaces to match your accessibility settings.",
+  "uiGlassSessionOnly": "This preference applies only to this session."
 }

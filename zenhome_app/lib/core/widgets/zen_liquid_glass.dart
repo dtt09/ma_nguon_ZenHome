@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
+import 'zen_ui/zen_glass_panel.dart';
 
 /// Compatibility widgets for screens that still use the original method names.
 /// Surfaces no longer sample or repaint the background behind scrolling content.
@@ -987,14 +988,11 @@ class ZenGlassDialogSurface extends StatelessWidget {
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
-      child: Material(
+      child: ZenGlassPanel(
         color: context.zenTokens.elevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(borderRadius),
-          side: BorderSide(color: context.zenTokens.borderSubtle),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: content,
+        corners: BorderRadius.circular(borderRadius),
+        rim: context.zenTokens.borderSubtle,
+        child: Material(type: MaterialType.transparency, child: content),
       ),
     );
   }

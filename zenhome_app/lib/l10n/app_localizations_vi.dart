@@ -1307,7 +1307,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get email_address => 'Địa chỉ email';
 
   @override
-  String get send_verify_email => 'Gửi Email Xác Nhận';
+  String get send_verify_email => 'Gửi email xác nhận';
 
   @override
   String get err_require_trusted_device =>
@@ -4904,4 +4904,19 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get uiUpdateReady => 'Đã tải xong. Bạn có thể cài đặt ngay.';
+
+  @override
+  String get uiGlassTitle => 'Kính mờ';
+
+  @override
+  String get uiGlassCaption =>
+      'Làm mờ nền bảng nổi và tạo viền sáng cho thanh điều hướng.';
+
+  @override
+  String get uiGlassReduced =>
+      'Đang dùng nền đặc theo cài đặt trợ năng của máy.';
+
+  @override
+  String get uiGlassSessionOnly =>
+      'Tùy chọn chỉ áp dụng trong lần mở ứng dụng này.';
 }

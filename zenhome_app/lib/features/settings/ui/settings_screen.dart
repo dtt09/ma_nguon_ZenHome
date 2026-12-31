@@ -48,8 +48,19 @@ import 'package:zenhome_app/core/utils/masking_helper.dart';
 import 'package:zenhome_app/features/home/ui/home_switcher_sheet.dart';
 import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with AutomaticKeepAliveClientMixin {
+  // Remain lazy until the first visit, then preserve the user's scroll and
+  // already loaded appearance controls across tab switches.
+  @override
+  bool get wantKeepAlive => true;
 
   void _handleLogout(BuildContext context, WidgetRef ref) async {
     showPremiumConfirmDialog(
@@ -243,7 +254,8 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    super.build(context);
     final currentThemeMode = ref.watch(themeModeNotifierProvider);
     final currentLang = ref.watch(localeNotifierProvider).languageCode;
     final preset = ref.watch(themePresetNotifierProvider);

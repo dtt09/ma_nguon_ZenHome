@@ -2549,7 +2549,7 @@ abstract class AppLocalizations {
   /// No description provided for @send_verify_email.
   ///
   /// In en, this message translates to:
-  /// **'Send Verification Email'**
+  /// **'Send verification email'**
   String get send_verify_email;
 
   /// No description provided for @err_require_trusted_device.
@@ -8803,6 +8803,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your update is ready to install.'**
   String get uiUpdateReady;
+
+  /// No description provided for @uiGlassTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted glass'**
+  String get uiGlassTitle;
+
+  /// No description provided for @uiGlassCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur the background of pop-ups and highlight the navigation bar.'**
+  String get uiGlassCaption;
+
+  /// No description provided for @uiGlassReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Using solid surfaces to match your accessibility settings.'**
+  String get uiGlassReduced;
+
+  /// No description provided for @uiGlassSessionOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This preference applies only to this session.'**
+  String get uiGlassSessionOnly;
 }
 
 class _AppLocalizationsDelegate

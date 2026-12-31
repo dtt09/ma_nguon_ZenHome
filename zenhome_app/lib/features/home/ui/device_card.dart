@@ -19,7 +19,7 @@ class SliverDeviceGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final minWidth = 56 + 6 * MediaQuery.textScalerOf(context).scale(16);
-    const gap = 12.0;
+    final gap = MediaQuery.sizeOf(context).height <= 800 ? 10.0 : 12.0;
     int? previousColumns;
     Widget? rows;
     return SliverLayoutBuilder(
@@ -42,7 +42,7 @@ class SliverDeviceGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var column = 0; column < columns; column++) ...[
-                  if (column > 0) const SizedBox(width: gap),
+                  if (column > 0) SizedBox(width: gap),
                   Expanded(
                     child: row * columns + column < itemCount
                         ? itemBuilder(context, row * columns + column)
@@ -158,6 +158,10 @@ class DeviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.zenTokens;
     final text = Theme.of(context).textTheme;
+    // Tighten only the whitespace. The whole card remains the tap target.
+    final height = MediaQuery.sizeOf(context).height;
+    final dense = height <= 800;
+    final regular = height <= 880;
     final state = visualState;
     final locked = state == DeviceVisualState.locked;
     final pending = state == DeviceVisualState.pending;
@@ -226,7 +230,14 @@ class DeviceCard extends StatelessWidget {
       child: ZenSurface(
         color: background,
         borderColor: rim,
-        padding: const EdgeInsets.all(14),
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 12 : 14,
+          vertical: dense
+              ? 10
+              : regular
+              ? 11
+              : 14,
+        ),
         onTap: pending ? null : onTap,
         onLongPress: pending || locked || isRestricted || !stateKnown || offline
             ? null
@@ -261,7 +272,13 @@ class DeviceCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 15),
+            SizedBox(
+              height: dense
+                  ? 7
+                  : regular
+                  ? 9
+                  : 15,
+            ),
             if (showRoomName) ...[
               Text(
                 roomName,
@@ -285,7 +302,7 @@ class DeviceCard extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: dense ? 3 : 5),
             Row(
               children: [
                 if (locked)
@@ -435,25 +452,84 @@ class DeviceIntentDialog extends StatelessWidget {
   const DeviceIntentDialog({super.key, required this.name});
   final String name;
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    insetPadding: const EdgeInsets.all(20),
-    icon: const Icon(LucideIcons.circleHelp),
-    title: Text(context.l10n.uiIntentTitle(name)),
-    content: Text(context.l10n.uiIntentBody),
-    actionsOverflowButtonSpacing: 8,
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: Text(context.tr('btn_cancel')),
-      ),
-      for (final target in [false, true])
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, target),
-          child: Text(
-            context.tr(target ? 'action_turn_on' : 'action_turn_off'),
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
+    Widget choice(bool target) => OutlinedButton.icon(
+      onPressed: () => Navigator.pop(context, target),
+      icon: Icon(target ? LucideIcons.power : LucideIcons.powerOff, size: 18),
+      label: Text(context.tr(target ? 'action_turn_on' : 'action_turn_off')),
+    );
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: ZenSurface(
+          tier: ZenSurfaceTier.frostedOverlay,
+          padding: EdgeInsets.zero,
+          radius: 24,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(
+                    label: l.uiUnknown,
+                    icon: LucideIcons.circleHelp,
+                    tone: c.offline,
+                    large: true,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Semantics(
+                  header: true,
+                  child: Text(l.uiIntentTitle(name), style: type.titleLarge),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l.uiIntentBody,
+                  style: type.bodyMedium!.copyWith(color: c.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    // Both explicit choices carry the same visual weight.
+                    if (box.maxWidth <
+                        MediaQuery.textScalerOf(context).scale(225)) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          choice(false),
+                          const SizedBox(height: 8),
+                          choice(true),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: choice(false)),
+                        const SizedBox(width: 10),
+                        Expanded(child: choice(true)),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 4),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(context.tr('btn_cancel')),
+                ),
+              ],
+            ),
           ),
         ),
-    ],
-  );
+      ),
+    );
+  }
 }

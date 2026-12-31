@@ -515,7 +515,7 @@
   "enter_new_phone_desc": "Nhập số điện thoại mới để nhận mã xác minh qua tin nhắn.",
   "enter_new_email_desc": "Nhập địa chỉ email mới để nhận liên kết xác minh.",
   "email_address": "Địa chỉ email",
-  "send_verify_email": "Gửi Email Xác Nhận",
+  "send_verify_email": "Gửi email xác nhận",
   "err_require_trusted_device": "Chỉ thiết bị tin cậy mới có thể thay đổi liên kết tài khoản",
   "err_cannot_unlink_last": "Không thể hủy liên kết duy nhất (cần ít nhất 1 liên kết SĐT hoặc Google).",
   "msg_google_unlinked": "Đã hủy liên kết tài khoản Google",
@@ -1996,5 +1996,9 @@
   "uiUpdateHelp": "Kiểm tra kết nối rồi thử lại. Bạn cũng có thể mở liên kết cập nhật trong trình duyệt.",
   "uiInstallNow": "Cài đặt ngay",
   "uiUpdateResume": "Tải tiếp · {progress}",
-  "uiUpdateReady": "Đã tải xong. Bạn có thể cài đặt ngay."
+  "uiUpdateReady": "Đã tải xong. Bạn có thể cài đặt ngay.",
+  "uiGlassTitle": "Kính mờ",
+  "uiGlassCaption": "Làm mờ nền bảng nổi và tạo viền sáng cho thanh điều hướng.",
+  "uiGlassReduced": "Đang dùng nền đặc theo cài đặt trợ năng của máy.",
+  "uiGlassSessionOnly": "Tùy chọn chỉ áp dụng trong lần mở ứng dụng này."
 }

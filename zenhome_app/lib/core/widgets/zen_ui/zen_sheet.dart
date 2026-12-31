@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../theme/app_theme.dart';
+import 'zen_glass_panel.dart';
 
 /// The header and body share a scroll area so even the close button can be
 /// reached when the keyboard and large type leave little vertical space.
@@ -104,32 +105,32 @@ class AppSheet extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * maxHeightFactor,
         ),
-        child: Material(
+        child: ZenGlassPanel(
           color: c.elevated,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: c.borderSubtle),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: scrollable
-                  ? SingleChildScrollView(
-                      child: Column(
+          rim: c.borderSubtle,
+          corners: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Material(
+            type: MaterialType.transparency,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: scrollable
+                    ? SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [head, child],
+                        ),
+                      )
+                    : Column(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [head, child],
+                        children: [
+                          head,
+                          Flexible(child: child),
+                        ],
                       ),
-                    )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        head,
-                        Flexible(child: child),
-                      ],
-                    ),
+              ),
             ),
           ),
         ),

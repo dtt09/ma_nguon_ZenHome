@@ -1303,7 +1303,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get email_address => 'Email address';
 
   @override
-  String get send_verify_email => 'Send Verification Email';
+  String get send_verify_email => 'Send verification email';
 
   @override
   String get err_require_trusted_device =>
@@ -4885,4 +4885,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiUpdateReady => 'Your update is ready to install.';
+
+  @override
+  String get uiGlassTitle => 'Frosted glass';
+
+  @override
+  String get uiGlassCaption =>
+      'Blur the background of pop-ups and highlight the navigation bar.';
+
+  @override
+  String get uiGlassReduced =>
+      'Using solid surfaces to match your accessibility settings.';
+
+  @override
+  String get uiGlassSessionOnly =>
+      'This preference applies only to this session.';
 }
