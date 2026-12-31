@@ -119,7 +119,7 @@ void main() {
           expect(dock.left, insets.left);
           expect(dock.right, size.width - insets.right);
           expect(dock.bottom, size.height - insets.bottom);
-          final layer = t.binding.renderViews.first.layer!;
+          final layer = t.binding.renderViews.first.debugLayer!;
           for (final probe in [
             Offset(size.width / 2, 1),
             Offset(size.width / 2, size.height - 1),
@@ -161,7 +161,7 @@ void main() {
         t.getBottomLeft(find.byType(TextField)).dy,
         lessThanOrEqualTo(760 - bottom),
       );
-      final layer = t.binding.renderViews.first.layer!;
+      final layer = t.binding.renderViews.first.debugLayer!;
       _checkStyle(
         layer.find<SystemUiOverlayStyle>(const Offset(180, 758)),
         Brightness.light,

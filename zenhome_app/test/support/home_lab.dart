@@ -13,6 +13,7 @@ import 'package:zenhome_app/core/providers/mqtt_provider.dart';
 import 'package:zenhome_app/core/repositories/mqtt_repository.dart';
 import 'package:zenhome_app/core/services/local_network_service.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_scroll_edges.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/features/notifications/logic/notification_provider.dart';
 import 'package:zenhome_app/l10n/app_localizations.dart';
@@ -156,6 +157,7 @@ class HomeLab {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          scrollBehavior: const ZenScrollBehavior(),
           theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
           locale: const Locale('vi'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
