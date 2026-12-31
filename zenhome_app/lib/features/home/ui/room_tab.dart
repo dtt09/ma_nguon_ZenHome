@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
@@ -16,62 +17,52 @@ class RoomTabWidget extends StatelessWidget {
     required this.onTap,
   });
 
-  IconData _getRoomIcon(String code) {
-    final lower = code.toLowerCase();
-    if (lower == 'all' || lower == 'room_all') {
-      return LucideIcons.grid2x2;
-    }
-    if (lower.contains('khach') ||
-        lower.contains('living') ||
-        lower == 'room_1') {
-      return LucideIcons.sofa;
-    }
-    if (lower.contains('ngu') || lower.contains('bed') || lower == 'room_2') {
-      return LucideIcons.bed;
-    }
-    if (lower.contains('bep') ||
-        lower.contains('kitchen') ||
-        lower == 'room_3') {
-      return LucideIcons.utensils;
-    }
-    if (lower.contains('cong') ||
-        lower.contains('balcony') ||
-        lower.contains('san') ||
-        lower == 'room_4') {
-      return LucideIcons.fence;
-    }
-    if (lower.contains('lam_viec') ||
-        lower.contains('work') ||
-        lower.contains('office') ||
-        lower == 'room_5') {
+  static IconData iconFor(String code) {
+    const standard = {
+      'all': LucideIcons.grid2x2,
+      'room_all': LucideIcons.grid2x2,
+      'room_1': LucideIcons.sofa,
+      'room_2': LucideIcons.bed,
+      'room_3': LucideIcons.utensils,
+      'room_4': LucideIcons.fence,
+      'room_5': LucideIcons.lampDesk,
+      'room_6': LucideIcons.bath,
+      'room_7': LucideIcons.utensilsCrossed,
+      'room_8': LucideIcons.landmark,
+      'room_9': LucideIcons.house,
+      'room_10': LucideIcons.footprints,
+      'room_11': LucideIcons.warehouse,
+    };
+    final key = code.trim().toLowerCase();
+    final known = standard[key];
+    if (known != null) return known;
+    // Compare whole words so "ban công" and "hành lang" don't match "ăn".
+    final name = ' ${key.replaceAll(RegExp(r'[\s_/-]+'), ' ')} ';
+    bool has(List<String> words) =>
+        words.any((word) => name.contains(' $word '));
+    if (has(['khách', 'khach', 'living'])) return LucideIcons.sofa;
+    if (has(['ngủ', 'ngu', 'bed', 'bedroom'])) return LucideIcons.bed;
+    if (has(['bếp', 'bep', 'kitchen'])) return LucideIcons.utensils;
+    if (has(['làm việc', 'lam viec', 'work', 'office']))
       return LucideIcons.lampDesk;
-    }
-    if (lower.contains('tam') || lower.contains('bath') || lower == 'room_6') {
-      return LucideIcons.bath;
-    }
-    if (lower.contains('an') || lower.contains('dining') || lower == 'room_7') {
-      return LucideIcons.utensilsCrossed;
-    }
-    if (lower.contains('tho') || lower.contains('altar') || lower == 'room_8') {
-      return LucideIcons.landmark;
-    }
-    if (lower.contains('thuong') ||
-        lower.contains('terrace') ||
-        lower == 'room_9') {
-      return LucideIcons.house;
-    }
-    if (lower.contains('hanh_lang') ||
-        lower.contains('stairs') ||
-        lower.contains('cau_thang') ||
-        lower == 'room_10') {
+    if (has(['tắm', 'tam', 'bath', 'bathroom'])) return LucideIcons.bath;
+    if (has(['ăn', 'an', 'dining'])) return LucideIcons.utensilsCrossed;
+    if (has(['thờ', 'tho', 'altar'])) return LucideIcons.landmark;
+    if (has(['sân thượng', 'san thuong', 'terrace'])) return LucideIcons.house;
+    if (has(['hành lang', 'hanh lang', 'stairs', 'cầu thang', 'cau thang']))
       return LucideIcons.footprints;
-    }
-    if (lower.contains('gara') ||
-        lower.contains('garage') ||
-        lower.contains('xe') ||
-        lower == 'room_11') {
-      return LucideIcons.warehouse;
-    }
+    if (has(['gara', 'garage', 'xe'])) return LucideIcons.warehouse;
+    if (has([
+      'ban công',
+      'ban cong',
+      'sân',
+      'san',
+      'ngoài trời',
+      'ngoai troi',
+      'balcony',
+      'garden',
+    ]))
+      return LucideIcons.fence;
     return LucideIcons.doorOpen;
   }
 
@@ -102,7 +93,6 @@ class RoomTabWidget extends StatelessWidget {
               child: AnimatedContainer(
                 duration: ZenMotion.of(context, ZenMotion.micro),
                 constraints: const BoxConstraints(minHeight: 36),
-                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 7,
@@ -117,16 +107,19 @@ class RoomTabWidget extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(_getRoomIcon(roomCode), size: 16, color: ink),
+                    Icon(iconFor(roomCode), size: 16, color: ink),
                     const SizedBox(width: 7),
-                    Text(
-                      label,
-                      style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                        fontSize: 13,
-                        color: ink,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
+                    Flexible(
+                      child: Text(
+                        label,
+                        softWrap: true,
+                        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                          fontSize: 13,
+                          color: ink,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -140,7 +133,7 @@ class RoomTabWidget extends StatelessWidget {
   }
 }
 
-class RoomChipBar extends StatelessWidget {
+class RoomChipBar extends StatefulWidget {
   const RoomChipBar({
     super.key,
     required this.rooms,
@@ -151,23 +144,87 @@ class RoomChipBar extends StatelessWidget {
   final String selected;
   final ValueChanged<String> onSelected;
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final room in [if (rooms.length > 1) 'room_all', ...rooms])
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: RoomTabWidget(
-                key: ValueKey('room_$room'),
-                roomCode: room,
-                isSelected: room == selected,
-                onTap: () => onSelected(room),
-              ),
+  State<RoomChipBar> createState() => _RoomChipBarState();
+}
+
+class _RoomChipBarState extends State<RoomChipBar> {
+  final _current = GlobalKey();
+  bool _scheduled = false;
+  double? _width;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(RoomChipBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected ||
+        !listEquals(oldWidget.rooms, widget.rooms)) {
+      _reveal(animate: oldWidget.selected != widget.selected);
+    }
+  }
+
+  // Moving this strip must never scroll the dashboard or swipe a parent tab.
+  void _reveal({bool animate = false}) {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      final target = _current.currentContext;
+      if (!mounted || target == null) return;
+      final chip = target.findRenderObject()! as RenderBox;
+      final strip = context.findRenderObject()! as RenderBox;
+      if (!chip.hasSize || !strip.hasSize) return;
+      final x = chip.localToGlobal(Offset.zero, ancestor: strip).dx;
+      if (x >= -.5 && x + chip.size.width <= strip.size.width + .5) return;
+      Scrollable.of(target, axis: Axis.horizontal).position.ensureVisible(
+        chip,
+        alignment: .5,
+        duration: animate ? ZenMotion.of(context) : Duration.zero,
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    MediaQuery.textScalerOf(context);
+    Localizations.localeOf(context);
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (box.maxWidth != _width) {
+            _width = box.maxWidth;
+            _reveal();
+          }
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final room in [
+                  if (widget.rooms.length > 1) 'room_all',
+                  ...widget.rooms,
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ConstrainedBox(
+                      key: room == widget.selected ? _current : null,
+                      constraints: BoxConstraints(maxWidth: box.maxWidth),
+                      child: RoomTabWidget(
+                        key: ValueKey('room_$room'),
+                        roomCode: room,
+                        isSelected: room == widget.selected,
+                        onTap: () => widget.onSelected(room),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-        ],
+          );
+        },
       ),
-    ),
-  );
+    );
+  }
 }

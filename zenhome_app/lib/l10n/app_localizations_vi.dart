@@ -1605,10 +1605,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get checking_update => 'Đang kiểm tra bản cập nhật...';
 
   @override
-  String get update_dialog_critical_badge => 'BẮT BUỘC CẬP NHẬT';
+  String get update_dialog_critical_badge => 'Cần cập nhật';
 
   @override
-  String get update_dialog_new_badge => 'BẢN CẬP NHẬT MỚI';
+  String get update_dialog_new_badge => 'Có bản cập nhật';
 
   @override
   String get current_version => 'Hiện tại';
@@ -1617,7 +1617,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get latest_version => 'Mới nhất';
 
   @override
-  String get whats_new_in_release => 'Những điểm mới trong phiên bản này:';
+  String get whats_new_in_release => 'Điểm mới';
 
   @override
   String get btn_later => 'Để sau';
@@ -1655,7 +1655,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get has_new_version_badge => 'BẢN MỚI';
 
   @override
-  String get btn_download_in_background => 'Ẩn & Tải trong nền';
+  String get btn_download_in_background => 'Tiếp tục tải trong nền';
 
   @override
   String get downloading_in_background_title => 'Đang tải bản cập nhật ZenHome';
@@ -2145,11 +2145,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get update_confirm_cancel_title => 'Xác nhận hủy tải';
+  String get update_confirm_cancel_title => 'Dừng tải bản cập nhật?';
 
   @override
   String get update_confirm_cancel_desc =>
-      'Bạn có chắc chắn muốn hủy quá trình tải bản cập nhật này không? Mọi tiến trình tải về sẽ bị dừng lại.';
+      'Quá trình tải sẽ dừng nếu bạn chọn hủy.';
 
   @override
   String get update_keep_downloading => 'Tiếp tục tải';
@@ -2169,7 +2169,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String update_troubleshoot_step2(Object ip) {
-    return '• Kiểm tra máy chủ ZenHome Server (IP: $ip) có đang hoạt động.';
+    return 'Kiểm tra kết nối tới máy chủ $ip.';
   }
 
   @override
@@ -2177,7 +2177,7 @@ class AppLocalizationsVi extends AppLocalizations {
       '• Nếu không tải được tự động trong app, bạn có thể tải trực tiếp file APK qua Trình duyệt.';
 
   @override
-  String get update_btn_browser => 'Trình duyệt';
+  String get update_btn_browser => 'Mở trong trình duyệt';
 
   @override
   String update_cannot_open_link(Object url) {
@@ -2185,7 +2185,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get update_direct_failed => 'Không thể tải file tự động';
+  String get update_direct_failed => 'Chưa tải được bản cập nhật';
 
   @override
   String update_time_remaining_s(Object sec) {
@@ -4889,4 +4889,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String uiHandshakeRetry(String attempt, String limit) {
     return 'Kiểm tra phản hồi của Hub · $attempt/$limit';
   }
+
+  @override
+  String get uiUpdateHelp =>
+      'Kiểm tra kết nối rồi thử lại. Bạn cũng có thể mở liên kết cập nhật trong trình duyệt.';
+
+  @override
+  String get uiInstallNow => 'Cài đặt ngay';
+
+  @override
+  String uiUpdateResume(String progress) {
+    return 'Tải tiếp · $progress';
+  }
+
+  @override
+  String get uiUpdateReady => 'Đã tải xong. Bạn có thể cài đặt ngay.';
 }

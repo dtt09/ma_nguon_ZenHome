@@ -1601,10 +1601,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checking_update => 'Checking for updates...';
 
   @override
-  String get update_dialog_critical_badge => 'CRITICAL UPDATE';
+  String get update_dialog_critical_badge => 'Update required';
 
   @override
-  String get update_dialog_new_badge => 'NEW VERSION AVAILABLE';
+  String get update_dialog_new_badge => 'Update available';
 
   @override
   String get current_version => 'Current';
@@ -1613,7 +1613,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get latest_version => 'Latest';
 
   @override
-  String get whats_new_in_release => 'What\'s new in this release:';
+  String get whats_new_in_release => 'What’s new';
 
   @override
   String get btn_later => 'Later';
@@ -1651,7 +1651,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get has_new_version_badge => 'NEW UPDATE';
 
   @override
-  String get btn_download_in_background => 'Hide & Download in background';
+  String get btn_download_in_background => 'Download in background';
 
   @override
   String get downloading_in_background_title => 'Downloading ZenHome update';
@@ -2141,11 +2141,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get update_confirm_cancel_title => 'Confirm Cancellation';
+  String get update_confirm_cancel_title => 'Stop downloading the update?';
 
   @override
-  String get update_confirm_cancel_desc =>
-      'Are you sure you want to cancel downloading this update? Download progress will be stopped.';
+  String get update_confirm_cancel_desc => 'Canceling will stop this download.';
 
   @override
   String get update_keep_downloading => 'Keep Downloading';
@@ -2165,7 +2164,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String update_troubleshoot_step2(Object ip) {
-    return '• Check if ZenHome Server (IP: $ip) is active.';
+    return 'Check the connection to $ip.';
   }
 
   @override
@@ -2173,7 +2172,7 @@ class AppLocalizationsEn extends AppLocalizations {
       '• If direct in-app download fails, you can download the APK file directly via Browser.';
 
   @override
-  String get update_btn_browser => 'Browser';
+  String get update_btn_browser => 'Open in browser';
 
   @override
   String update_cannot_open_link(Object url) {
@@ -2181,7 +2180,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get update_direct_failed => 'Direct in-app download failed';
+  String get update_direct_failed => 'Update download failed';
 
   @override
   String update_time_remaining_s(Object sec) {
@@ -4871,4 +4870,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String uiHandshakeRetry(String attempt, String limit) {
     return 'Check Hub response · $attempt/$limit';
   }
+
+  @override
+  String get uiUpdateHelp =>
+      'Check your connection and try again, or open the update link in your browser.';
+
+  @override
+  String get uiInstallNow => 'Install now';
+
+  @override
+  String uiUpdateResume(String progress) {
+    return 'Resume · $progress';
+  }
+
+  @override
+  String get uiUpdateReady => 'Your update is ready to install.';
 }

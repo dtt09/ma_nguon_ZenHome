@@ -6,7 +6,7 @@ import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/widgets/animations/zen_page_route.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/features/settings/ui/version_changelog_screen.dart';
 
 class AppUpdateDialog extends StatefulWidget {
@@ -27,34 +27,46 @@ class AppUpdateDialog extends StatefulWidget {
 
 class _AppUpdateDialogState extends State<AppUpdateDialog> {
   bool _isDownloading = false;
-  double _progress = 0.0;
-  String _statusText = '';
-  String _speedText = '';
-  int _receivedBytes = 0;
-  int _totalBytes = 0;
-  String? _errorMessage;
   bool _isAlreadyComplete = false;
+  bool _askingToCancel = false;
+  String? _errorMessage;
+  double _progress = 0;
+  int _receivedBytes = 0;
 
   @override
   void initState() {
     super.initState();
     _isDownloading = AppUpdateService.isDownloadingNotifier.value;
     _progress = AppUpdateService.downloadProgressNotifier.value;
-    _statusText = AppUpdateService.downloadStatusNotifier.value;
-    _speedText = AppUpdateService.downloadSpeedNotifier.value;
     _receivedBytes = AppUpdateService.downloadReceivedBytesNotifier.value;
-    _totalBytes = AppUpdateService.downloadTotalBytesNotifier.value;
     _errorMessage = AppUpdateService.downloadErrorNotifier.value;
-
-    AppUpdateService.isDownloadingNotifier.addListener(_onDownloadStateChanged);
-    AppUpdateService.downloadProgressNotifier.addListener(_onProgressChanged);
-    AppUpdateService.downloadStatusNotifier.addListener(_onStatusChanged);
-    AppUpdateService.downloadSpeedNotifier.addListener(_onSpeedChanged);
-    AppUpdateService.downloadReceivedBytesNotifier.addListener(_onBytesChanged);
-    AppUpdateService.downloadTotalBytesNotifier.addListener(_onBytesChanged);
-    AppUpdateService.downloadErrorNotifier.addListener(_onErrorChanged);
-
+    AppUpdateService.isDownloadingNotifier.addListener(_onState);
+    AppUpdateService.downloadErrorNotifier.addListener(_onError);
     _checkExistingProgress();
+  }
+
+  @override
+  void dispose() {
+    AppUpdateService.isDownloadingNotifier.removeListener(_onState);
+    AppUpdateService.downloadErrorNotifier.removeListener(_onError);
+    super.dispose();
+  }
+
+  void _onState() {
+    if (!mounted) return;
+    setState(() {
+      _isDownloading = AppUpdateService.isDownloadingNotifier.value;
+      _progress = AppUpdateService.downloadProgressNotifier.value;
+      _receivedBytes = AppUpdateService.downloadReceivedBytesNotifier.value;
+      if (!_isDownloading && _progress >= 1) _isAlreadyComplete = true;
+    });
+  }
+
+  void _onError() {
+    if (mounted)
+      setState(
+        () => _errorMessage = AppUpdateService.downloadErrorNotifier.value,
+      );
   }
 
   Future<void> _checkExistingProgress() async {
@@ -62,329 +74,119 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     final latestVer = widget.updateInfo.latestVersion;
     final expectedBytes = widget.updateInfo.fileSizeBytes;
 
-    final isDone =
-        await AppUpdateService.isApkAlreadyDownloaded(latestVer, expectedBytes);
-    if (isDone && mounted) {
+    final isDone = await AppUpdateService.isApkAlreadyDownloaded(
+      latestVer,
+      expectedBytes,
+    );
+    if (isDone && mounted && !_isDownloading) {
       setState(() {
         _isAlreadyComplete = true;
         _progress = 1.0;
         _receivedBytes = expectedBytes ?? 0;
-        _totalBytes = expectedBytes ?? 0;
-        _statusText = 'Bản cập nhật đã tải xong và sẵn sàng cài đặt';
       });
       return;
     }
 
-    final partialBytes =
-        await AppUpdateService.getExistingPartialBytes(latestVer);
-    if (partialBytes > 0 && mounted) {
+    final partialBytes = await AppUpdateService.getExistingPartialBytes(
+      latestVer,
+    );
+    if (partialBytes > 0 && mounted && !_isDownloading) {
       setState(() {
         _receivedBytes = partialBytes;
         if (expectedBytes != null && expectedBytes > 0) {
-          _totalBytes = expectedBytes;
           _progress = (partialBytes / expectedBytes).clamp(0.0, 1.0);
         }
       });
     }
   }
 
-  @override
-  void dispose() {
-    AppUpdateService.isDownloadingNotifier
-        .removeListener(_onDownloadStateChanged);
-    AppUpdateService.downloadProgressNotifier
-        .removeListener(_onProgressChanged);
-    AppUpdateService.downloadStatusNotifier.removeListener(_onStatusChanged);
-    AppUpdateService.downloadSpeedNotifier.removeListener(_onSpeedChanged);
-    AppUpdateService.downloadReceivedBytesNotifier
-        .removeListener(_onBytesChanged);
-    AppUpdateService.downloadTotalBytesNotifier.removeListener(_onBytesChanged);
-    AppUpdateService.downloadErrorNotifier.removeListener(_onErrorChanged);
-    super.dispose();
-  }
-
-  void _onDownloadStateChanged() {
-    if (mounted) {
-      setState(() {
-        _isDownloading = AppUpdateService.isDownloadingNotifier.value;
-        if (!_isDownloading &&
-            AppUpdateService.downloadProgressNotifier.value >= 1.0) {
-          _isAlreadyComplete = true;
-        }
-      });
-    }
-  }
-
-  void _onProgressChanged() {
-    if (mounted) {
-      setState(() {
-        _progress = AppUpdateService.downloadProgressNotifier.value;
-      });
-    }
-  }
-
-  void _onStatusChanged() {
-    if (mounted) {
-      setState(() {
-        _statusText = AppUpdateService.downloadStatusNotifier.value;
-      });
-    }
-  }
-
-  void _onSpeedChanged() {
-    if (mounted) {
-      setState(() {
-        _speedText = AppUpdateService.downloadSpeedNotifier.value;
-      });
-    }
-  }
-
-  void _onBytesChanged() {
-    if (mounted) {
-      setState(() {
-        _receivedBytes = AppUpdateService.downloadReceivedBytesNotifier.value;
-        _totalBytes = AppUpdateService.downloadTotalBytesNotifier.value;
-      });
-    }
-  }
-
-  void _onErrorChanged() {
-    if (mounted) {
-      setState(() {
-        _errorMessage = AppUpdateService.downloadErrorNotifier.value;
-      });
-    }
-  }
-
-  /// Bảng Kính Lỏng xác nhận khi người dùng bấm Hủy tải bản cập nhật
   Future<void> _confirmCancel() async {
-    final isVi = Localizations.localeOf(context).languageCode == 'vi';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-
-    final shouldCancel = await showZenGlassDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      accentColor: zen.warning,
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    if (_askingToCancel) return;
+    _askingToCancel = true;
+    final l = context.l10n;
+    try {
+      final cancel = await AppSheet.show<bool>(
+        context,
+        (ctx) => AppSheet(
+          icon: LucideIcons.circlePause,
+          title: l.update_confirm_cancel_title,
+          subtitle: l.update_confirm_cancel_desc,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: zen.warning.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  LucideIcons.triangleAlert,
-                  color: zen.warning,
-                  size: 24,
-                ),
+              PrimaryButton(
+                label: l.update_keep_downloading,
+                icon: LucideIcons.download,
+                onPressed: () => Navigator.pop(ctx, false),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  isVi ? 'Xác nhận hủy tải' : 'Confirm Cancellation',
-                  style: TextStyle(
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.darkText : AppColors.lightText,
-                  ),
-                ),
+              const SizedBox(height: 8),
+              DestructiveButton(
+                tonal: true,
+                label: l.update_btn_cancel_download,
+                onPressed: () => Navigator.pop(ctx, true),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            isVi
-                ? 'Bạn có chắc chắn muốn hủy quá trình tải bản cập nhật này không? Mọi tiến trình tải về sẽ bị dừng lại.'
-                : 'Are you sure you want to cancel downloading the update? Any download progress will be stopped.',
-            style: TextStyle(
-              fontSize: 13.8,
-              height: 1.45,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: ZenGlassButton(
-                  label: isVi ? 'Tiếp tục tải' : 'Keep Downloading',
-                  isPrimary: false,
-                  maxLines: 2,
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ZenGlassButton(
-                  label: isVi ? 'Hủy tải' : 'Cancel',
-                  isDanger: true,
-                  maxLines: 2,
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    if (shouldCancel == true) {
-      AppUpdateService.cancelDownload();
+        ),
+      );
+      if (cancel == true && mounted && _isDownloading)
+        AppUpdateService.cancelDownload();
+    } finally {
+      _askingToCancel = false;
     }
   }
 
-  /// Bảng Kính Lỏng chẩn đoán và Thử lại khi thao tác tải bản cập nhật bị lỗi
-  Future<void> _showRetryDialog(String error) async {
-    final isVi = Localizations.localeOf(context).languageCode == 'vi';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final liveBase = await AppUpdateService.getLiveServerBaseUrl() ??
-        'http://192.168.1.6:5000';
+  Future<void> _openInBrowser() async {
+    final info = widget.updateInfo;
+    final direct = info.directApkUrl?.trim();
+    await AppUpdateService.launchDownloadUrl(
+      direct != null && direct.isNotEmpty ? direct : info.downloadUrl,
+    );
+  }
 
+  Future<void> _showRetryDialog() async {
+    final l = context.l10n;
+    final liveBase = await AppUpdateService.getLiveServerBaseUrl();
     if (!mounted) return;
-
-    await showZenGlassDialog(
-      context: context,
-      barrierDismissible: true,
-      accentColor: zen.danger,
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: zen.danger.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  LucideIcons.refreshCcwDot,
-                  color: zen.danger,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  isVi
-                      ? 'Tải cập nhật không thành công'
-                      : 'Update Download Failed',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.darkText : AppColors.lightText,
-                  ),
-                ),
+    final host = liveBase == null ? null : Uri.tryParse(liveBase)?.host;
+    final retry = await AppSheet.show<bool>(
+      context,
+      (ctx) => AppSheet(
+        title: l.update_download_failed_title,
+        icon: LucideIcons.cloudOff,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.uiUpdateHelp),
+            if (host != null && host.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                l.update_troubleshoot_step2(host),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            error,
-            style: TextStyle(
-              fontSize: 12.8,
-              color: isDark ? Colors.red.shade300 : Colors.red.shade700,
-              fontWeight: FontWeight.w600,
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: l.uiRetry,
+              icon: LucideIcons.refreshCw,
+              onPressed: () => Navigator.pop(ctx, true),
             ),
-          ),
-          const SizedBox(height: 14),
-          ZenLiquidGlass.lightweight(
-            borderRadius: 16,
-            padding: const EdgeInsets.all(12),
-            surfaceColor: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.white.withValues(alpha: 0.65),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.listChecks,
-                      size: 16,
-                      color: context.zenColors.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        isVi
-                            ? 'Bảng kiểm tra sự cố & Thử lại'
-                            : 'Troubleshooting Checklist',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? context.zenColors.primaryAccent
-                              : context.zenColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  isVi
-                      ? '• Đảm bảo điện thoại và máy tính chạy ZenHome cùng kết nối chung một mạng Wi-Fi.\n'
-                          '• Kiểm tra máy chủ ZenHome Server (IP: $liveBase) có đang hoạt động.\n'
-                          '• Nếu không tải được tự động trong app, bạn có thể tải trực tiếp file APK qua Trình duyệt.'
-                      : '• Ensure phone and ZenHome host are on the same Wi-Fi.\n'
-                          '• Check if ZenHome Server (IP: $liveBase) is running.\n'
-                          '• If direct in-app download fails, open via Browser to download.',
-                  style: TextStyle(
-                    fontSize: 11.8,
-                    height: 1.45,
-                    color: isDark
-                        ? AppColors.darkTextMuted
-                        : AppColors.lightTextMuted,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(ctx, false),
+              icon: const Icon(LucideIcons.externalLink, size: 18),
+              label: Text(l.update_btn_browser, textAlign: TextAlign.center),
             ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: ZenGlassButton(
-                  label: isVi ? 'Trình duyệt' : 'Browser',
-                  icon: LucideIcons.externalLink,
-                  isPrimary: false,
-                  maxLines: 2,
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    String targetUrl = widget.updateInfo.downloadUrl;
-                    if (widget.updateInfo.directApkUrl != null &&
-                        widget.updateInfo.directApkUrl!.trim().isNotEmpty) {
-                      targetUrl = widget.updateInfo.directApkUrl!.trim();
-                    }
-                    AppUpdateService.launchDownloadUrl(targetUrl);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ZenGlassButton(
-                  label: isVi ? 'Thử lại' : 'Retry',
-                  icon: LucideIcons.refreshCw,
-                  maxLines: 2,
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    _startDownload();
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
+    if (!mounted || retry == null) return;
+    if (retry) {
+      await _startDownload();
+    } else {
+      await _openInBrowser();
+    }
   }
 
   Future<void> _startDownload() async {
@@ -392,8 +194,10 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     final isVi = Localizations.localeOf(context).languageCode == 'vi';
 
     if (_isAlreadyComplete) {
-      final installed =
-          await AppUpdateService.installCompletedApk(updateInfo.latestVersion, expectedHash: updateInfo.sha256);
+      final installed = await AppUpdateService.installCompletedApk(
+        updateInfo.latestVersion,
+        expectedHash: updateInfo.sha256,
+      );
       if (!installed && mounted) {
         setState(() => _isAlreadyComplete = false);
       } else {
@@ -416,7 +220,8 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
       }
     }
 
-    final isApkFile = targetUrl.toLowerCase().endsWith('.apk') ||
+    final isApkFile =
+        targetUrl.toLowerCase().endsWith('.apk') ||
         targetUrl.contains('/downloads/');
 
     if (isApkFile) {
@@ -433,12 +238,13 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
       );
 
       if (!success && mounted) {
-        final err = AppUpdateService.downloadErrorNotifier.value ??
+        final err =
+            AppUpdateService.downloadErrorNotifier.value ??
             context.tr('download_error');
         setState(() {
           _errorMessage = err;
         });
-        await _showRetryDialog(err);
+        await _showRetryDialog();
       }
     } else {
       final launched = await AppUpdateService.launchDownloadUrl(targetUrl);
@@ -450,599 +256,279 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
         setState(() {
           _errorMessage = err;
         });
-        await _showRetryDialog(err);
+        await _showRetryDialog();
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final updateInfo = widget.updateInfo;
-    final currentVersion = widget.currentVersion;
-    final currentBuildNumber = widget.currentBuildNumber;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final isForce = updateInfo.isMustUpdate(currentBuildNumber);
-    final isVi = Localizations.localeOf(context).languageCode == 'vi';
-
-    final title = isVi ? updateInfo.titleVi : updateInfo.titleEn;
-    final releaseNotes =
-        isVi ? updateInfo.releaseNotesVi : updateInfo.releaseNotesEn;
-    final Color accentColor = isForce ? zen.danger : zen.primary;
-
+    final info = widget.updateInfo;
+    final required = info.isMustUpdate(widget.currentBuildNumber);
+    final l = context.l10n;
+    final vi = Localizations.localeOf(context).languageCode == 'vi';
+    final title = (vi ? info.titleVi : info.titleEn).trim();
+    final notes = (vi ? info.releaseNotesVi : info.releaseNotesEn).trim();
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final target = _isAlreadyComplete
+        ? l.uiInstallNow
+        : _receivedBytes > 0
+        ? l.uiUpdateResume('${(_progress * 100).clamp(0, 100).toInt()}%')
+        : _errorMessage != null
+        ? l.uiRetry
+        : l.btn_update_now;
     return PopScope(
-      canPop: !isForce && !_isDownloading,
+      canPop: !required && !_isDownloading,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (_isDownloading) {
-          _confirmCancel();
-        }
+        if (!didPop && _isDownloading) _confirmCancel();
       },
       child: Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-        child: ZenGlassDialogSurface(
-          maxWidth: 420,
-          accentColor: accentColor,
-          padding: EdgeInsets.zero,
-          scrollable: true,
-          maxHeightFactor: 0.85,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Top Liquid Luminous Banner
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-                decoration: BoxDecoration(
-                  gradient: isForce
-                      ? const LinearGradient(
-                          colors: [Color(0xFFDC2626), Color(0xFF991B1B)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : zen.brandHero,
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.28),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: const Icon(
-                        LucideIcons.smartphone,
-                        color: Colors.white,
-                        size: 32,
-                      ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: ZenSurface(
+            tier: ZenSurfaceTier.frostedOverlay,
+            padding: EdgeInsets.zero,
+            radius: 24,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: StatusBadge(
+                      label: required
+                          ? l.update_dialog_critical_badge
+                          : l.update_dialog_new_badge,
+                      icon: required
+                          ? LucideIcons.shieldAlert
+                          : LucideIcons.download,
+                      tone: required
+                          ? c.warning
+                          : ZenTone(c.accentOnSoft, c.accentSoft),
+                      large: true,
                     ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isForce
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.20),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        isForce
-                            ? context.tr('update_dialog_critical_badge')
-                            : context.tr('update_dialog_new_badge'),
-                        style: TextStyle(
-                          color: isForce
-                              ? const Color(0xFFDC2626)
-                              : Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
+                  ),
+                  const SizedBox(height: 16),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title.isEmpty ? 'ZenHome' : title,
+                      style: type.titleLarge,
                     ),
-                    const SizedBox(height: 8),
+                  ),
+                  const SizedBox(height: 14),
+                  _BuildLabel(
+                    label: l.current_version,
+                    version: widget.currentVersion,
+                    buildNumber: widget.currentBuildNumber,
+                  ),
+                  const SizedBox(height: 8),
+                  _BuildLabel(
+                    label: l.latest_version,
+                    version: info.latestVersion,
+                    buildNumber: info.latestBuildNumber,
+                    latest: true,
+                  ),
+                  if (notes.isNotEmpty) ...[
+                    const Divider(height: 28),
+                    Text(l.whats_new_in_release, style: type.titleSmall),
+                    const SizedBox(height: 6),
                     Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      notes,
+                      style: type.bodyMedium!.copyWith(color: c.textSecondary),
                     ),
                   ],
-                ),
-              ),
-
-              // Content Section
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ZenLiquidGlass.lightweight(
-                      borderRadius: 16,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      surfaceColor: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.white.withValues(alpha: 0.68),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  context.tr('current_version'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark
-                                        ? AppColors.darkTextMuted
-                                        : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'v$currentVersion (+$currentBuildNumber)',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? AppColors.darkText
-                                        : AppColors.lightText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(
-                              LucideIcons.arrowRightDir,
-                              size: 18,
-                              color: isDark
-                                  ? AppColors.darkTextMuted
-                                  : AppColors.lightTextMuted,
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  context.tr('latest_version'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark
-                                        ? AppColors.darkTextMuted
-                                        : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'v${updateInfo.latestVersion} (+${updateInfo.latestBuildNumber})',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.end,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? zen.primaryAccent
-                                        : zen.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
+                  const SizedBox(height: 16),
+                  if (_isDownloading) ...[
+                    _DownloadProgress(fallbackBytes: info.fileSizeBytes),
                     const SizedBox(height: 16),
-
-                    Text(
-                      context.tr('whats_new_in_release'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
-                      ),
+                    PrimaryButton(
+                      label: l.btn_download_in_background,
+                      icon: LucideIcons.arrowDown,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        showFloatingToast(
+                          context,
+                          context.tr('notification'),
+                          context.tr('downloading_in_background_title'),
+                          isError: false,
+                        );
+                      },
                     ),
                     const SizedBox(height: 8),
-
-                    ZenLiquidGlass.lightweight(
-                      borderRadius: 16,
-                      padding: const EdgeInsets.all(12),
-                      surfaceColor: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.white.withValues(alpha: 0.62),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 155),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: SingleChildScrollView(
-                            child: Text(
-                              releaseNotes,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                height: 1.5,
-                                color: isDark
-                                    ? const Color(0xFFCBD5E1)
-                                    : const Color(0xFF334155),
-                              ),
-                            ),
-                          ),
+                    DestructiveButton(
+                      tonal: true,
+                      label: l.update_btn_cancel_download,
+                      onPressed: _confirmCancel,
+                    ),
+                  ] else ...[
+                    if (_errorMessage != null) ...[
+                      AdminWarningBanner(
+                        danger: true,
+                        title: l.update_direct_failed,
+                        message: l.uiUpdateHelp,
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        icon: const Icon(LucideIcons.externalLink, size: 18),
+                        onPressed: _openInBrowser,
+                        label: Text(
+                          l.update_btn_browser,
+                          textAlign: TextAlign.center,
                         ),
+                      ),
+                    ] else if (_isAlreadyComplete)
+                      Text(
+                        l.uiUpdateReady,
+                        style: type.bodyMedium!.copyWith(color: c.lan.ink),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        ZenPageRoute(
+                          builder: (_) =>
+                              VersionChangelogScreen(updateInfo: info),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.history, size: 18),
+                      label: Text(
+                        l.version_changelog_title,
+                        textAlign: TextAlign.center,
                       ),
                     ),
-
-                    const SizedBox(height: 18),
-
-                    if (_isDownloading) ...[
-                      ZenLiquidGlass.lightweight(
-                        borderRadius: 20,
-                        glowColor: zen.primary,
-                        padding: const EdgeInsets.all(16),
-                        surfaceColor: isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.white.withValues(alpha: 0.70),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2.2,
-                                          color: isDark
-                                              ? zen.primaryAccent
-                                              : zen.primary,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          _statusText.isNotEmpty
-                                              ? _statusText
-                                              : context
-                                                  .tr('downloading_update'),
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDark
-                                                ? AppColors.darkText
-                                                : AppColors.lightText,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  flex: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: zen.brandHero,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          LucideIcons.zap,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            _speedText.isNotEmpty
-                                                ? _speedText
-                                                : '0 KB/s',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: LinearProgressIndicator(
-                                value: _progress > 0 ? _progress : null,
-                                minHeight: 10,
-                                backgroundColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.10)
-                                    : Colors.black.withValues(alpha: 0.08),
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(zen.primary),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${(_progress * 100).toInt()}%',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? zen.primaryAccent
-                                        : zen.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    _receivedBytes > 0
-                                        ? '${(_receivedBytes / 1048576).toStringAsFixed(1)} MB / ${_totalBytes > 0 ? (_totalBytes / 1048576).toStringAsFixed(1) : (updateInfo.fileSizeBytes != null ? (updateInfo.fileSizeBytes! / 1048576).toStringAsFixed(1) : "?")} MB'
-                                        : '0.0 MB / ${(updateInfo.fileSizeBytes != null ? (updateInfo.fileSizeBytes! / 1048576).toStringAsFixed(1) : "?")} MB',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.end,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark
-                                          ? AppColors.darkTextMuted
-                                          : AppColors.lightTextMuted,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                    const SizedBox(height: 10),
+                    PrimaryButton(
+                      key: const ValueKey('app-update-now'),
+                      label: target,
+                      icon: _isAlreadyComplete
+                          ? LucideIcons.packageCheck
+                          : LucideIcons.download,
+                      onPressed: _startDownload,
+                    ),
+                    if (!required)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: Text(l.btn_later),
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: ZenGlassButton(
-                              label: context.tr('btn_download_in_background'),
-                              icon: LucideIcons.arrowDown,
-                              isPrimary: false,
-                              maxLines: 2,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 11,
-                              ),
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                                showFloatingToast(
-                                  context,
-                                  context.tr('notification'),
-                                  context.tr('downloading_in_background_title'),
-                                  isError: false,
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            flex: 2,
-                            child: ZenGlassButton(
-                              label: isVi ? 'Hủy' : 'Cancel',
-                              icon: LucideIcons.x,
-                              isPrimary: false,
-                              isDanger: true,
-                              maxLines: 2,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 11,
-                              ),
-                              onPressed: _confirmCancel,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else ...[
-                      if (_errorMessage != null) ...[
-                        ZenLiquidGlass.lightweight(
-                          borderRadius: 16,
-                          glowColor: zen.danger,
-                          margin: const EdgeInsets.only(bottom: 14),
-                          padding: const EdgeInsets.all(14),
-                          surfaceColor: zen.danger
-                              .withValues(alpha: isDark ? 0.13 : 0.08),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.triangleAlert,
-                                    size: 18,
-                                    color: zen.danger,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      isVi
-                                          ? 'Không thể tải file tự động'
-                                          : 'Direct download failed',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: zen.danger,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _errorMessage!,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: isDark
-                                      ? Colors.red.shade200
-                                      : Colors.red.shade800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      Center(
-                        child: ZenGlassPill.lightweight(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              ZenPageRoute(
-                                builder: (_) => VersionChangelogScreen(
-                                  updateInfo: updateInfo,
-                                ),
-                              ),
-                            );
-                          },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.fileText,
-                                size: 15,
-                                color:
-                                    isDark ? zen.primaryAccent : zen.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  context.tr('version_changelog_title'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.2,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? zen.primaryAccent
-                                        : zen.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          if (!isForce) ...[
-                            Expanded(
-                              child: ZenGlassButton(
-                                label: context.tr('btn_later'),
-                                isPrimary: false,
-                                maxLines: 2,
-                                onPressed: () => Navigator.of(context).pop(),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          if (_errorMessage != null) ...[
-                            Expanded(
-                              child: ZenGlassButton(
-                                label: isVi ? 'Trình duyệt' : 'Browser',
-                                icon: LucideIcons.externalLink,
-                                isPrimary: false,
-                                maxLines: 2,
-                                onPressed: () async {
-                                  String targetUrl = updateInfo.downloadUrl;
-                                  if (updateInfo.directApkUrl != null &&
-                                      updateInfo.directApkUrl!
-                                          .trim()
-                                          .isNotEmpty) {
-                                    targetUrl =
-                                        updateInfo.directApkUrl!.trim();
-                                  }
-                                  await AppUpdateService.launchDownloadUrl(
-                                    targetUrl,
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            flex: isForce ? 1 : 2,
-                            child: ZenGlassButton(
-                              label: _isAlreadyComplete
-                                  ? (isVi ? 'Cài đặt ngay' : 'Install Now')
-                                  : (_receivedBytes > 0 && !_isDownloading
-                                      ? (isVi
-                                          ? 'Tiếp tục (${(_progress * 100).toInt()}%)'
-                                          : 'Resume (${(_progress * 100).toInt()}%)')
-                                      : (_errorMessage != null
-                                          ? (isVi ? 'Thử lại' : 'Retry')
-                                          : context.tr('btn_update_now'))),
-                              icon: _isAlreadyComplete
-                                  ? LucideIcons.download
-                                  : (_receivedBytes > 0 && !_isDownloading
-                                      ? LucideIcons.play
-                                      : (_errorMessage != null
-                                          ? LucideIcons.refreshCw
-                                          : LucideIcons.download)),
-                              isDanger: isForce,
-                              maxLines: 2,
-                              onPressed: _startDownload,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BuildLabel extends StatelessWidget {
+  const _BuildLabel({
+    required this.label,
+    required this.version,
+    required this.buildNumber,
+    this.latest = false,
+  });
+  final String label, version;
+  final int buildNumber;
+  final bool latest;
+  @override
+  Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
+    final c = context.zenTokens;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(label, style: type.bodySmall!.copyWith(color: c.textSecondary)),
+        Text(
+          'v$version (+$buildNumber)',
+          style: type.titleSmall!.tabular.copyWith(
+            color: latest ? c.accentPrimary : c.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Frequent transfer updates are scoped to this subtree, away from the changelog.
+class _DownloadProgress extends StatelessWidget {
+  const _DownloadProgress({required this.fallbackBytes});
+  final int? fallbackBytes;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          AppUpdateService.downloadProgressNotifier,
+          AppUpdateService.downloadStatusNotifier,
+          AppUpdateService.downloadSpeedNotifier,
+          AppUpdateService.downloadReceivedBytesNotifier,
+          AppUpdateService.downloadTotalBytesNotifier,
+        ]),
+        builder: (ctx, _) {
+          final p = AppUpdateService.downloadProgressNotifier.value.clamp(
+            0.0,
+            1.0,
+          );
+          final received = AppUpdateService.downloadReceivedBytesNotifier.value;
+          final total = AppUpdateService.downloadTotalBytesNotifier.value;
+          final expected = total > 0 ? total : fallbackBytes ?? 0;
+          final speed = AppUpdateService.downloadSpeedNotifier.value;
+          final status = AppUpdateService.downloadStatusNotifier.value;
+          String mb(int value) => (value / 1048576).toStringAsFixed(1);
+          final percent = '${(p * 100).toInt()}%';
+          final amount = expected > 0
+              ? '${mb(received)} / ${mb(expected)} MB'
+              : '${mb(received)} MB';
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                status.isEmpty ? l.downloading_update : status,
+                style: type.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                value: p > 0 || MediaQuery.disableAnimationsOf(ctx) ? p : null,
+                borderRadius: BorderRadius.circular(6),
+                minHeight: 7,
+                color: c.accentPrimary,
+                backgroundColor: c.accentSoft,
+                semanticsLabel: l.downloading_update,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  if (p > 0)
+                    Text(
+                      percent,
+                      style: type.labelLarge!.tabular.copyWith(
+                        color: c.accentPrimary,
+                      ),
+                    ),
+                  Text(amount, style: type.bodySmall!.tabular),
+                  if (speed.isNotEmpty && !status.contains(speed))
+                    Text(speed, style: type.bodySmall!.tabular),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

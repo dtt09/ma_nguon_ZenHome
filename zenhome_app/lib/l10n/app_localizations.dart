@@ -3101,13 +3101,13 @@ abstract class AppLocalizations {
   /// No description provided for @update_dialog_critical_badge.
   ///
   /// In en, this message translates to:
-  /// **'CRITICAL UPDATE'**
+  /// **'Update required'**
   String get update_dialog_critical_badge;
 
   /// No description provided for @update_dialog_new_badge.
   ///
   /// In en, this message translates to:
-  /// **'NEW VERSION AVAILABLE'**
+  /// **'Update available'**
   String get update_dialog_new_badge;
 
   /// No description provided for @current_version.
@@ -3125,7 +3125,7 @@ abstract class AppLocalizations {
   /// No description provided for @whats_new_in_release.
   ///
   /// In en, this message translates to:
-  /// **'What\'s new in this release:'**
+  /// **'What’s new'**
   String get whats_new_in_release;
 
   /// No description provided for @btn_later.
@@ -3197,7 +3197,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_download_in_background.
   ///
   /// In en, this message translates to:
-  /// **'Hide & Download in background'**
+  /// **'Download in background'**
   String get btn_download_in_background;
 
   /// No description provided for @downloading_in_background_title.
@@ -4085,13 +4085,13 @@ abstract class AppLocalizations {
   /// No description provided for @update_confirm_cancel_title.
   ///
   /// In en, this message translates to:
-  /// **'Confirm Cancellation'**
+  /// **'Stop downloading the update?'**
   String get update_confirm_cancel_title;
 
   /// No description provided for @update_confirm_cancel_desc.
   ///
   /// In en, this message translates to:
-  /// **'Are you sure you want to cancel downloading this update? Download progress will be stopped.'**
+  /// **'Canceling will stop this download.'**
   String get update_confirm_cancel_desc;
 
   /// No description provided for @update_keep_downloading.
@@ -4127,7 +4127,7 @@ abstract class AppLocalizations {
   /// No description provided for @update_troubleshoot_step2.
   ///
   /// In en, this message translates to:
-  /// **'• Check if ZenHome Server (IP: {ip}) is active.'**
+  /// **'Check the connection to {ip}.'**
   String update_troubleshoot_step2(Object ip);
 
   /// No description provided for @update_troubleshoot_step3.
@@ -4139,7 +4139,7 @@ abstract class AppLocalizations {
   /// No description provided for @update_btn_browser.
   ///
   /// In en, this message translates to:
-  /// **'Browser'**
+  /// **'Open in browser'**
   String get update_btn_browser;
 
   /// No description provided for @update_cannot_open_link.
@@ -4151,7 +4151,7 @@ abstract class AppLocalizations {
   /// No description provided for @update_direct_failed.
   ///
   /// In en, this message translates to:
-  /// **'Direct in-app download failed'**
+  /// **'Update download failed'**
   String get update_direct_failed;
 
   /// No description provided for @update_time_remaining_s.
@@ -8779,6 +8779,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check Hub response · {attempt}/{limit}'**
   String uiHandshakeRetry(String attempt, String limit);
+
+  /// No description provided for @uiUpdateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again, or open the update link in your browser.'**
+  String get uiUpdateHelp;
+
+  /// No description provided for @uiInstallNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Install now'**
+  String get uiInstallNow;
+
+  /// No description provided for @uiUpdateResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume · {progress}'**
+  String uiUpdateResume(String progress);
+
+  /// No description provided for @uiUpdateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Your update is ready to install.'**
+  String get uiUpdateReady;
 }
 
 class _AppLocalizationsDelegate
