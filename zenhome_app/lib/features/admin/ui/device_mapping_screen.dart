@@ -1,10 +1,9 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:zenhome_app/core/models/smart_config.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/core/widgets/zalopay_status_dialog.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
@@ -78,7 +77,9 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
         .toList();
   }
 
-  void _saveMapping() async {
+  Future<void> _saveMapping() async {
+    if (ref.read(deviceMappingProvider)) return;
+    final l = context.l10n;
     if (_tempDevices.isEmpty) {
       showZaloPayWarningDialog(
         context,
@@ -96,12 +97,14 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
       showZaloPayErrorDialog(
         context,
         title: context.tr('gpio_conflict_title'),
-        message:
-            'Chân GPIO ${gpioConflict.pin} đang bị gán trùng cho nhiều thiết bị: "${gpioConflict.deviceNames.join('", "')}". Mỗi thiết bị phải kết nối một chân GPIO độc lập.',
+        message: l.mapping_gpio_conflict_detail(
+          '${gpioConflict.pin}',
+          gpioConflict.deviceNames.join(', '),
+        ),
         details: {
-          'Chân GPIO': '${gpioConflict.pin}',
-          'Thiết bị trùng': gpioConflict.deviceNames.join(', '),
-          'Yêu cầu': 'Thay đổi chân GPIO trước khi lưu',
+          'GPIO': '${gpioConflict.pin}',
+          l.uiConflictDevices: gpioConflict.deviceNames.join(', '),
+          l.uiRequiredStep: l.mapping_req_change_gpio,
         },
       );
       return;
@@ -114,12 +117,14 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
       showZaloPayErrorDialog(
         context,
         title: context.tr('room_name_conflict_title'),
-        message:
-            'Trong "$roomTitle" có nhiều thiết bị cùng mang tên "${nameConflict.deviceName}". Vui lòng đặt tên khác nhau để tránh nhầm lẫn.',
+        message: l.mapping_room_conflict_detail(
+          roomTitle,
+          nameConflict.deviceName,
+        ),
         details: {
-          'Khu vực': roomTitle,
-          'Tên xung đột': nameConflict.deviceName,
-          'Yêu cầu': 'Đổi tên thiết bị trước khi lưu',
+          context.tr('room_hint'): roomTitle,
+          l.uiNameTaken: nameConflict.deviceName,
+          l.uiRequiredStep: l.mapping_req_rename_device,
         },
       );
       return;
@@ -142,11 +147,10 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
       await showZaloPayErrorDialog(
         context,
         title: context.tr('offline_saved_title'),
-        message:
-            '${context.tr('msg_sync_offline')}\nChi tiết: ${result.errorMessage}',
+        message: l.uiSyncProblem,
         details: {
-          'Chế độ': 'Lưu tạm cục bộ (Offline)',
-          'Lỗi': result.errorMessage ?? '',
+          l.uiLocalDraft: l.mapping_saved_offline_mode,
+          context.tr('error'): result.errorMessage ?? '',
         },
       );
       if (mounted) Navigator.pop(context);
@@ -172,105 +176,100 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
     }
   }
 
-  void _showDeleteConfirmDialog(int index) async {
-    final dev = _tempDevices[index];
-    final zen = context.zenColors;
-    final bool confirmed = await showZenGlassDialog<bool>(
-          context: context,
-          accentColor: zen.danger,
-          builder: (ctx) {
-            final isDark = Theme.of(ctx).brightness == Brightness.dark;
-            final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-            final mutedColor =
-                isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+  ZenTone _tone(ZenTokens c, String id) => switch (id) {
+    'lightbulb_rounded' => c.light,
+    'mode_fan_off' => c.fan,
+    'bedtime_rounded' => c.sleep,
+    'water_drop' => c.water,
+    'tv' => c.entertainment,
+    _ => c.plug,
+  };
+  // Compare in order without serializing both device lists on each build.
+  bool _changed(List<DeviceConfig> original) {
+    if (_tempDevices.length != original.length) return true;
+    for (int i = 0; i < original.length; i++) {
+      final a = original[i], b = _tempDevices[i];
+      if (a.id != b.id ||
+          a.room != b.room ||
+          a.pin != b.pin ||
+          a.name != b.name ||
+          a.icon != b.icon)
+        return true;
+    }
+    return false;
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final l = context.l10n;
+    return await AppSheet.show<bool>(
+          context,
+          (ctx) => AppSheet(
+            title: l.unsaved_changes_device_title,
+            icon: LucideIcons.triangleAlert,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: zen.danger.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color: zen.danger.withOpacity(0.32)),
-                      ),
-                      child: Icon(LucideIcons.trash2,
-                          color: zen.danger, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        context.tr('confirm_delete_device_title'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 18,
-                          color: zen.danger,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(l.unsaved_changes_device_desc),
+                const SizedBox(height: 18),
+                PrimaryButton(
+                  label: l.uiContinueEditing,
+                  onPressed: () => Navigator.pop(ctx, false),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'Bạn có chắc chắn muốn xóa thiết bị "${dev.name}" (GPIO ${dev.pin}) khỏi cấu hình không?',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ZenLiquidGlass(
-                  blurSigma: 0,
-                  borderRadius: 14,
-                  padding: const EdgeInsets.all(12),
-                  surfaceColor:
-                      zen.danger.withOpacity(isDark ? 0.10 : 0.06),
-                  glowColor: zen.danger,
-                  child: Text(
-                    'Khu vực: ${context.tr(dev.room)} • ID: ${dev.id}\nLưu ý: Mọi lịch trình, hẹn giờ và ngữ cảnh gắn với thiết bị này sẽ bị gỡ bỏ.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: mutedColor,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('cancel'),
-                        isPrimary: false,
-                        onPressed: () => Navigator.pop(ctx, false),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('btn_delete'),
-                        icon: LucideIcons.trash2,
-                        isDanger: true,
-                        onPressed: () => Navigator.pop(ctx, true),
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 10),
+                DestructiveButton(
+                  label: l.uiDiscard,
+                  tonal: true,
+                  icon: LucideIcons.trash2,
+                  onPressed: () => Navigator.pop(ctx, true),
                 ),
               ],
-            );
-          },
+            ),
+          ),
         ) ??
         false;
+  }
 
-    if (confirmed && mounted) {
-      setState(() {
-        _tempDevices.removeAt(index);
-      });
+  Future<void> _showDeleteConfirmDialog(int index) async {
+    final dev = _tempDevices[index];
+    final l = context.l10n;
+    final confirmed = await AppSheet.show<bool>(
+      context,
+      (ctx) => AppSheet(
+        title: context.tr('confirm_delete_device_title'),
+        subtitle: '${dev.name} · GPIO ${dev.pin}',
+        icon: LucideIcons.trash2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AdminWarningBanner(
+              danger: true,
+              title: context.tr('confirm_delete_device_desc'),
+              message: l.mapping_delete_warning_detail(
+                context.tr(dev.room),
+                dev.id,
+              ),
+            ),
+            const SizedBox(height: 16),
+            DestructiveButton(
+              key: const ValueKey('confirm-remove-relay'),
+              label: l.uiRemoveRelay,
+              icon: LucideIcons.trash2,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(context.tr('btn_cancel')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true &&
+        mounted &&
+        !ref.read(deviceMappingProvider) &&
+        index < _tempDevices.length &&
+        identical(_tempDevices[index], dev)) {
+      setState(() => _tempDevices.removeAt(index));
     }
   }
 
@@ -284,1118 +283,625 @@ class _DeviceMappingScreenState extends ConsumerState<DeviceMappingScreen> {
     bool isCustomRoom = isEdit && !_roomOptions.contains(editDevice.room);
 
     final formKey = GlobalKey<FormState>();
-    final pinController = TextEditingController(text: pin.toString());
-    final customRoomController =
-        TextEditingController(text: isCustomRoom ? editDevice.room : '');
-
-    showZenGlassBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      maxHeightFactor: 0.88,
-      showHandle: true,
-      padBottomForKeyboard: false,
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setModalState) {
-            final bool isDark = Theme.of(ctx).brightness == Brightness.dark;
-            final zen = ctx.zenColors;
-            final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-            final mutedColor =
-                isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-            final accentColor = isDark ? zen.primaryAccent : zen.primary;
-
-            return Form(
+    String customName = isCustomRoom ? room : '';
+    int pinRevision = 0;
+    AppSheet.show<void>(
+      context,
+      (_) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final c = ctx.zenTokens;
+          final type = Theme.of(ctx).textTheme;
+          final l = ctx.l10n;
+          final descriptions = [
+            l.uiLightIcon,
+            l.uiFanIcon,
+            l.uiSleepIcon,
+            l.uiWaterIcon,
+            l.uiPowerIcon,
+            l.uiTvIcon,
+          ];
+          String? requiredText(String? value) =>
+              value == null || value.trim().isEmpty
+              ? ctx.tr('err_empty_field')
+              : null;
+          return AppSheet(
+            title: ctx.tr(isEdit ? 'edit_device_title' : 'add_device_title'),
+            icon: LucideIcons.cpu,
+            child: Form(
               key: formKey,
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  8,
-                  20,
-                  MediaQuery.of(ctx).viewInsets.bottom + 24,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    key: const ValueKey('relay-id'),
+                    initialValue: devId,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: l.device_id_label,
+                      hintText: 'relay_1',
+                      prefixIcon: const Icon(LucideIcons.hash, size: 18),
+                    ),
+                    onChanged: (v) => devId = v.trim(),
+                    validator: requiredText,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const ValueKey('relay-name'),
+                    initialValue: name,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: l.device_name_label,
+                      hintText: ctx.tr('dev_name_hint'),
+                      prefixIcon: const Icon(LucideIcons.tag, size: 18),
+                    ),
+                    onChanged: (v) => name = v.trim(),
+                    validator: requiredText,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: ValueKey('relay-pin-$pinRevision'),
+                    initialValue: pin.toString(),
+                    keyboardType: TextInputType.number,
+                    style: type.bodyLarge!.tabular,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: l.select_pin_label,
+                      prefixIcon: const Icon(LucideIcons.cpu, size: 18),
+                    ),
+                    validator: (v) => int.tryParse(v?.trim() ?? '') == null
+                        ? l.uiEmptyPin
+                        : null,
+                    onChanged: (v) =>
+                        setModalState(() => pin = int.tryParse(v) ?? 0),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l.uiPinSuggestions, style: type.labelMedium),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final p in _suggestedPins)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: ChoiceChip(
+                              label: Text(
+                                '$p',
+                                style: type.labelLarge!.tabular,
+                              ),
+                              showCheckmark: false,
+                              selected: p == pin,
+                              onSelected: (_) => setModalState(() {
+                                pin = p;
+                                pinRevision++;
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    itemHeight: null,
+                    initialValue: isCustomRoom || !_roomOptions.contains(room)
+                        ? 'custom'
+                        : room,
+                    decoration: InputDecoration(
+                      labelText: ctx.tr('room_hint'),
+                      prefixIcon: const Icon(LucideIcons.house, size: 18),
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    dropdownColor: c.elevated,
+                    items: [
+                      for (final item in _roomOptions)
+                        DropdownMenuItem(
+                          value: item,
+                          child: Text(
+                            item == 'custom'
+                                ? ctx.tr('custom_room')
+                                : ctx.tr(item),
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setModalState(() {
+                        isCustomRoom = value == 'custom';
+                        room = isCustomRoom ? customName : value;
+                      });
+                    },
+                  ),
+                  if (isCustomRoom || !_roomOptions.contains(room)) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      initialValue: customName,
+                      decoration: InputDecoration(
+                        labelText: ctx.tr('custom_room'),
+                      ),
+                      onChanged: (v) {
+                        room = v.trim();
+                        customName = room;
+                      },
+                      validator: (v) =>
+                          isCustomRoom && (v == null || v.trim().isEmpty)
+                          ? ctx.tr('err_empty_custom_room')
+                          : null,
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Text(l.choose_icon, style: type.titleSmall),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in _iconOptions.indexed)
+                        Builder(
+                          builder: (ctx) {
+                            final selected = icon == option.$2;
+                            final tone = _tone(c, option.$2);
+                            return Semantics(
+                              button: true,
+                              selected: selected,
+                              child: IconButton(
+                                tooltip: descriptions[option.$1],
+                                icon: Icon(_getIconData(option.$2), size: 22),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size.square(50),
+                                  foregroundColor: tone.ink,
+                                  backgroundColor: tone.fill,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(15),
+                                    side: BorderSide(
+                                      color: selected
+                                          ? c.accentPrimary
+                                          : c.borderSubtle,
+                                      width: selected ? 2 : 1,
+                                    ),
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    setModalState(() => icon = option.$2),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    key: const ValueKey('apply-relay'),
+                    label: ctx.tr(
+                      isEdit ? 'btn_update_device' : 'btn_add_device',
+                    ),
+                    icon: LucideIcons.check,
+                    onPressed: () {
+                      if (!mounted || ref.read(deviceMappingProvider)) return;
+                      if (formKey.currentState!.validate()) {
+                        // 1. Kiểm tra Device ID trùng
+                        bool exists = false;
+                        for (int i = 0; i < _tempDevices.length; i++) {
+                          if (i != index &&
+                              _tempDevices[i].id.trim().toLowerCase() ==
+                                  devId.trim().toLowerCase()) {
+                            exists = true;
+                            break;
+                          }
+                        }
+                        if (exists) {
+                          showZaloPayWarningDialog(
+                            context,
+                            title: context.tr('err_duplicate_dev_id'),
+                            message: l.mapping_dup_id_detail(devId),
+                            details: {l.uiTechID: devId},
+                          );
+                          return;
+                        }
+
+                        // 2. Kiểm tra trùng chân GPIO
+                        DeviceConfig? conflictingPinDev;
+                        for (int i = 0; i < _tempDevices.length; i++) {
+                          if (i != index && _tempDevices[i].pin == pin) {
+                            conflictingPinDev = _tempDevices[i];
+                            break;
+                          }
+                        }
+                        if (conflictingPinDev != null) {
+                          showZaloPayWarningDialog(
+                            context,
+                            title: context.tr('gpio_conflict_title'),
+                            message: l.mapping_gpio_in_use_detail(
+                              '$pin',
+                              conflictingPinDev.name,
+                              context.tr(conflictingPinDev.room),
+                            ),
+                            details: {
+                              'GPIO': '$pin',
+                              l.uiPinTaken: conflictingPinDev.name,
+                              l.room_hint: context.tr(conflictingPinDev.room),
+                            },
+                          );
+                          return;
+                        }
+
+                        // 3. Kiểm tra trùng tên thiết bị trong cùng 1 phòng
+                        DeviceConfig? conflictingNameDev;
+                        for (int i = 0; i < _tempDevices.length; i++) {
+                          if (i != index &&
+                              _tempDevices[i].room == room &&
+                              _tempDevices[i].name.trim().toLowerCase() ==
+                                  name.trim().toLowerCase()) {
+                            conflictingNameDev = _tempDevices[i];
+                            break;
+                          }
+                        }
+                        if (conflictingNameDev != null) {
+                          showZaloPayWarningDialog(
+                            context,
+                            title: context.tr('room_name_conflict_title'),
+                            message: l.mapping_room_name_exists_detail(
+                              context.tr(room),
+                              name,
+                            ),
+                            details: {
+                              l.room_hint: context.tr(room),
+                              l.uiNameTaken: name,
+                            },
+                          );
+                          return;
+                        }
+
+                        setState(() {
+                          final finalRoom =
+                              (isCustomRoom || !_roomOptions.contains(room))
+                              ? (customName.trim().isNotEmpty
+                                    ? customName.trim()
+                                    : room)
+                              : room;
+                          DeviceConfig newConfig = DeviceConfig(
+                            id: devId,
+                            pin: pin,
+                            room: finalRoom,
+                            name: name,
+                            icon: icon,
+                          );
+                          if (isEdit && index != null) {
+                            _tempDevices[index] = newConfig;
+                          } else {
+                            _tempDevices.add(newConfig);
+                          }
+                        });
+                        Navigator.pop(ctx);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _device(BuildContext context, int index, bool syncing) {
+    final dev = _tempDevices[index];
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final tone = _tone(c, dev.icon);
+    final mapped = dev.pin >= 0 && dev.id.trim().isNotEmpty;
+    final edit = syncing
+        ? null
+        : () => _showDeviceBottomSheet(editDevice: dev, index: index);
+    return ZenSurface(
+      key: ValueKey('relay-${dev.id}'),
+      onTap: edit,
+      padding: const EdgeInsets.fromLTRB(14, 14, 12, 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tone.fill,
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                child: SizedBox.square(
+                  dimension: 42,
+                  child: Icon(
+                    _getIconData(dev.icon),
+                    color: tone.ink,
+                    size: 21,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header Title with Icon (no duplicate drag handle)
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            gradient: zen.brandHero,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: zen.primary.withOpacity(0.28),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            isEdit
-                                ? LucideIcons.slidersHorizontal
-                                : LucideIcons.circlePlus,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isEdit
-                                    ? context.tr('edit_device_title')
-                                    : context.tr('add_device_title'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: textColor,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                context.tr('admin_mapping_subtitle'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    TextStyle(fontSize: 12, color: mutedColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Device ID
-                    Text(
-                      context.tr('device_id_label'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: mutedColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      initialValue: devId,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'monospace',
-                      ),
-                      decoration: zenGlassInputDecoration(
-                        ctx,
-                        hintText: 'relay_1',
-                        prefixIcon: LucideIcons.fingerprintPattern,
-                      ),
-                      onChanged: (val) => devId = val.trim(),
-                      validator: (val) => (val == null || val.trim().isEmpty)
-                          ? context.tr('err_empty_field')
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Device Name
-                    Text(
-                      context.tr('device_name_label'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: mutedColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      initialValue: name,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      decoration: zenGlassInputDecoration(
-                        ctx,
-                        hintText: context.tr('dev_name_hint'),
-                        prefixIcon: LucideIcons.tag,
-                      ),
-                      onChanged: (val) => name = val.trim(),
-                      validator: (val) => (val == null || val.trim().isEmpty)
-                          ? context.tr('err_empty_field')
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // GPIO Pin Input + Quick Suggestion Chips
-                    Text(
-                      context.tr('select_pin_label'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: mutedColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: pinController,
-                      keyboardType: TextInputType.number,
-                      style: TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'monospace',
-                      ),
-                      decoration: zenGlassInputDecoration(
-                        ctx,
-                        hintText: '2',
-                        prefixIcon: LucideIcons.cpu,
-                      ),
-                      onChanged: (val) {
-                        setModalState(() {
-                          pin = int.tryParse(val) ?? 0;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Quick GPIO Glass Pills (blurSigma: 0)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: _suggestedPins.map((p) {
-                          final isCurPin = pin == p;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ZenGlassPill(
-                              blurSigma: 0,
-                              isSelected: isCurPin,
-                              glowColor: zen.primary,
-                              borderRadius: 12,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 11, vertical: 6),
-                              onTap: () {
-                                setModalState(() {
-                                  pin = p;
-                                  pinController.text = p.toString();
-                                });
-                              },
-                              child: Text(
-                                p <= 7 ? 'P$p (I2C)' : 'GPIO $p',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontFamily: 'monospace',
-                                  fontWeight: isCurPin
-                                      ? FontWeight.bold
-                                      : FontWeight.w600,
-                                  color: isCurPin ? accentColor : mutedColor,
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Room Selector
-                    Text(
-                      context.tr('room_hint'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: mutedColor,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    InputDecorator(
-                      decoration: zenGlassInputDecoration(
-                        ctx,
-                        prefixIcon: LucideIcons.doorOpen,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 4),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: (isCustomRoom || !_roomOptions.contains(room))
-                              ? 'custom'
-                              : room,
-                          dropdownColor: isDark
-                              ? const Color(0xFF0E172A)
-                              : Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          style: TextStyle(
-                            color: textColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                          items: _roomOptions
-                              .map(
-                                (r) => DropdownMenuItem(
-                                  value: r,
-                                  child: Text(
-                                    r == 'custom'
-                                        ? '✨ ${context.tr('custom_room')}...'
-                                        : context.tr(r),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val == null) return;
-                            setModalState(() {
-                              if (val == 'custom') {
-                                isCustomRoom = true;
-                              } else {
-                                isCustomRoom = false;
-                                room = val;
-                              }
-                            });
-                          },
-                        ),
-                      ),
-                    ),
-                    if (isCustomRoom || !_roomOptions.contains(room)) ...[
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: customRoomController,
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        decoration: zenGlassInputDecoration(
-                          ctx,
-                          hintText: context.tr('custom_room_hint'),
-                          prefixIcon: LucideIcons.mapPinPen,
-                          accentColor: AppColors.amberGlow,
-                        ),
-                        onChanged: (val) => room = val.trim(),
-                        validator: (val) {
-                          if (isCustomRoom &&
-                              (val == null || val.trim().isEmpty)) {
-                            return context.tr('err_empty_custom_room');
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-
-                    // Icon Selector (blurSigma: 0 glass pills)
-                    Text(
-                      context.tr('choose_icon'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: mutedColor,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 66,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        itemCount: _iconOptions.length,
-                        itemBuilder: (context, i) {
-                          final String icName = _iconOptions[i];
-                          final bool isSelected = icon == icName;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: ZenGlassPill(
-                              blurSigma: 0,
-                              borderRadius: 18,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 18, vertical: 14),
-                              isSelected: isSelected,
-                              glowColor: zen.primary,
-                              customGradient: isSelected ? zen.brandHero : null,
-                              onTap: () => setModalState(() => icon = icName),
-                              child: Icon(
-                                _getIconData(icName),
-                                color: isSelected ? Colors.white : mutedColor,
-                                size: 25,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 26),
-
-                    // Submit Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ZenGlassButton(
-                        label: isEdit
-                            ? context.tr('btn_update_device')
-                            : context.tr('btn_add_device'),
-                        icon: isEdit
-                            ? LucideIcons.circleCheck
-                            : LucideIcons.circlePlus,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 16),
-                        onPressed: () {
-                          if (formKey.currentState!.validate()) {
-                            // 1. Kiểm tra Device ID trùng
-                            bool exists = false;
-                            for (int i = 0; i < _tempDevices.length; i++) {
-                              if (i != index &&
-                                  _tempDevices[i].id.trim().toLowerCase() ==
-                                      devId.trim().toLowerCase()) {
-                                exists = true;
-                                break;
-                              }
-                            }
-                            if (exists) {
-                              showZaloPayWarningDialog(
-                                context,
-                                title: context.tr('err_duplicate_dev_id'),
-                                message:
-                                    'Mã ID "$devId" đã được sử dụng cho một thiết bị khác. Vui lòng chọn mã ID khác.',
-                                details: {'Mã nhập vào': devId},
-                              );
-                              return;
-                            }
-
-                            // 2. Kiểm tra trùng chân GPIO
-                            DeviceConfig? conflictingPinDev;
-                            for (int i = 0; i < _tempDevices.length; i++) {
-                              if (i != index && _tempDevices[i].pin == pin) {
-                                conflictingPinDev = _tempDevices[i];
-                                break;
-                              }
-                            }
-                            if (conflictingPinDev != null) {
-                              showZaloPayWarningDialog(
-                                context,
-                                title: context.tr('gpio_conflict_title'),
-                                message:
-                                    'Chân GPIO $pin đã được sử dụng cho thiết bị "${conflictingPinDev.name}" (${context.tr(conflictingPinDev.room)}). Vui lòng chọn chân GPIO khác!',
-                                details: {
-                                  'Chân GPIO': '$pin',
-                                  'Đang sử dụng bởi': conflictingPinDev.name,
-                                  'Phòng': context.tr(conflictingPinDev.room),
-                                },
-                              );
-                              return;
-                            }
-
-                            // 3. Kiểm tra trùng tên thiết bị trong cùng 1 phòng
-                            DeviceConfig? conflictingNameDev;
-                            for (int i = 0; i < _tempDevices.length; i++) {
-                              if (i != index &&
-                                  _tempDevices[i].room == room &&
-                                  _tempDevices[i].name.trim().toLowerCase() ==
-                                      name.trim().toLowerCase()) {
-                                conflictingNameDev = _tempDevices[i];
-                                break;
-                              }
-                            }
-                            if (conflictingNameDev != null) {
-                              showZaloPayWarningDialog(
-                                context,
-                                title: context.tr('room_name_conflict_title'),
-                                message:
-                                    'Trong "${context.tr(room)}" đã có thiết bị mang tên "$name". Vui lòng đặt tên khác để dễ phân biệt khi điều khiển!',
-                                details: {
-                                  'Khu vực': context.tr(room),
-                                  'Tên trùng': name,
-                                },
-                              );
-                              return;
-                            }
-
-                            setState(() {
-                              final finalRoom = (isCustomRoom ||
-                                      !_roomOptions.contains(room))
-                                  ? (customRoomController.text
-                                          .trim()
-                                          .isNotEmpty
-                                      ? customRoomController.text.trim()
-                                      : room)
-                                  : room;
-                              DeviceConfig newConfig = DeviceConfig(
-                                id: devId,
-                                pin: pin,
-                                room: finalRoom,
-                                name: name,
-                                icon: icon,
-                              );
-                              if (isEdit && index != null) {
-                                _tempDevices[index] = newConfig;
-                              } else {
-                                _tempDevices.add(newConfig);
-                              }
-                            });
-                            Navigator.pop(ctx);
-                          }
-                        },
-                      ),
-                    ),
+                    Text(dev.name, style: type.titleMedium),
+                    const SizedBox(height: 3),
+                    Text(context.tr(dev.room), style: type.bodySmall),
                   ],
                 ),
               ),
-            );
-          },
-        );
-      },
+              IconButton(
+                tooltip: context.tr('edit_device_title'),
+                icon: const Icon(LucideIcons.pencil, size: 18),
+                onPressed: edit,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              StatusBadge(
+                label: mapped ? 'GPIO ${dev.pin}' : context.l10n.uiRelayUnknown,
+                icon: LucideIcons.cpu,
+                tone: mapped ? c.plug : c.warning,
+              ),
+              Text(dev.id, style: type.bodySmall!.tabular),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DestructiveButton(
+              key: ValueKey('remove-${dev.id}'),
+              label: context.tr('btn_delete'),
+              icon: LucideIcons.trash2,
+              expand: false,
+              compact: true,
+              tonal: true,
+              onPressed: syncing ? null : () => _showDeleteConfirmDialog(index),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
     final activeConfig = ref.watch(homeConfigProvider).activeConfig;
     final bool isEspOnline = ref.watch(espOnlineStateProvider);
     final bool isSyncing = ref.watch(deviceMappingProvider);
 
-    final bool isUnlinked = activeConfig.macAddress == 'unknown_mac' ||
+    final bool isUnlinked =
+        activeConfig.macAddress == 'unknown_mac' ||
         activeConfig.macAddress.isEmpty ||
         activeConfig.macAddress == 'unknown';
 
     final String statusText = isUnlinked
         ? context.tr('status_unlinked')
         : (isEspOnline ? context.tr('online') : context.tr('offline'));
+    final hasUnsavedChanges = _changed(activeConfig.devices);
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    void sort() {
+      setState(() {
+        _tempDevices.sort((a, b) {
+          int roomCompare = context.tr(a.room).compareTo(context.tr(b.room));
+          if (roomCompare != 0) return roomCompare;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+      });
+      showFloatingToast(
+        context,
+        context.tr('toast_success'),
+        context.tr('sorted_devices_success'),
+      );
+    }
 
-    final Color statusColor = isUnlinked
-        ? AppColors.amberGlow
-        : (isEspOnline ? AppColors.emeraldGlow : Colors.grey.shade400);
+    void add() {
+      final currentConfig = ref.read(homeConfigProvider).activeConfig;
+      if (currentConfig.macAddress == 'unknown_mac' ||
+          currentConfig.macAddress.isEmpty ||
+          currentConfig.macAddress == 'unknown') {
+        showFloatingToast(
+          context,
+          context.tr('error'),
+          context.tr('err_link_esp_first'),
+          isError: true,
+        );
+        return;
+      }
+      _showDeviceBottomSheet();
+    }
 
-    final bool hasUnsavedChanges =
-        jsonEncode(_tempDevices.map((e) => e.toJson()).toList()) !=
-            jsonEncode(activeConfig.devices.map((e) => e.toJson()).toList());
-
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-    final accentColor = isDark ? zen.primaryAccent : zen.primary;
+    Future<void> refresh() async {
+      if (isSyncing) return;
+      if (hasUnsavedChanges && !await _confirmDiscard()) return;
+      if (!mounted) return;
+      await ref.read(homeConfigProvider).syncFromFirestore();
+      if (!mounted) return;
+      final activeConfig = ref.read(homeConfigProvider).activeConfig;
+      if (mounted) {
+        setState(() {
+          _tempDevices = activeConfig.devices
+              .map((e) => DeviceConfig.fromJson(e.toJson()))
+              .toList();
+        });
+      }
+    }
 
     return PopScope(
-      canPop: !hasUnsavedChanges,
+      canPop: !hasUnsavedChanges && !isSyncing,
       onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
-        bool? confirm = await showZenGlassDialog<bool>(
-          context: context,
-          accentColor: zen.danger,
-          builder: (ctx) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: zen.danger.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: zen.danger.withOpacity(0.32)),
-                    ),
-                    child: Icon(LucideIcons.triangleAlert,
-                        color: zen.danger, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      context.tr('unsaved_changes_device_title'),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        color: textColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                context.tr('unsaved_changes_device_desc'),
-                style: TextStyle(color: mutedColor, fontSize: 14, height: 1.45),
-              ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                    child: ZenGlassButton(
-                      label: context.tr('cancel'),
-                      isPrimary: false,
-                      onPressed: () => Navigator.pop(ctx, false),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ZenGlassButton(
-                      label: context.tr('confirm'),
-                      isDanger: true,
-                      onPressed: () => Navigator.pop(ctx, true),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-        if (confirm == true && context.mounted) {
-          Navigator.pop(context);
-        }
+        if (didPop || isSyncing) return;
+        if (await _confirmDiscard() && context.mounted) Navigator.pop(context);
       },
-      child: ZenGlassScaffold(
-        appBar: ZenGlassAppBar(
-          onBack: () => Navigator.maybePop(context),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+      child: Scaffold(
+        backgroundColor: c.canvas,
+        body: SafeArea(
+          child: Column(
             children: [
-              Text(
-                context.tr('admin_mapping_title'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16.5,
-                  color: textColor,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              Text(
-                context.tr('admin_mapping_subtitle'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: mutedColor),
-              ),
-            ],
-          ),
-          actions: [
-            // Sort Button
-            ZenGlassIconButton(
-              blurSigma: 0,
-              size: 38,
-              iconSize: 19,
-              borderRadius: 12,
-              icon: LucideIcons.arrowDownAZ,
-              iconColor: accentColor,
-              tooltip: context.tr('sort_devices'),
-              onTap: () {
-                setState(() {
-                  _tempDevices.sort((a, b) {
-                    int roomCompare =
-                        context.tr(a.room).compareTo(context.tr(b.room));
-                    if (roomCompare != 0) return roomCompare;
-                    return a.name
-                        .toLowerCase()
-                        .compareTo(b.name.toLowerCase());
-                  });
-                });
-                showFloatingToast(
-                  context,
-                  context.tr('toast_success'),
-                  context.tr('sorted_devices_success'),
-                );
-              },
-            ),
-            const SizedBox(width: 8),
-
-            // Save / Sync Button
-            ZenGlassButton(
-              label: context.tr('btn_save'),
-              icon: LucideIcons.cloudUpload,
-              isLoading: isSyncing,
-              borderRadius: 12,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              onPressed: isSyncing ? null : _saveMapping,
-            ),
-          ],
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        floatingActionButton: IntrinsicWidth(
-          child: ZenGlassButton(
-            label: context.tr('btn_add_device'),
-            icon: LucideIcons.plus,
-            borderRadius: 22,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            onPressed: () {
-              final currentConfig = ref.read(homeConfigProvider).activeConfig;
-              if (currentConfig.macAddress == 'unknown_mac' ||
-                  currentConfig.macAddress.isEmpty ||
-                  currentConfig.macAddress == 'unknown') {
-                showFloatingToast(
-                  context,
-                  context.tr('error'),
-                  context.tr('err_link_esp_first'),
-                  isError: true,
-                );
-                return;
-              }
-              _showDeviceBottomSheet();
-            },
-          ),
-        ),
-        body: RefreshIndicator(
-          color: zen.primary,
-          onRefresh: () async {
-            await ref.read(homeConfigProvider).syncFromFirestore();
-            final activeConfig = ref.read(homeConfigProvider).activeConfig;
-            if (mounted) {
-              setState(() {
-                _tempDevices = activeConfig.devices
-                    .map((e) => DeviceConfig.fromJson(e.toJson()))
-                    .toList();
-              });
-            }
-          },
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              // ESP32 Status Card (Liquid Glass 2.0)
-              ZenGlassCard(
-                padding: const EdgeInsets.all(18),
-                blurSigma: 16,
-                isActive: !isUnlinked && isEspOnline,
-                glowColor: statusColor,
-                child: Column(
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(8, 2, 12, 6),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                statusColor.withOpacity(0.22),
-                                statusColor.withOpacity(0.06),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                                color: statusColor.withOpacity(0.35)),
-                          ),
-                          child: Icon(LucideIcons.router,
-                              size: 26, color: statusColor),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      context.tr('esp32_hub'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                        color: textColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: statusColor,
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: statusColor.withOpacity(0.8),
-                                          blurRadius: 6,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Icon(LucideIcons.fingerprintPattern,
-                                      size: 14, color: mutedColor),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      isUnlinked
-                                          ? context.tr('status_unlinked')
-                                          : activeConfig.macAddress,
-                                      style: TextStyle(
-                                        color: mutedColor,
-                                        fontSize: 12,
-                                        fontFamily: 'monospace',
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        // Status Glass Pill
-                        ZenGlassPill(
-                          blurSigma: 0,
-                          isSelected: true,
-                          glowColor: statusColor,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: statusColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                statusText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: statusColor,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (isUnlinked) ...[
-                      const SizedBox(height: 14),
-                      ZenLiquidGlass(
-                        blurSigma: 0,
-                        borderRadius: 14,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        surfaceColor: AppColors.amberGlow
-                            .withOpacity(isDark ? 0.12 : 0.08),
-                        glowColor: AppColors.amberGlow,
-                        child: Row(
+                    const BackButton(),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Icon(LucideIcons.info,
-                                color: AppColors.amberGlow, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                context.tr('err_link_esp_first'),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark
-                                      ? Colors.amber.shade200
-                                      : Colors.amber.shade900,
-                                ),
+                            Text(l.admin_mapping_title, style: type.titleLarge),
+                            if (hasUnsavedChanges)
+                              StatusBadge(
+                                label: l.uiDraft,
+                                icon: LucideIcons.pencil,
+                                tone: c.pending,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            ZenGlassButton(
-                              label: context.tr('btn_link_hub_now'),
-                              accentColor: AppColors.amberGlow,
-                              borderRadius: 11,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => const WifiSetupScreen()),
-                                );
-                              },
-                            ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
+                    IconButton(
+                      tooltip: context.tr('sort_devices'),
+                      onPressed: isSyncing ? null : sort,
+                      icon: const Icon(LucideIcons.arrowDownAZ, size: 20),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-
-              // Section Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          gradient: zen.brandHero,
-                          borderRadius: BorderRadius.circular(4),
+              Expanded(
+                child: RefreshIndicator(
+                  color: c.accentPrimary,
+                  onRefresh: refresh,
+                  child: CustomScrollView(
+                    key: const PageStorageKey('relay-list'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  StatusBadge(
+                                    label: isUnlinked
+                                        ? 'Hub · $statusText'
+                                        : 'MQTT · $statusText',
+                                    dot: true,
+                                    tone: isUnlinked
+                                        ? c.warning
+                                        : isEspOnline
+                                        ? c.lan
+                                        : c.offline,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              AdminWarningBanner(
+                                title: l.uiWiringTitle,
+                                message: l.uiWiringBody,
+                              ),
+                              if (isUnlinked) ...[
+                                const SizedBox(height: 12),
+                                OfflineBanner(
+                                  unlinked: true,
+                                  title: context.tr('status_unlinked'),
+                                  message: context.tr('err_link_esp_first'),
+                                  label: context.tr('btn_link_hub_now'),
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const WifiSetupScreen(),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              SectionHeader(
+                                title: l.relay_device_title,
+                                count: '${_tempDevices.length}',
+                              ),
+                              const SizedBox(height: 6),
+                              if (_tempDevices.isEmpty)
+                                EmptyState(
+                                  title: l.device_empty_list,
+                                  message: l.device_empty_desc,
+                                  icon: LucideIcons.circuitBoard,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        context.tr('relay_device_title'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          color: textColor,
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                        sliver: SliverList.builder(
+                          itemCount: _tempDevices.length,
+                          itemBuilder: (context, index) =>
+                              _device(context, index, isSyncing),
                         ),
-                      ),
-                    ],
-                  ),
-                  ZenGlassPill(
-                    blurSigma: 0,
-                    isSelected: true,
-                    glowColor: zen.primary,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                    child: Text(
-                      context
-                          .tr('device_count_label')
-                          .replaceAll('{count}', _tempDevices.length.toString()),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: accentColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Device List
-              if (_tempDevices.isEmpty) ...[
-                ZenGlassCard(
-                  margin: const EdgeInsets.only(top: 24),
-                  padding: const EdgeInsets.all(28),
-                  blurSigma: 16,
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: zen.primary.withOpacity(0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(LucideIcons.monitorSmartphone,
-                            size: 46, color: accentColor),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        context.tr('device_empty_list'),
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        context.tr('device_empty_desc'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, color: mutedColor),
-                      ),
-                      const SizedBox(height: 20),
-                      ZenGlassButton(
-                        label: context.tr('btn_add_device'),
-                        icon: LucideIcons.plus,
-                        onPressed: () {
-                          if (isUnlinked) {
-                            showFloatingToast(
-                              context,
-                              context.tr('error'),
-                              context.tr('err_link_esp_first'),
-                              isError: true,
-                            );
-                            return;
-                          }
-                          _showDeviceBottomSheet();
-                        },
                       ),
                     ],
                   ),
                 ),
-              ] else ...[
-                for (int index = 0; index < _tempDevices.length; index++)
-                  Builder(builder: (context) {
-                    final dev = _tempDevices[index];
-                    final bool isMapped =
-                        dev.pin >= 0 && dev.id.trim().isNotEmpty;
-
-                    return ZenGlassCard(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      isActive: isMapped,
-                      blurSigma: 12,
-                      onTap: () =>
-                          _showDeviceBottomSheet(editDevice: dev, index: index),
-                      child: Row(
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.dock,
+                  border: Border(top: BorderSide(color: c.borderDock)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final create = OutlinedButton.icon(
+                        key: const ValueKey('add-relay'),
+                        onPressed: isSyncing ? null : add,
+                        icon: const Icon(LucideIcons.plus, size: 18),
+                        label: Text(
+                          l.btn_add_device,
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                      final save = PrimaryButton(
+                        key: const ValueKey('save-mapping'),
+                        label: context.tr('btn_save'),
+                        icon: LucideIcons.check,
+                        isLoading: isSyncing,
+                        onPressed: isSyncing ? null : _saveMapping,
+                      );
+                      if (box.maxWidth <
+                          MediaQuery.textScalerOf(context).scale(281)) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [create, const SizedBox(height: 8), save],
+                        );
+                      }
+                      return Row(
                         children: [
-                          // Squircle Glass Icon Container
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  zen.primary.withOpacity(isDark ? 0.24 : 0.16),
-                                  zen.primaryLight
-                                      .withOpacity(isDark ? 0.10 : 0.06),
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                  color: accentColor.withOpacity(0.32)),
-                            ),
-                            child: Icon(
-                              _getIconData(dev.icon),
-                              size: 26,
-                              color: accentColor,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-
-                          // Device Details & Glass Pills
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  dev.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                    color: textColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 7),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 5,
-                                  children: [
-                                    // Room Glass Pill
-                                    ZenGlassPill(
-                                      blurSigma: 0,
-                                      borderRadius: 10,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(LucideIcons.doorOpen,
-                                              size: 11, color: mutedColor),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            child: Text(
-                                              context.tr(dev.room),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10.5,
-                                                color: mutedColor,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    // GPIO Pin Glass Pill
-                                    ZenGlassPill(
-                                      blurSigma: 0,
-                                      isSelected: true,
-                                      glowColor: zen.primary,
-                                      borderRadius: 10,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      child: Text(
-                                        dev.pin <= 7
-                                            ? 'P${dev.pin} (I2C)'
-                                            : 'GPIO ${dev.pin}',
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          color: accentColor,
-                                          fontWeight: FontWeight.bold,
-                                          fontFamily: 'monospace',
-                                        ),
-                                      ),
-                                    ),
-
-                                    // ID Glass Pill
-                                    ZenGlassPill(
-                                      blurSigma: 0,
-                                      borderRadius: 10,
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 7, vertical: 3),
-                                      child: Text(
-                                        dev.id,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: mutedColor,
-                                          fontFamily: 'monospace',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(width: 6),
-
-                          // Edit Glass IconButton
-                          ZenGlassIconButton(
-                            blurSigma: 0,
-                            size: 38,
-                            iconSize: 18,
-                            borderRadius: 12,
-                            icon: LucideIcons.pencil,
-                            iconColor: accentColor,
-                            tooltip: context.tr('edit_device_title'),
-                            onTap: () => _showDeviceBottomSheet(
-                                editDevice: dev, index: index),
-                          ),
-                          const SizedBox(width: 6),
-
-                          // Delete Glass IconButton
-                          ZenGlassIconButton(
-                            blurSigma: 0,
-                            size: 38,
-                            iconSize: 18,
-                            borderRadius: 12,
-                            icon: LucideIcons.trash2,
-                            iconColor: zen.danger,
-                            glowColor: zen.danger,
-                            tooltip: context.tr('btn_delete'),
-                            onTap: () => _showDeleteConfirmDialog(index),
-                          ),
+                          Expanded(flex: 3, child: create),
+                          const SizedBox(width: 12),
+                          Expanded(flex: 2, child: save),
                         ],
-                      ),
-                    );
-                  }),
-              ],
-              const SizedBox(height: 88),
+                      );
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),

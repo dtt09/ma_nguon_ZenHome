@@ -11,7 +11,7 @@ import 'package:zenhome_app/core/theme/app_theme.dart';
 import 'package:zenhome_app/core/utils/helpers.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 Future<void> showBugReportDialog(BuildContext context) =>
     BugReportDialog.show(context);
@@ -20,14 +20,7 @@ class BugReportDialog extends StatefulWidget {
   const BugReportDialog({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showZenGlassBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      padBottomForKeyboard: true,
-      showHandle: true,
-      maxHeightFactor: 0.90,
-      builder: (_) => const BugReportDialog(),
-    );
+    return AppSheet.show<void>(context, (_) => const BugReportDialog());
   }
 
   @override
@@ -68,21 +61,6 @@ class _BugReportDialogState extends State<BugReportDialog> {
     },
   ];
 
-  Color _categoryColor(ZenThemeColorsExtension zen, String id) {
-    switch (id) {
-      case 'ui':
-        return zen.primary;
-      case 'mqtt':
-        return zen.warning;
-      case 'device':
-        return zen.info;
-      case 'automation':
-        return zen.success;
-      default:
-        return zen.offline;
-    }
-  }
-
   @override
   void dispose() {
     _titleController.dispose();
@@ -90,35 +68,18 @@ class _BugReportDialogState extends State<BugReportDialog> {
     super.dispose();
   }
 
+  final _form = GlobalKey<FormState>();
   Future<void> _submitReport() async {
+    if (_isSubmitting || !_form.currentState!.validate()) return;
     final title = _titleController.text.trim();
     final desc = _descController.text.trim();
-
-    if (title.isEmpty) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('bug_report_err_empty_title'),
-        isError: true,
-      );
-      return;
-    }
-    if (desc.isEmpty) {
-      showFloatingToast(
-        context,
-        context.tr('error'),
-        context.tr('bug_report_err_empty_desc'),
-        isError: true,
-      );
-      return;
-    }
 
     final defaultDeviceModel = context.tr('bug_report_device_mobile');
     final defaultAuthorName = context.tr('bug_report_user_zenhome');
     final successTitle = context.tr('toast_success');
     final successMsg = context.tr('bug_report_success_msg');
     final errTitle = context.tr('error');
-    final errPrefix = context.tr('bug_report_send_failed');
+    final errPrefix = context.l10n.uiReportError;
 
     setState(() => _isSubmitting = true);
     HapticFeedback.lightImpact();
@@ -151,7 +112,8 @@ class _BugReportDialogState extends State<BugReportDialog> {
 
       final reportData = {
         'userId': user?.uid ?? 'guest',
-        'authorName': user?.displayName ??
+        'authorName':
+            user?.displayName ??
             (contact.isNotEmpty ? contact : defaultAuthorName),
         'contactInfo': contact,
         'category': _selectedCategory,
@@ -164,15 +126,15 @@ class _BugReportDialogState extends State<BugReportDialog> {
         'createdAt': FieldValue.serverTimestamp(),
       };
 
-      await FirebaseFirestore.instance.collection('bug_reports').add(reportData);
+      await FirebaseFirestore.instance
+          .collection('bug_reports')
+          .add(reportData);
 
       if (user != null && user.uid.isNotEmpty) {
         try {
           final primary = await HomeAccessService.findPrimary(user.uid);
           if (primary != null) {
-            await primary.reference
-                .collection('bug_reports')
-                .add(reportData);
+            await primary.reference.collection('bug_reports').add(reportData);
           }
         } catch (_) {}
       }
@@ -182,7 +144,7 @@ class _BugReportDialogState extends State<BugReportDialog> {
       showFloatingToast(context, successTitle, successMsg);
     } catch (e) {
       if (!mounted) return;
-      showFloatingToast(context, errTitle, '$errPrefix $e', isError: true);
+      showFloatingToast(context, errTitle, errPrefix, isError: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -190,226 +152,100 @@ class _BugReportDialogState extends State<BugReportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
-
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    return AppSheet(
+      title: l.bug_report_modal_title,
+      subtitle: l.bug_report_modal_subtitle,
+      icon: LucideIcons.messageSquare,
+      child: Form(
+        key: _form,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Text(l.bug_report_category_label, style: type.titleSmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                ZenLiquidGlass.lightweight(
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
-                  glowColor: zen.primary,
-                  surfaceColor:
-                      zen.primary.withValues(alpha: isDark ? 0.18 : 0.12),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    LucideIcons.bug,
-                    color: isDark ? zen.primaryAccent : zen.primary,
-                    size: 24,
+                for (final cat in _categories)
+                  ChoiceChip(
+                    avatar: Icon(
+                      cat['icon'] as IconData,
+                      size: 16,
+                      color: cat['id'] == _selectedCategory
+                          ? c.accentOnSoft
+                          : c.textMuted,
+                    ),
+                    label: Text(context.tr(cat['labelKey'] as String)),
+                    selected: cat['id'] == _selectedCategory,
+                    showCheckmark: false,
+                    onSelected: _isSubmitting
+                        ? null
+                        : (_) {
+                            HapticFeedback.selectionClick();
+                            setState(
+                              () => _selectedCategory = cat['id'] as String,
+                            );
+                          },
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.tr('bug_report_modal_title'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.tr('bug_report_modal_subtitle'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: mutedColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ZenGlassIconButton.lightweight(
-                  icon: LucideIcons.x,
-                  size: 36,
-                  iconSize: 18,
-                  onTap: () => Navigator.pop(context),
-                ),
               ],
             ),
-            const SizedBox(height: 20),
-            Text(
-              context.tr('bug_report_category_label'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _categories.map((cat) {
-                  final String id = cat['id'] as String;
-                  final isSelected = _selectedCategory == id;
-                  final Color catColor = _categoryColor(zen, id);
-
-                  return ZenGlassPill.lightweight(
-                    isSelected: isSelected,
-                    glowColor: catColor,
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8.5,
-                    ),
-                    borderRadius: 16,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedCategory = id);
-                    },
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          cat['icon'] as IconData,
-                          size: 16,
-                          color: isSelected ? catColor : mutedColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          context.tr(cat['labelKey'] as String),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected
-                                ? (isDark ? Colors.white : catColor)
-                                : textColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              context.tr('bug_report_title_label'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
+            const SizedBox(height: 16),
+            TextFormField(
+              enabled: !_isSubmitting,
               controller: _titleController,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: textColor,
-              ),
-              decoration: zenGlassInputDecoration(
-                context,
-                hintText: context.tr('bug_report_title_hint'),
-                prefixIcon: LucideIcons.alignLeft,
+              textInputAction: TextInputAction.next,
+              validator: (v) => (v?.trim().isEmpty ?? true)
+                  ? l.bug_report_err_empty_title
+                  : null,
+              decoration: InputDecoration(
+                labelText: l.bug_report_title_label,
+                hintText: l.bug_report_title_hint,
+                errorMaxLines: 4,
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              context.tr('bug_report_desc_label'),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: textColor,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
+            TextFormField(
+              enabled: !_isSubmitting,
               controller: _descController,
-              maxLines: 4,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.4,
-                color: textColor,
-              ),
-              decoration: zenGlassInputDecoration(
-                context,
-                hintText: context.tr('bug_report_desc_hint'),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
+              minLines: 4,
+              maxLines: 8,
+              textInputAction: TextInputAction.newline,
+              keyboardType: TextInputType.multiline,
+              validator: (v) => (v?.trim().isEmpty ?? true)
+                  ? l.bug_report_err_empty_desc
+                  : null,
+              decoration: InputDecoration(
+                labelText: l.bug_report_desc_label,
+                alignLabelWithHint: true,
+                hintText: l.bug_report_desc_hint,
+                hintMaxLines: 5,
+                errorMaxLines: 4,
               ),
             ),
             const SizedBox(height: 14),
-            ZenLiquidGlass.lightweight(
-              borderRadius: 14,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              surfaceColor: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.white.withValues(alpha: 0.55),
-              child: Row(
-                children: [
-                  Icon(
-                    LucideIcons.info,
-                    size: 16,
-                    color: isDark ? zen.primaryAccent : zen.primary,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(LucideIcons.info, size: 18, color: c.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.bug_report_auto_attach_hint,
+                    style: type.bodySmall,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      context.tr('bug_report_auto_attach_hint'),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        color: mutedColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ZenGlassButton.lightweight(
-                label: context.tr('bug_report_btn_submit'),
-                icon: LucideIcons.send,
-                isPrimary: true,
-                isLoading: _isSubmitting,
-                maxLines: 2,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 15,
                 ),
-                onPressed: _isSubmitting ? null : _submitReport,
-              ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: l.bug_report_btn_submit,
+              icon: LucideIcons.send,
+              isLoading: _isSubmitting,
+              onPressed: _submitReport,
             ),
           ],
         ),

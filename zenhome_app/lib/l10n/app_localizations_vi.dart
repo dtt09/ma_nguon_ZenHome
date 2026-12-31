@@ -380,10 +380,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get schedule_empty => 'Chưa có lịch trình nào';
 
   @override
-  String get schedule_add => 'Thêm lịch hoạt động';
+  String get schedule_add => 'Thêm lịch trình';
 
   @override
-  String get schedule_edit => 'Chỉnh sửa Lịch trình';
+  String get schedule_edit => 'Sửa lịch trình';
 
   @override
   String get schedule_turn_on => 'BẬT LÚC';
@@ -395,10 +395,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get schedule_repeat => 'Lặp lại theo ngày';
 
   @override
-  String get schedule_save => 'Lưu Lịch Trình';
+  String get schedule_save => 'Lưu lịch trình';
 
   @override
-  String get err_select_day => '⚠️ Phải chọn ít nhất 1 ngày!';
+  String get err_select_day => 'Chọn ít nhất một ngày lặp lại.';
 
   @override
   String get err_conflict => '⚠️ Xung đột trùng thời gian!';
@@ -533,28 +533,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_retry => 'Thử lại ngay';
 
   @override
-  String get admin_login_title => 'Khu Vực Kỹ Thuật';
+  String get admin_login_title => 'Khu vực kỹ thuật';
 
   @override
-  String get admin_login_desc => 'Vui lòng nhập mật khẩu quản trị';
+  String get admin_login_desc => 'Nhập mật khẩu quản trị Hub';
 
   @override
   String get password => 'Mật khẩu';
 
   @override
-  String get admin_pass_incorrect => 'Sai mật khẩu!';
+  String get admin_pass_incorrect => 'Mật khẩu chưa đúng. Kiểm tra và thử lại.';
 
   @override
   String get btn_confirm => 'Xác nhận';
 
   @override
-  String get admin_mapping_title => 'Admin: Quản lý Relay';
+  String get admin_mapping_title => 'Quản lý rơ-le';
 
   @override
   String get tooltip_save_sync => 'Lưu & Đồng bộ';
 
   @override
-  String get btn_add_device => 'Thêm thiết bị mới';
+  String get btn_add_device => 'Thêm thiết bị';
 
   @override
   String get edit_relay => 'Sửa thông số Relay';
@@ -575,7 +575,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get room_hint => 'Thuộc phòng';
 
   @override
-  String get choose_icon => 'Chọn Biểu tượng:';
+  String get choose_icon => 'Chọn biểu tượng';
 
   @override
   String get btn_update => 'Cập nhật';
@@ -603,7 +603,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get wifi_ssid_hint => 'Nhập chính xác tên WiFi';
 
   @override
-  String get wifi_pass => 'Mật khẩu WiFi';
+  String get wifi_pass => 'Mật khẩu Wi-Fi';
 
   @override
   String get wifi_pass_hint => 'Bỏ trống nếu WiFi không có pass';
@@ -612,7 +612,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get admin_pass_opt => 'Mật khẩu kỹ thuật (Tùy chọn)';
 
   @override
-  String get admin_pass_hint => 'Nhập pass để sửa mạch sau này';
+  String get admin_pass_hint => 'Nhập mật khẩu quản trị';
 
   @override
   String get confirm_admin_pass => 'Xác nhận mật khẩu kỹ thuật';
@@ -630,19 +630,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get btn_pump_config => 'Bơm cấu hình vào thiết bị';
 
   @override
-  String get add_new_member => 'Thêm thành viên mới:';
+  String get add_new_member => 'Thêm thành viên mới';
 
   @override
   String get email_receiver_hint => 'Nhập Email người nhận';
 
   @override
-  String get linked_list => 'Danh sách đang liên kết:';
+  String get linked_list => 'Danh sách đang liên kết';
 
   @override
   String get empty_member => 'Chưa có thành viên nào.';
 
   @override
-  String get new_invite => 'Lời mời vào nhà (Mới):';
+  String get new_invite => 'Lời mời vào nhà';
 
   @override
   String get invite_desc => 'Mời bạn quản lý nhà chung';
@@ -1221,13 +1221,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get co_owner => 'Phó chủ nhà';
+  String get co_owner => 'Đồng sở hữu';
 
   @override
   String get member_role => 'Thành viên';
 
   @override
-  String get username_member => 'Username (Thành viên)';
+  String get username_member => 'Tên đăng nhập hoặc email';
 
   @override
   String get err_no_permission_scene =>
@@ -1459,7 +1459,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tooltip_permission => 'Phân quyền';
 
   @override
-  String get btn_kick => 'Trực xuất';
+  String get btn_kick => 'Gỡ thành viên';
 
   @override
   String get err_empty_admin_pass => 'Vui lòng nhập Mật khẩu quản trị';
@@ -1596,7 +1596,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get app_version_title => 'PHIÊN BẢN & CẬP NHẬT';
 
   @override
-  String get check_for_updates => 'Kiểm tra bản cập nhật mới';
+  String get check_for_updates => 'Kiểm tra cập nhật';
 
   @override
   String get btn_check => 'Kiểm tra';
@@ -1797,7 +1797,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get admin_mapping_subtitle =>
-      'Cấu hình chân Relay và ghép nối phòng cho các thiết bị';
+      'Gán thiết bị vào phòng và chọn chân điều khiển.';
 
   @override
   String get sort_devices => 'Sắp xếp thiết bị';
@@ -1815,7 +1815,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get device_empty_desc =>
-      'Nhấn nút + bên dưới để gán thiết bị Relay đầu tiên cho ngôi nhà của bạn.';
+      'Thêm thiết bị đầu tiên để gán phòng và chân điều khiển.';
 
   @override
   String get btn_update_device => 'Cập nhật thiết bị';
@@ -1824,23 +1824,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get edit_device_title => 'Chỉnh sửa thiết bị';
 
   @override
-  String get add_device_title => 'Thêm thiết bị Relay';
+  String get add_device_title => 'Thêm thiết bị';
 
   @override
-  String get device_name_label => 'Tên thiết bị (VD: Đèn trần)';
+  String get device_name_label => 'Tên thiết bị';
 
   @override
-  String get device_id_label => 'Mã định danh (Device ID)';
+  String get device_id_label => 'Mã thiết bị';
 
   @override
-  String get select_pin_label => 'Chân GPIO Relay (PIN)';
+  String get select_pin_label => 'Chân điều khiển rơ-le';
 
   @override
-  String get unsaved_changes_device_title => 'Lưu thay đổi thiết bị?';
+  String get unsaved_changes_device_title => 'Bỏ thay đổi chưa lưu?';
 
   @override
   String get unsaved_changes_device_desc =>
-      'Bạn có thay đổi cấu hình thiết bị chưa được lưu lên hệ thống. Bạn có muốn lưu lại không?';
+      'Nếu thoát bây giờ, các thay đổi về phòng, thiết bị và chân điều khiển sẽ bị mất.';
 
   @override
   String get confirm_delete_device_title => 'Xóa thiết bị';
@@ -2037,11 +2037,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bug_report_category_other => 'Khác';
 
   @override
-  String get bug_report_err_empty_title => 'Vui lòng nhập tóm tắt tiêu đề lỗi!';
+  String get bug_report_err_empty_title => 'Nhập tiêu đề cho báo cáo.';
 
   @override
-  String get bug_report_err_empty_desc =>
-      'Vui lòng mô tả chi tiết sự cố bạn gặp phải!';
+  String get bug_report_err_empty_desc => 'Mô tả sự cố bạn gặp phải.';
 
   @override
   String get bug_report_device_mobile => 'Di động';
@@ -2057,11 +2056,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bug_report_send_failed => 'Không thể gửi báo cáo:';
 
   @override
-  String get bug_report_modal_title => 'Báo cáo sự cố & Góp ý';
+  String get bug_report_modal_title => 'Báo lỗi và góp ý';
 
   @override
   String get bug_report_modal_subtitle =>
-      'Phản hồi sẽ được gửi trực tiếp đến quản trị viên';
+      'Mô tả điều bạn gặp phải để nhóm hỗ trợ kiểm tra.';
 
   @override
   String get bug_report_category_label => 'Phân loại sự cố';
@@ -2070,19 +2069,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get bug_report_title_label => 'Tiêu đề tóm tắt';
 
   @override
-  String get bug_report_title_hint =>
-      'VD: Nút điều khiển quạt không phản hồi...';
+  String get bug_report_title_hint => 'Ví dụ, quạt không phản hồi';
 
   @override
   String get bug_report_desc_label => 'Mô tả chi tiết';
 
   @override
-  String get bug_report_desc_hint =>
-      'Mô tả cụ thể các bước gây ra lỗi hoặc thời điểm sự cố xảy ra để đội ngũ kỹ thuật tiện khắc phục...';
+  String get bug_report_desc_hint => 'Bạn đã làm gì và điều gì xảy ra sau đó?';
 
   @override
   String get bug_report_auto_attach_hint =>
-      'Hệ thống sẽ tự động đính kèm thông tin thiết bị & phiên bản ứng dụng để hỗ trợ tốt nhất.';
+      'Báo cáo kèm tên, mã tài khoản, thông tin liên hệ nếu có, mẫu thiết bị và phiên bản ứng dụng. Đừng nhập mật khẩu hoặc mã xác thực.';
 
   @override
   String get bug_report_btn_submit => 'Gửi báo cáo sự cố';
@@ -2127,7 +2124,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get role_co_owner_full => 'Đồng chủ nhà (Co-Owner)';
+  String get role_co_owner_full => 'Đồng sở hữu';
 
   @override
   String device_count_label(Object count) {
@@ -2135,7 +2132,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get relay_device_title => 'Relay / Thiết bị';
+  String get relay_device_title => 'Rơ-le và thiết bị';
 
   @override
   String switching_to_home(Object name) {
@@ -2518,7 +2515,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không tìm thấy kết nối cục bộ, duy trì chế độ Cloud.';
 
   @override
-  String get hub_ota_title => 'Nâng cấp Firmware ESP32';
+  String get hub_ota_title => 'Cập nhật phần mềm Hub';
 
   @override
   String get hub_ota_desc => 'Cập nhật phần mềm hệ thống cho vi điều khiển';
@@ -2537,8 +2534,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để ủy quyền thao tác kỹ thuật.';
 
   @override
-  String get admin_pass_default_hint =>
-      'Nhập mật khẩu quản trị (Mặc định: admin)';
+  String get admin_pass_default_hint => 'Nhập mật khẩu quản trị Hub';
 
   @override
   String get btn_connect => 'Kết nối';
@@ -2568,7 +2564,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get err_duplicate_dev_id => 'Mã thiết bị đã tồn tại';
 
   @override
-  String get btn_start_upgrade => 'Bắt Đầu Nâng Cấp';
+  String get btn_start_upgrade => 'Bắt đầu cập nhật';
 
   @override
   String get btn_understood => 'Đã hiểu';
@@ -2600,14 +2596,14 @@ class AppLocalizationsVi extends AppLocalizations {
       '3. Sau khi kết nối thành công, hệ thống sẽ tự động chuyển sang bước nạp cấu hình.';
 
   @override
-  String get version_changelog_title => 'Nhật ký cập nhật & Có gì mới';
+  String get version_changelog_title => 'Lịch sử cập nhật';
 
   @override
   String get version_changelog_desc =>
       'Xem chi tiết các thay đổi trong phiên bản mới';
 
   @override
-  String get whats_new_in_version => 'Có gì mới trong phiên bản';
+  String get whats_new_in_version => 'Điểm mới';
 
   @override
   String get version_history_title => 'Lịch sử các phiên bản';
@@ -2647,7 +2643,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get reauth_password_title => 'Xác thực mật khẩu';
 
   @override
-  String get build_number_label => 'Số bản build';
+  String get build_number_label => 'Số bản dựng';
 
   @override
   String get release_date_label => 'Ngày phát hành';
@@ -2656,7 +2652,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get package_name_label => 'Tên gói ứng dụng';
 
   @override
-  String get target_platform_label => 'Nền tảng hỗ trợ';
+  String get target_platform_label => 'Nền tảng';
 
   @override
   String get empty_esp_limit_title => 'Đã có nhà chưa cài ESP32';
@@ -3009,22 +3005,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tùy biến bảng màu giao diện thông minh toàn diện';
 
   @override
-  String get theme_preset_emerald => 'Ngọc Lục Bảo Zen';
+  String get theme_preset_emerald => 'Ngọc lục bảo';
 
   @override
-  String get theme_preset_sapphire => 'Lam Biển Sapphire';
+  String get theme_preset_sapphire => 'Lam Sapphire';
 
   @override
-  String get theme_preset_amethyst => 'Thạch Anh Tím';
+  String get theme_preset_amethyst => 'Thạch anh';
 
   @override
-  String get theme_preset_gold => 'Hoàng Kim Hổ Phách';
+  String get theme_preset_gold => 'Hổ phách';
 
   @override
-  String get theme_preset_ruby => 'Hồng Ngọc San Hô';
+  String get theme_preset_ruby => 'Hồng ngọc';
 
   @override
-  String get theme_preset_cyber => 'Titanium Công Nghệ';
+  String get theme_preset_cyber => 'Titanium';
 
   @override
   String get room_all => 'Tất cả phòng';
@@ -3354,7 +3350,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String member_select_devices_count(String selected, String total) {
-    return 'Chọn thiết bị được bật/tắt ($selected/$total):';
+    return 'Chọn thiết bị được bật/tắt ($selected/$total)';
   }
 
   @override
@@ -3592,30 +3588,30 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get hub_reconfig_title => 'Cấu hình Wi-Fi & MQTT Hub';
+  String get hub_reconfig_title => 'Đổi cấu hình Hub';
 
   @override
-  String get hub_reconfig_online => 'Hub ESP32 Trực tuyến';
+  String get hub_reconfig_online => 'Hub đang trực tuyến';
 
   @override
-  String get hub_reconfig_offline => 'Hub ESP32 Ngoại tuyến';
+  String get hub_reconfig_offline => 'Hub đang ngoại tuyến';
 
   @override
   String get hub_reconfig_online_desc =>
-      'Hub đang online MQTT. Bạn có thể gửi cấu hình Wi-Fi và Broker mới trực tiếp qua OTA mà không cần cắm lại thiết bị!';
+      'Có thể gửi cấu hình Wi-Fi và MQTT mới trực tiếp tới Hub.';
 
   @override
   String get hub_reconfig_offline_desc =>
-      'Hub đang offline. Bạn có thể lưu cấu hình mới lên Cloud hoặc bấm nút bên dưới để cấu hình trực tiếp qua Wi-Fi AP (192.168.4.1).';
+      'Lưu cấu hình lên máy chủ hoặc kết nối trực tiếp với điểm phát Wi-Fi của Hub.';
 
   @override
-  String get hub_wifi_section => 'Mạng Wi-Fi Kết Nối';
+  String get hub_wifi_section => 'Mạng Wi-Fi';
 
   @override
   String get hub_wifi_ssid_label => 'Tên Wi-Fi (SSID)';
 
   @override
-  String get hub_wifi_ssid_hint => 'Nhập tên Wi-Fi 2.4GHz';
+  String get hub_wifi_ssid_hint => 'Nhập tên mạng 2,4 GHz';
 
   @override
   String get hub_scan_wifi_tooltip => 'Quét Wi-Fi xung quanh';
@@ -3627,40 +3623,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get hub_err_empty_ssid => 'Vui lòng nhập hoặc chọn Tên Wi-Fi (SSID)';
 
   @override
-  String get hub_mqtt_section => 'Cấu hình MQTT Broker';
+  String get hub_mqtt_section => 'Kết nối MQTT';
 
   @override
-  String get hub_mqtt_host_label => 'Máy chủ MQTT (Server / Broker Host)';
+  String get hub_mqtt_host_label => 'Máy chủ MQTT';
 
   @override
   String get hub_err_empty_mqtt => 'Vui lòng nhập địa chỉ máy chủ MQTT';
 
   @override
-  String get hub_comm_channel_title => 'Kênh truyền thông: Bảo mật nội bộ';
+  String get hub_comm_channel_title => 'Kênh điều khiển';
 
   @override
   String get hub_comm_channel_desc =>
-      'Định tuyến bảo mật riêng biệt gắn liền với User ID và MAC của Hub.';
+      'Kênh được xác định theo mã nhà và địa chỉ MAC của Hub.';
 
   @override
-  String get hub_admin_security_section => 'Bảo mật Quản trị & Đồng bộ';
+  String get hub_admin_security_section => 'Quyền quản trị';
 
   @override
   String get hub_admin_pass_desc =>
-      'Mật khẩu quản trị Hub (Dùng để bảo vệ phân quyền, gán chân, hủy liên kết)';
+      'Mật khẩu này dùng khi đổi cấu hình Wi-Fi, gán chân rơ-le hoặc hủy liên kết Hub.';
 
   @override
   String get hub_err_empty_admin_pass =>
       'Vui lòng không để trống mật khẩu quản trị';
 
   @override
-  String get hub_btn_apply_ota => 'Lưu & Bắn Cấu hình OTA sang Hub';
+  String get hub_btn_apply_ota => 'Gửi cấu hình tới Hub';
 
   @override
-  String get hub_btn_save_cloud => 'Lưu Cấu hình lên Cloud';
+  String get hub_btn_save_cloud => 'Lưu trên máy chủ';
 
   @override
-  String get hub_btn_softap => 'Cấu hình qua Wi-Fi AP của Hub (192.168.4.1)';
+  String get hub_btn_softap => 'Kết nối trực tiếp với Wi-Fi của Hub';
 
   @override
   String get hub_reconfig_confirm_title => 'Xác nhận đổi Wi-Fi & MQTT';
@@ -3675,7 +3671,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get hub_btn_push_ota_now => 'Bắn cấu hình OTA ngay';
+  String get hub_btn_push_ota_now => 'Gửi cấu hình';
 
   @override
   String get btn_review => 'Xem lại';
@@ -3796,7 +3792,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ota_owner_only_desc =>
-      'Chỉ Chủ nhà (Owner) mới có quyền nâng cấp firmware cho vi điều khiển ESP32.';
+      'Chỉ chủ nhà mới có quyền cập nhật phần mềm Hub.';
 
   @override
   String get ota_offline_desc =>
@@ -3819,11 +3815,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get ota_binary_not_found => 'Không tìm thấy firmware.bin';
 
   @override
-  String get ota_up_to_date_title => 'Hub ESP32 Đã Cập Nhật';
+  String get ota_up_to_date_title => 'Chưa có phiên bản mới hơn';
 
   @override
   String get ota_up_to_date_desc =>
-      'Thiết bị Hub ESP32 của bạn hiện đang chạy phiên bản Firmware mới nhất. Toàn bộ hệ thống đang hoạt động tối ưu!';
+      'So sánh phiên bản hiện tại với gói cài đặt trên máy chủ trước khi quyết định nạp lại.';
 
   @override
   String get ota_hub_version_label => 'Phiên bản Hub';
@@ -3836,10 +3832,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ota_reflash_hint =>
-      'Bạn chỉ cần nạp lại nếu muốn xóa bộ nhớ phân vùng Flash sạch sẽ hoặc khôi phục firmware.';
+      'Chỉ tiếp tục nếu bạn cần cài lại phần mềm trên Hub.';
 
   @override
-  String get ota_btn_reflash => 'Nạp lại (Re-flash)';
+  String get ota_btn_reflash => 'Nạp lại phần mềm';
 
   @override
   String get ota_new_found_desc =>
@@ -3862,43 +3858,43 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ota_flash_caution =>
-      'Lưu ý: Quá trình nạp kéo dài khoảng 30 - 60 giây. Tuyệt đối không ngắt nguồn điện hoặc tắt Wi-Fi.';
+      'Giữ nguồn điện và Wi-Fi ổn định trong suốt quá trình cập nhật.';
 
   @override
-  String get ota_sending_cmd => 'Đang phát lệnh OTA an toàn tới Hub ESP32...';
+  String get ota_sending_cmd => 'Đang chờ Hub xác nhận yêu cầu cập nhật.';
 
   @override
   String ota_flashing_progress(String progress) {
-    return 'Đang tải & nạp Flash vi điều khiển: $progress%';
+    return 'Hub báo đã hoàn thành $progress%.';
   }
 
   @override
   String get ota_flash_rebooting =>
-      'Nâng cấp thành công! Hub ESP32 đang khởi động lại...';
+      'Hub đã xác nhận cập nhật thành công và đang khởi động lại.';
 
   @override
   String get ota_flash_error => 'Lỗi trong quá trình nạp firmware!';
 
   @override
   String get ota_flash_back_online =>
-      'Nâng cấp thành công! Hub ESP32 đã hoạt động trở lại.';
+      'Hub đã kết nối lại. Kiểm tra phiên bản trong mục Lịch sử cập nhật.';
 
   @override
   String get ota_timeout_90s =>
-      'Hết thời gian chờ phản hồi từ Hub ESP32 (Timeout 90s). Vui lòng kiểm tra lại nguồn điện Hub!';
+      'Chưa có phản hồi sau 90 giây. Kiểm tra trạng thái Hub trước khi thử lại.';
 
   @override
   String get ota_server_accepted =>
-      'Hub ESP32 đã tiếp nhận lệnh qua Server. Đang tải Firmware...';
+      'Máy chủ đã nhận yêu cầu. Đang chờ Hub phản hồi.';
 
   @override
-  String get ota_status_success_title => 'Nâng Cấp Thành Công!';
+  String get ota_status_success_title => 'Cập nhật thành công';
 
   @override
-  String get ota_status_failed_title => 'Nâng Cấp Thất Bại';
+  String get ota_status_failed_title => 'Chưa thể hoàn tất cập nhật';
 
   @override
-  String get ota_status_flashing_title => 'Đang Nạp Firmware OTA';
+  String get ota_status_flashing_title => 'Đang cập nhật Hub';
 
   @override
   String get ota_badge_done => 'HOÀN TẤT';
@@ -4449,4 +4445,322 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get uiSaveError =>
       'Chưa lưu được thay đổi. Kiểm tra kết nối và thử lại.';
+
+  @override
+  String get uiDisplayMode => 'Chế độ hiển thị';
+
+  @override
+  String get uiAccessSettings => 'Ngôi nhà và quyền truy cập';
+
+  @override
+  String get uiAppearanceGroup => 'Giao diện và ngôn ngữ';
+
+  @override
+  String get uiDevicesGroup => 'Thiết bị và Hub';
+
+  @override
+  String get uiSupportGroup => 'Hệ thống và hỗ trợ';
+
+  @override
+  String uiHouseSummary(String name, String count) {
+    return '$name · $count phòng';
+  }
+
+  @override
+  String get uiViewAccount => 'Xem và chỉnh sửa hồ sơ';
+
+  @override
+  String get uiFamilyCaption => 'Mời thành viên và phân quyền thiết bị';
+
+  @override
+  String get uiWifiSettings => 'Thiết lập Wi-Fi Hub';
+
+  @override
+  String get uiHubNetwork => 'Cấu hình mạng hoặc đổi bộ phát Wi-Fi';
+
+  @override
+  String get uiConfigureRelays => 'Quản lý rơ-le và ánh xạ';
+
+  @override
+  String get uiReportSettings => 'Gửi phản hồi và báo lỗi';
+
+  @override
+  String get uiWelcomeHub => 'Kết nối Wi-Fi và liên kết Hub với nhà này.';
+
+  @override
+  String get uiDeviceAccess => 'Quyền truy cập thiết bị';
+
+  @override
+  String get uiHubActions =>
+      'Chọn thao tác cho Hub hiện tại. Đổi cấu hình và hủy liên kết đều cần xác thực.';
+
+  @override
+  String get uiCrashTest => 'Kiểm tra Crashlytics Realtime';
+
+  @override
+  String get uiCrashCaption =>
+      'Gửi lỗi thử nghiệm tới Firebase và trang quản trị.';
+
+  @override
+  String get uiCrashOK =>
+      'Đã gửi nhật ký thử nghiệm tới Firebase và trang quản trị.';
+
+  @override
+  String get uiCrashFail =>
+      'Chưa gửi được nhật ký. Kiểm tra kết nối và thử lại.';
+
+  @override
+  String get uiMemberLoad => 'Đang tải thành viên và lời mời';
+
+  @override
+  String get uiRosterError => 'Chưa tải được danh sách';
+
+  @override
+  String uiMemberCount(String count) {
+    return '$count hoạt động';
+  }
+
+  @override
+  String get uiMemberPermissions =>
+      'Chạm vào thành viên để chọn thiết bị họ được điều khiển. Thay đổi có hiệu lực sau khi lưu.';
+
+  @override
+  String uiMemberHome(String name) {
+    return '$name · Phân quyền thiết bị';
+  }
+
+  @override
+  String get uiAutoEditor => 'Cho phép chỉnh sửa tự động hóa';
+
+  @override
+  String get uiOwnerYou => 'Bạn';
+
+  @override
+  String get uiPendingPeople => 'Lời mời đã gửi';
+
+  @override
+  String get uiAcceptInvite => 'Chấp nhận';
+
+  @override
+  String get uiDeclineInvite => 'Từ chối';
+
+  @override
+  String get uiMemberListHint =>
+      'Nhập tên đăng nhập hoặc email để mời người đầu tiên.';
+
+  @override
+  String get uiNoInvitations => 'Chưa có lời mời mới';
+
+  @override
+  String get uiMemberSave => 'Đã cập nhật quyền thiết bị.';
+
+  @override
+  String uiRevokeInvite(String name) {
+    return 'Đã thu hồi lời mời tới $name.';
+  }
+
+  @override
+  String get uiReviewRole => 'Vai trò và quyền truy cập';
+
+  @override
+  String get uiMemberRole => 'Thành viên';
+
+  @override
+  String get uiRetry => 'Thử lại';
+
+  @override
+  String get uiPrivateAdmin => 'Chỉ dành cho quản trị viên';
+
+  @override
+  String get uiPrivateAdminDesc =>
+      'Thay đổi chân điều khiển có thể khiến rơ-le kích hoạt sai thiết bị. Chỉ tiếp tục khi bạn biết rõ sơ đồ đấu nối.';
+
+  @override
+  String get uiWiringTitle => 'Kiểm tra trước khi lưu';
+
+  @override
+  String get uiWiringBody =>
+      'Đối chiếu phòng, thiết bị và chân GPIO với sơ đồ đấu nối. Thay đổi sẽ áp dụng cho Hub sau khi lưu.';
+
+  @override
+  String get uiDraft => 'Chưa lưu';
+
+  @override
+  String get uiDiscard => 'Bỏ thay đổi';
+
+  @override
+  String get uiContinueEditing => 'Tiếp tục chỉnh sửa';
+
+  @override
+  String get uiEmptyPin => 'Nhập số chân hợp lệ.';
+
+  @override
+  String get uiPinSuggestions => 'Chân gợi ý';
+
+  @override
+  String uiRelayIdentity(String id, String pin) {
+    return 'Mã $id · GPIO $pin';
+  }
+
+  @override
+  String get uiNameTaken => 'Tên trùng';
+
+  @override
+  String get uiPinTaken => 'Đang sử dụng bởi';
+
+  @override
+  String get uiConflictDevices => 'Thiết bị trùng';
+
+  @override
+  String get uiRequiredStep => 'Việc cần làm';
+
+  @override
+  String get uiLightIcon => 'Đèn';
+
+  @override
+  String get uiFanIcon => 'Quạt';
+
+  @override
+  String get uiSleepIcon => 'Đèn ngủ';
+
+  @override
+  String get uiWaterIcon => 'Nước';
+
+  @override
+  String get uiPowerIcon => 'Ổ cắm';
+
+  @override
+  String get uiTvIcon => 'TV';
+
+  @override
+  String get uiRelayUnknown => 'Chưa ánh xạ';
+
+  @override
+  String get uiRemoveRelay => 'Xóa khỏi danh sách';
+
+  @override
+  String get uiTechID => 'Mã thiết bị';
+
+  @override
+  String get uiLocalDraft => 'Đã lưu trên máy';
+
+  @override
+  String get uiSyncProblem =>
+      'Chưa đồng bộ được với Hub. Kiểm tra kết nối rồi lưu lại.';
+
+  @override
+  String get uiSignalStrong => 'Tín hiệu mạnh';
+
+  @override
+  String get uiSignalGood => 'Tín hiệu tốt';
+
+  @override
+  String get uiSignalWeak => 'Tín hiệu yếu';
+
+  @override
+  String get uiReportError =>
+      'Chưa gửi được báo cáo. Kiểm tra kết nối và thử lại.';
+
+  @override
+  String get uiVersionWaiting => 'Đang kiểm tra phiên bản';
+
+  @override
+  String get uiVersionMissing => 'Chưa có thông tin phiên bản';
+
+  @override
+  String get uiVersionUnavailable =>
+      'Chưa kiểm tra được phiên bản mới nhất. Kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get uiNoFirmware => 'Chưa nhận được phiên bản từ Hub';
+
+  @override
+  String get uiInstalledVersion => 'Bản đang dùng';
+
+  @override
+  String get uiReleaseArchive => 'Các bản trước';
+
+  @override
+  String get uiNoReleaseNotes => 'Chưa có ghi chú cho phiên bản này.';
+
+  @override
+  String get uiTechnicalName => 'Thông tin ứng dụng';
+
+  @override
+  String get uiVersionCheckResult => 'Có bản cập nhật mới.';
+
+  @override
+  String get uiHubVersion => 'Phần mềm Hub';
+
+  @override
+  String uiBuildValue(String number) {
+    return 'Bản dựng $number';
+  }
+
+  @override
+  String get uiRelease209 =>
+      'Cập nhật thẻ thiết bị, khoảng trống dưới thanh điều hướng và nhãn màu Titanium.';
+
+  @override
+  String get uiRelease208 =>
+      'Tách màu cảnh báo khỏi màu chủ đề, điều chỉnh chuyển tab và nút thêm thiết bị.';
+
+  @override
+  String get uiRelease207 =>
+      'Cập nhật nền, viền và hiệu ứng chuyển động của giao diện.';
+
+  @override
+  String get uiRelease206 =>
+      'Điều chỉnh quy tắc truy cập dữ liệu và kiểm tra chữ ký.';
+
+  @override
+  String get uiRelease205 =>
+      'Làm mới thẻ thời tiết, thẻ thiết bị và thanh điều hướng.';
+
+  @override
+  String get uiRelease186 =>
+      'Cải thiện chuyển động, điều khiển qua mạng nội bộ và đồng bộ khi mất điện.';
+
+  @override
+  String get uiRelease185 =>
+      'Thêm xác thực quản trị bằng khóa truy cập, nhật ký cập nhật và chuyển ngôn ngữ.';
+
+  @override
+  String get uiRelease184 => 'Sửa lỗi tìm Hub qua mạng nội bộ trên Android 16.';
+
+  @override
+  String get uiRelease183 => 'Cải thiện đồng bộ giữa các phiên đăng nhập.';
+
+  @override
+  String get uiRelease180 =>
+      'Bổ sung theo dõi lỗi ứng dụng trên trang quản trị.';
+
+  @override
+  String get uiRelease170 => 'Bổ sung chế độ tối và biểu đồ cảm biến.';
+
+  @override
+  String get uiOtaStopped => 'Đã dừng cập nhật';
+
+  @override
+  String get uiOtaVerify =>
+      'Chưa xác thực danh tính. Hub vẫn giữ phiên bản hiện tại.';
+
+  @override
+  String get uiOtaPassword =>
+      'Chưa xác thực mật khẩu quản trị. Cấu hình Hub được giữ nguyên.';
+
+  @override
+  String get uiHubState => 'Trạng thái';
+
+  @override
+  String get uiOtaSignature => 'Chữ ký gói cài đặt';
+
+  @override
+  String get uiOtaNoSignature => 'Chưa có thông tin';
+
+  @override
+  String get uiOtaHasSignature => 'Đã cung cấp';
+
+  @override
+  String get uiHubBackOnline => 'Hub đã kết nối lại';
 }

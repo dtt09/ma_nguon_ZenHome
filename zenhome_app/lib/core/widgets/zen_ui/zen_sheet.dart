@@ -57,7 +57,9 @@ class AppSheet extends StatelessWidget {
         ),
         Row(
           children: [
-            if (icon != null) ...[
+            if (icon != null &&
+                MediaQuery.sizeOf(context).width >=
+                    MediaQuery.textScalerOf(context).scale(285)) ...[
               Container(
                 width: 40,
                 height: 40,

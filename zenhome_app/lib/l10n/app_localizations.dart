@@ -833,13 +833,13 @@ abstract class AppLocalizations {
   /// No description provided for @schedule_add.
   ///
   /// In en, this message translates to:
-  /// **'Add New Schedule'**
+  /// **'Add schedule'**
   String get schedule_add;
 
   /// No description provided for @schedule_edit.
   ///
   /// In en, this message translates to:
-  /// **'Edit Schedule'**
+  /// **'Edit schedule'**
   String get schedule_edit;
 
   /// No description provided for @schedule_turn_on.
@@ -863,13 +863,13 @@ abstract class AppLocalizations {
   /// No description provided for @schedule_save.
   ///
   /// In en, this message translates to:
-  /// **'Save Schedule'**
+  /// **'Save schedule'**
   String get schedule_save;
 
   /// No description provided for @err_select_day.
   ///
   /// In en, this message translates to:
-  /// **'⚠️ Please select at least one day!'**
+  /// **'Select at least one day.'**
   String get err_select_day;
 
   /// No description provided for @err_conflict.
@@ -1133,13 +1133,13 @@ abstract class AppLocalizations {
   /// No description provided for @admin_login_title.
   ///
   /// In en, this message translates to:
-  /// **'Technical Area'**
+  /// **'Technical settings'**
   String get admin_login_title;
 
   /// No description provided for @admin_login_desc.
   ///
   /// In en, this message translates to:
-  /// **'Please enter admin password'**
+  /// **'Enter the Hub administrator password'**
   String get admin_login_desc;
 
   /// No description provided for @password.
@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @admin_pass_incorrect.
   ///
   /// In en, this message translates to:
-  /// **'Incorrect password!'**
+  /// **'Incorrect password. Check it and try again.'**
   String get admin_pass_incorrect;
 
   /// No description provided for @btn_confirm.
@@ -1163,7 +1163,7 @@ abstract class AppLocalizations {
   /// No description provided for @admin_mapping_title.
   ///
   /// In en, this message translates to:
-  /// **'Admin: Relay Management'**
+  /// **'Relay management'**
   String get admin_mapping_title;
 
   /// No description provided for @tooltip_save_sync.
@@ -1175,7 +1175,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_add_device.
   ///
   /// In en, this message translates to:
-  /// **'Add New Device'**
+  /// **'Add device'**
   String get btn_add_device;
 
   /// No description provided for @edit_relay.
@@ -1217,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @choose_icon.
   ///
   /// In en, this message translates to:
-  /// **'Choose Icon:'**
+  /// **'Choose an icon'**
   String get choose_icon;
 
   /// No description provided for @btn_update.
@@ -1271,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @wifi_pass.
   ///
   /// In en, this message translates to:
-  /// **'Wi-Fi Password'**
+  /// **'Wi-Fi password'**
   String get wifi_pass;
 
   /// No description provided for @wifi_pass_hint.
@@ -1289,7 +1289,7 @@ abstract class AppLocalizations {
   /// No description provided for @admin_pass_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter pass for future access'**
+  /// **'Enter the administrator password'**
   String get admin_pass_hint;
 
   /// No description provided for @confirm_admin_pass.
@@ -1325,7 +1325,7 @@ abstract class AppLocalizations {
   /// No description provided for @add_new_member.
   ///
   /// In en, this message translates to:
-  /// **'Add New Member:'**
+  /// **'Add a member'**
   String get add_new_member;
 
   /// No description provided for @email_receiver_hint.
@@ -1337,7 +1337,7 @@ abstract class AppLocalizations {
   /// No description provided for @linked_list.
   ///
   /// In en, this message translates to:
-  /// **'Linked Accounts:'**
+  /// **'Linked members'**
   String get linked_list;
 
   /// No description provided for @empty_member.
@@ -1349,7 +1349,7 @@ abstract class AppLocalizations {
   /// No description provided for @new_invite.
   ///
   /// In en, this message translates to:
-  /// **'New Home Invitation:'**
+  /// **'Home invitations'**
   String get new_invite;
 
   /// No description provided for @invite_desc.
@@ -2405,7 +2405,7 @@ abstract class AppLocalizations {
   /// No description provided for @username_member.
   ///
   /// In en, this message translates to:
-  /// **'Username (Member)'**
+  /// **'Username or email'**
   String get username_member;
 
   /// No description provided for @err_no_permission_scene.
@@ -2837,7 +2837,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_kick.
   ///
   /// In en, this message translates to:
-  /// **'Kick'**
+  /// **'Remove member'**
   String get btn_kick;
 
   /// No description provided for @err_empty_admin_pass.
@@ -3083,7 +3083,7 @@ abstract class AppLocalizations {
   /// No description provided for @check_for_updates.
   ///
   /// In en, this message translates to:
-  /// **'Check for new updates'**
+  /// **'Check for updates'**
   String get check_for_updates;
 
   /// No description provided for @btn_check.
@@ -3461,7 +3461,7 @@ abstract class AppLocalizations {
   /// No description provided for @admin_mapping_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Configure relay pins and map rooms for your devices'**
+  /// **'Assign a room and a control pin to each device.'**
   String get admin_mapping_subtitle;
 
   /// No description provided for @sort_devices.
@@ -3491,7 +3491,7 @@ abstract class AppLocalizations {
   /// No description provided for @device_empty_desc.
   ///
   /// In en, this message translates to:
-  /// **'Tap the + button below to add your first relay device for this home.'**
+  /// **'Add your first device to assign a room and a control pin.'**
   String get device_empty_desc;
 
   /// No description provided for @btn_update_device.
@@ -3509,37 +3509,37 @@ abstract class AppLocalizations {
   /// No description provided for @add_device_title.
   ///
   /// In en, this message translates to:
-  /// **'Add Relay Device'**
+  /// **'Add device'**
   String get add_device_title;
 
   /// No description provided for @device_name_label.
   ///
   /// In en, this message translates to:
-  /// **'Device Name (e.g. Ceiling Light)'**
+  /// **'Device name'**
   String get device_name_label;
 
   /// No description provided for @device_id_label.
   ///
   /// In en, this message translates to:
-  /// **'Identifier (Device ID)'**
+  /// **'Device ID'**
   String get device_id_label;
 
   /// No description provided for @select_pin_label.
   ///
   /// In en, this message translates to:
-  /// **'Relay GPIO Pin (PIN)'**
+  /// **'Relay pin'**
   String get select_pin_label;
 
   /// No description provided for @unsaved_changes_device_title.
   ///
   /// In en, this message translates to:
-  /// **'Save device changes?'**
+  /// **'Discard unsaved changes?'**
   String get unsaved_changes_device_title;
 
   /// No description provided for @unsaved_changes_device_desc.
   ///
   /// In en, this message translates to:
-  /// **'You have unsaved device changes. Do you want to save them before leaving?'**
+  /// **'Leaving now discards all unsaved changes to rooms, devices and pins.'**
   String get unsaved_changes_device_desc;
 
   /// No description provided for @confirm_delete_device_title.
@@ -3905,13 +3905,13 @@ abstract class AppLocalizations {
   /// No description provided for @bug_report_err_empty_title.
   ///
   /// In en, this message translates to:
-  /// **'Please enter a bug title summary!'**
+  /// **'Enter a report title.'**
   String get bug_report_err_empty_title;
 
   /// No description provided for @bug_report_err_empty_desc.
   ///
   /// In en, this message translates to:
-  /// **'Please describe the issue in detail!'**
+  /// **'Describe the problem you encountered.'**
   String get bug_report_err_empty_desc;
 
   /// No description provided for @bug_report_device_mobile.
@@ -3941,13 +3941,13 @@ abstract class AppLocalizations {
   /// No description provided for @bug_report_modal_title.
   ///
   /// In en, this message translates to:
-  /// **'Bug Report & Feedback'**
+  /// **'Report a problem'**
   String get bug_report_modal_title;
 
   /// No description provided for @bug_report_modal_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Feedback will be sent directly to the administrators'**
+  /// **'Describe what happened so the support team can investigate.'**
   String get bug_report_modal_subtitle;
 
   /// No description provided for @bug_report_category_label.
@@ -3965,7 +3965,7 @@ abstract class AppLocalizations {
   /// No description provided for @bug_report_title_hint.
   ///
   /// In en, this message translates to:
-  /// **'E.g. Fan button does not respond...'**
+  /// **'For example, the fan does not respond'**
   String get bug_report_title_hint;
 
   /// No description provided for @bug_report_desc_label.
@@ -3977,13 +3977,13 @@ abstract class AppLocalizations {
   /// No description provided for @bug_report_desc_hint.
   ///
   /// In en, this message translates to:
-  /// **'Describe specific steps to reproduce or when the issue happened...'**
+  /// **'What did you do and what happened next?'**
   String get bug_report_desc_hint;
 
   /// No description provided for @bug_report_auto_attach_hint.
   ///
   /// In en, this message translates to:
-  /// **'Device info & app version will be automatically attached for best support.'**
+  /// **'Reports include your name, account ID, available contact details, device model and app version. Leave out passwords and verification codes.'**
   String get bug_report_auto_attach_hint;
 
   /// No description provided for @bug_report_btn_submit.
@@ -4055,7 +4055,7 @@ abstract class AppLocalizations {
   /// No description provided for @role_co_owner_full.
   ///
   /// In en, this message translates to:
-  /// **'Co-Owner'**
+  /// **'Co-owner'**
   String get role_co_owner_full;
 
   /// No description provided for @device_count_label.
@@ -4067,7 +4067,7 @@ abstract class AppLocalizations {
   /// No description provided for @relay_device_title.
   ///
   /// In en, this message translates to:
-  /// **'Relay / Devices'**
+  /// **'Relays and devices'**
   String get relay_device_title;
 
   /// No description provided for @switching_to_home.
@@ -4691,7 +4691,7 @@ abstract class AppLocalizations {
   /// No description provided for @hub_ota_title.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Firmware Upgrade'**
+  /// **'Update Hub firmware'**
   String get hub_ota_title;
 
   /// No description provided for @hub_ota_desc.
@@ -4727,7 +4727,7 @@ abstract class AppLocalizations {
   /// No description provided for @admin_pass_default_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter admin password (Default: admin)'**
+  /// **'Enter the Hub administrator password'**
   String get admin_pass_default_hint;
 
   /// No description provided for @btn_connect.
@@ -4787,7 +4787,7 @@ abstract class AppLocalizations {
   /// No description provided for @btn_start_upgrade.
   ///
   /// In en, this message translates to:
-  /// **'Start Upgrade'**
+  /// **'Start update'**
   String get btn_start_upgrade;
 
   /// No description provided for @btn_understood.
@@ -4847,7 +4847,7 @@ abstract class AppLocalizations {
   /// No description provided for @version_changelog_title.
   ///
   /// In en, this message translates to:
-  /// **'Release Notes & What\'s New'**
+  /// **'Release history'**
   String get version_changelog_title;
 
   /// No description provided for @version_changelog_desc.
@@ -4859,7 +4859,7 @@ abstract class AppLocalizations {
   /// No description provided for @whats_new_in_version.
   ///
   /// In en, this message translates to:
-  /// **'What\'s new in version'**
+  /// **'What’s new'**
   String get whats_new_in_version;
 
   /// No description provided for @version_history_title.
@@ -4937,7 +4937,7 @@ abstract class AppLocalizations {
   /// No description provided for @build_number_label.
   ///
   /// In en, this message translates to:
-  /// **'Build Number'**
+  /// **'Build number'**
   String get build_number_label;
 
   /// No description provided for @release_date_label.
@@ -4955,7 +4955,7 @@ abstract class AppLocalizations {
   /// No description provided for @target_platform_label.
   ///
   /// In en, this message translates to:
-  /// **'Target Platform'**
+  /// **'Platform'**
   String get target_platform_label;
 
   /// No description provided for @empty_esp_limit_title.
@@ -5573,37 +5573,37 @@ abstract class AppLocalizations {
   /// No description provided for @theme_preset_emerald.
   ///
   /// In en, this message translates to:
-  /// **'Emerald Zen'**
+  /// **'Emerald'**
   String get theme_preset_emerald;
 
   /// No description provided for @theme_preset_sapphire.
   ///
   /// In en, this message translates to:
-  /// **'Midnight Sapphire'**
+  /// **'Sapphire'**
   String get theme_preset_sapphire;
 
   /// No description provided for @theme_preset_amethyst.
   ///
   /// In en, this message translates to:
-  /// **'Amethyst Twilight'**
+  /// **'Amethyst'**
   String get theme_preset_amethyst;
 
   /// No description provided for @theme_preset_gold.
   ///
   /// In en, this message translates to:
-  /// **'Champagne Gold'**
+  /// **'Amber'**
   String get theme_preset_gold;
 
   /// No description provided for @theme_preset_ruby.
   ///
   /// In en, this message translates to:
-  /// **'Ruby Coral'**
+  /// **'Ruby'**
   String get theme_preset_ruby;
 
   /// No description provided for @theme_preset_cyber.
   ///
   /// In en, this message translates to:
-  /// **'Titanium Slate'**
+  /// **'Titanium'**
   String get theme_preset_cyber;
 
   /// No description provided for @room_all.
@@ -6155,7 +6155,7 @@ abstract class AppLocalizations {
   /// No description provided for @member_select_devices_count.
   ///
   /// In en, this message translates to:
-  /// **'Select controllable devices ({selected}/{total}):'**
+  /// **'Select devices to control ({selected}/{total})'**
   String member_select_devices_count(String selected, String total);
 
   /// No description provided for @msg_device_perms_updated.
@@ -6533,37 +6533,37 @@ abstract class AppLocalizations {
   /// No description provided for @hub_reconfig_title.
   ///
   /// In en, this message translates to:
-  /// **'Hub Wi-Fi & MQTT Config'**
+  /// **'Reconfigure Hub'**
   String get hub_reconfig_title;
 
   /// No description provided for @hub_reconfig_online.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Hub Online'**
+  /// **'Hub online'**
   String get hub_reconfig_online;
 
   /// No description provided for @hub_reconfig_offline.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Hub Offline'**
+  /// **'Hub offline'**
   String get hub_reconfig_offline;
 
   /// No description provided for @hub_reconfig_online_desc.
   ///
   /// In en, this message translates to:
-  /// **'Hub is online on MQTT. You can push new Wi-Fi and Broker settings directly via OTA without replugging!'**
+  /// **'New Wi-Fi and MQTT settings can be sent directly to the Hub.'**
   String get hub_reconfig_online_desc;
 
   /// No description provided for @hub_reconfig_offline_desc.
   ///
   /// In en, this message translates to:
-  /// **'Hub is offline. Save config to Cloud or use the button below to provision directly via Hub Wi-Fi AP (192.168.4.1).'**
+  /// **'Save the settings to the server or connect directly to the Hub’s Wi-Fi access point.'**
   String get hub_reconfig_offline_desc;
 
   /// No description provided for @hub_wifi_section.
   ///
   /// In en, this message translates to:
-  /// **'Wi-Fi Network'**
+  /// **'Wi-Fi network'**
   String get hub_wifi_section;
 
   /// No description provided for @hub_wifi_ssid_label.
@@ -6575,7 +6575,7 @@ abstract class AppLocalizations {
   /// No description provided for @hub_wifi_ssid_hint.
   ///
   /// In en, this message translates to:
-  /// **'Enter 2.4GHz Wi-Fi name'**
+  /// **'Enter the 2.4 GHz network name'**
   String get hub_wifi_ssid_hint;
 
   /// No description provided for @hub_scan_wifi_tooltip.
@@ -6599,13 +6599,13 @@ abstract class AppLocalizations {
   /// No description provided for @hub_mqtt_section.
   ///
   /// In en, this message translates to:
-  /// **'MQTT Broker Configuration'**
+  /// **'MQTT connection'**
   String get hub_mqtt_section;
 
   /// No description provided for @hub_mqtt_host_label.
   ///
   /// In en, this message translates to:
-  /// **'MQTT Server (Broker Host)'**
+  /// **'MQTT host'**
   String get hub_mqtt_host_label;
 
   /// No description provided for @hub_err_empty_mqtt.
@@ -6617,25 +6617,25 @@ abstract class AppLocalizations {
   /// No description provided for @hub_comm_channel_title.
   ///
   /// In en, this message translates to:
-  /// **'Channel: Internal Encrypted'**
+  /// **'Control channel'**
   String get hub_comm_channel_title;
 
   /// No description provided for @hub_comm_channel_desc.
   ///
   /// In en, this message translates to:
-  /// **'Dedicated secure routing bound to User ID and Hub MAC.'**
+  /// **'The channel uses your home ID and the Hub’s MAC address.'**
   String get hub_comm_channel_desc;
 
   /// No description provided for @hub_admin_security_section.
   ///
   /// In en, this message translates to:
-  /// **'Admin Security & Sync'**
+  /// **'Administrator access'**
   String get hub_admin_security_section;
 
   /// No description provided for @hub_admin_pass_desc.
   ///
   /// In en, this message translates to:
-  /// **'Hub Admin Password (Protects permissions, pin mapping, unlinking)'**
+  /// **'This password is required to change Wi-Fi settings, map pins or unlink the Hub.'**
   String get hub_admin_pass_desc;
 
   /// No description provided for @hub_err_empty_admin_pass.
@@ -6647,19 +6647,19 @@ abstract class AppLocalizations {
   /// No description provided for @hub_btn_apply_ota.
   ///
   /// In en, this message translates to:
-  /// **'Save & Push OTA to Hub'**
+  /// **'Send settings to Hub'**
   String get hub_btn_apply_ota;
 
   /// No description provided for @hub_btn_save_cloud.
   ///
   /// In en, this message translates to:
-  /// **'Save Config to Cloud'**
+  /// **'Save to server'**
   String get hub_btn_save_cloud;
 
   /// No description provided for @hub_btn_softap.
   ///
   /// In en, this message translates to:
-  /// **'Configure via Hub Wi-Fi AP (192.168.4.1)'**
+  /// **'Connect directly to Hub Wi-Fi'**
   String get hub_btn_softap;
 
   /// No description provided for @hub_reconfig_confirm_title.
@@ -6683,7 +6683,7 @@ abstract class AppLocalizations {
   /// No description provided for @hub_btn_push_ota_now.
   ///
   /// In en, this message translates to:
-  /// **'Push OTA Config Now'**
+  /// **'Send settings'**
   String get hub_btn_push_ota_now;
 
   /// No description provided for @btn_review.
@@ -6881,7 +6881,7 @@ abstract class AppLocalizations {
   /// No description provided for @ota_owner_only_desc.
   ///
   /// In en, this message translates to:
-  /// **'Only the Home Owner can upgrade ESP32 microcontroller firmware.'**
+  /// **'Only the home owner can update the Hub firmware.'**
   String get ota_owner_only_desc;
 
   /// No description provided for @ota_offline_desc.
@@ -6923,13 +6923,13 @@ abstract class AppLocalizations {
   /// No description provided for @ota_up_to_date_title.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Hub Up to Date'**
+  /// **'No newer version available'**
   String get ota_up_to_date_title;
 
   /// No description provided for @ota_up_to_date_desc.
   ///
   /// In en, this message translates to:
-  /// **'Your ESP32 Hub is running the latest firmware. System is performing optimally!'**
+  /// **'Compare the installed version with the server package before reinstalling.'**
   String get ota_up_to_date_desc;
 
   /// No description provided for @ota_hub_version_label.
@@ -6953,13 +6953,13 @@ abstract class AppLocalizations {
   /// No description provided for @ota_reflash_hint.
   ///
   /// In en, this message translates to:
-  /// **'Only re-flash if you want to cleanly wipe Flash partitions or recover firmware.'**
+  /// **'Continue only if you need to reinstall the Hub firmware.'**
   String get ota_reflash_hint;
 
   /// No description provided for @ota_btn_reflash.
   ///
   /// In en, this message translates to:
-  /// **'Re-flash'**
+  /// **'Reinstall firmware'**
   String get ota_btn_reflash;
 
   /// No description provided for @ota_new_found_desc.
@@ -7001,25 +7001,25 @@ abstract class AppLocalizations {
   /// No description provided for @ota_flash_caution.
   ///
   /// In en, this message translates to:
-  /// **'Note: Flashing takes 30–60 seconds. Do NOT disconnect power or Wi-Fi.'**
+  /// **'Keep the Hub powered and connected to Wi-Fi throughout the update.'**
   String get ota_flash_caution;
 
   /// No description provided for @ota_sending_cmd.
   ///
   /// In en, this message translates to:
-  /// **'Sending secure OTA command to ESP32 Hub...'**
+  /// **'Waiting for the Hub to acknowledge the update.'**
   String get ota_sending_cmd;
 
   /// No description provided for @ota_flashing_progress.
   ///
   /// In en, this message translates to:
-  /// **'Downloading & flashing MCU: {progress}%'**
+  /// **'The Hub reports {progress}% complete.'**
   String ota_flashing_progress(String progress);
 
   /// No description provided for @ota_flash_rebooting.
   ///
   /// In en, this message translates to:
-  /// **'Upgrade complete! ESP32 Hub is rebooting...'**
+  /// **'The Hub confirmed the update and is restarting.'**
   String get ota_flash_rebooting;
 
   /// No description provided for @ota_flash_error.
@@ -7031,37 +7031,37 @@ abstract class AppLocalizations {
   /// No description provided for @ota_flash_back_online.
   ///
   /// In en, this message translates to:
-  /// **'Upgrade complete! ESP32 Hub is back online.'**
+  /// **'The Hub has reconnected. Check the version in Release history.'**
   String get ota_flash_back_online;
 
   /// No description provided for @ota_timeout_90s.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Hub response timed out (90s). Please check Hub power!'**
+  /// **'No response after 90 seconds. Check the Hub status before retrying.'**
   String get ota_timeout_90s;
 
   /// No description provided for @ota_server_accepted.
   ///
   /// In en, this message translates to:
-  /// **'ESP32 Hub received command via Server. Downloading firmware...'**
+  /// **'The server accepted the request. Waiting for the Hub.'**
   String get ota_server_accepted;
 
   /// No description provided for @ota_status_success_title.
   ///
   /// In en, this message translates to:
-  /// **'Upgrade Complete!'**
+  /// **'Update complete'**
   String get ota_status_success_title;
 
   /// No description provided for @ota_status_failed_title.
   ///
   /// In en, this message translates to:
-  /// **'Upgrade Failed'**
+  /// **'Could not complete the update'**
   String get ota_status_failed_title;
 
   /// No description provided for @ota_status_flashing_title.
   ///
   /// In en, this message translates to:
-  /// **'Flashing OTA Firmware'**
+  /// **'Updating Hub'**
   String get ota_status_flashing_title;
 
   /// No description provided for @ota_badge_done.
@@ -7999,6 +7999,576 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save. Check your connection and try again.'**
   String get uiSaveError;
+
+  /// No description provided for @uiDisplayMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Display mode'**
+  String get uiDisplayMode;
+
+  /// No description provided for @uiAccessSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Home and access'**
+  String get uiAccessSettings;
+
+  /// No description provided for @uiAppearanceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance and language'**
+  String get uiAppearanceGroup;
+
+  /// No description provided for @uiDevicesGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices and Hub'**
+  String get uiDevicesGroup;
+
+  /// No description provided for @uiSupportGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'System and support'**
+  String get uiSupportGroup;
+
+  /// No description provided for @uiHouseSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {count} rooms'**
+  String uiHouseSummary(String name, String count);
+
+  /// No description provided for @uiViewAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'View and edit profile'**
+  String get uiViewAccount;
+
+  /// No description provided for @uiFamilyCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite people and manage device access'**
+  String get uiFamilyCaption;
+
+  /// No description provided for @uiWifiSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub Wi-Fi setup'**
+  String get uiWifiSettings;
+
+  /// No description provided for @uiHubNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the network or change the router'**
+  String get uiHubNetwork;
+
+  /// No description provided for @uiConfigureRelays.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage relays and mappings'**
+  String get uiConfigureRelays;
+
+  /// No description provided for @uiReportSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback and bug reports'**
+  String get uiReportSettings;
+
+  /// No description provided for @uiWelcomeHub.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Wi-Fi and link a Hub to this home.'**
+  String get uiWelcomeHub;
+
+  /// No description provided for @uiDeviceAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Device access'**
+  String get uiDeviceAccess;
+
+  /// No description provided for @uiHubActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an action for this Hub. Both reconfiguration and unlinking require verification.'**
+  String get uiHubActions;
+
+  /// No description provided for @uiCrashTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test Crashlytics Realtime'**
+  String get uiCrashTest;
+
+  /// No description provided for @uiCrashCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test error to Firebase and the admin dashboard.'**
+  String get uiCrashCaption;
+
+  /// No description provided for @uiCrashOK.
+  ///
+  /// In en, this message translates to:
+  /// **'Test log sent to Firebase and the admin dashboard.'**
+  String get uiCrashOK;
+
+  /// No description provided for @uiCrashFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Log not sent. Check your connection and try again.'**
+  String get uiCrashFail;
+
+  /// No description provided for @uiMemberLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading members and invitations'**
+  String get uiMemberLoad;
+
+  /// No description provided for @uiRosterError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the list'**
+  String get uiRosterError;
+
+  /// No description provided for @uiMemberCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active'**
+  String uiMemberCount(String count);
+
+  /// No description provided for @uiMemberPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a member to choose which devices they can control. Changes apply when saved.'**
+  String get uiMemberPermissions;
+
+  /// No description provided for @uiMemberHome.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · Device access'**
+  String uiMemberHome(String name);
+
+  /// No description provided for @uiAutoEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow editing automations'**
+  String get uiAutoEditor;
+
+  /// No description provided for @uiOwnerYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get uiOwnerYou;
+
+  /// No description provided for @uiPendingPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent invitations'**
+  String get uiPendingPeople;
+
+  /// No description provided for @uiAcceptInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get uiAcceptInvite;
+
+  /// No description provided for @uiDeclineInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get uiDeclineInvite;
+
+  /// No description provided for @uiMemberListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a username or email to invite the first member.'**
+  String get uiMemberListHint;
+
+  /// No description provided for @uiNoInvitations.
+  ///
+  /// In en, this message translates to:
+  /// **'No new invitations'**
+  String get uiNoInvitations;
+
+  /// No description provided for @uiMemberSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Device permissions updated.'**
+  String get uiMemberSave;
+
+  /// No description provided for @uiRevokeInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invitation to {name} revoked.'**
+  String uiRevokeInvite(String name);
+
+  /// No description provided for @uiReviewRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role and permissions'**
+  String get uiReviewRole;
+
+  /// No description provided for @uiMemberRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get uiMemberRole;
+
+  /// No description provided for @uiRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get uiRetry;
+
+  /// No description provided for @uiPrivateAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator access only'**
+  String get uiPrivateAdmin;
+
+  /// No description provided for @uiPrivateAdminDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the pin mapping can activate the wrong device. Continue only if you know the wiring layout.'**
+  String get uiPrivateAdminDesc;
+
+  /// No description provided for @uiWiringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the wiring before saving'**
+  String get uiWiringTitle;
+
+  /// No description provided for @uiWiringBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check each room, device and GPIO pin against the wiring diagram. Changes apply to the Hub after saving.'**
+  String get uiWiringBody;
+
+  /// No description provided for @uiDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved'**
+  String get uiDraft;
+
+  /// No description provided for @uiDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get uiDiscard;
+
+  /// No description provided for @uiContinueEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get uiContinueEditing;
+
+  /// No description provided for @uiEmptyPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid pin number.'**
+  String get uiEmptyPin;
+
+  /// No description provided for @uiPinSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested pins'**
+  String get uiPinSuggestions;
+
+  /// No description provided for @uiRelayIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'ID {id} · GPIO {pin}'**
+  String uiRelayIdentity(String id, String pin);
+
+  /// No description provided for @uiNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate name'**
+  String get uiNameTaken;
+
+  /// No description provided for @uiPinTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently used by'**
+  String get uiPinTaken;
+
+  /// No description provided for @uiConflictDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicting devices'**
+  String get uiConflictDevices;
+
+  /// No description provided for @uiRequiredStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get uiRequiredStep;
+
+  /// No description provided for @uiLightIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get uiLightIcon;
+
+  /// No description provided for @uiFanIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan'**
+  String get uiFanIcon;
+
+  /// No description provided for @uiSleepIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Bedside lamp'**
+  String get uiSleepIcon;
+
+  /// No description provided for @uiWaterIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Water'**
+  String get uiWaterIcon;
+
+  /// No description provided for @uiPowerIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Socket'**
+  String get uiPowerIcon;
+
+  /// No description provided for @uiTvIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'TV'**
+  String get uiTvIcon;
+
+  /// No description provided for @uiRelayUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmapped'**
+  String get uiRelayUnknown;
+
+  /// No description provided for @uiRemoveRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from list'**
+  String get uiRemoveRelay;
+
+  /// No description provided for @uiTechID.
+  ///
+  /// In en, this message translates to:
+  /// **'Device ID'**
+  String get uiTechID;
+
+  /// No description provided for @uiLocalDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally'**
+  String get uiLocalDraft;
+
+  /// No description provided for @uiSyncProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync with the Hub. Check the connection and save again.'**
+  String get uiSyncProblem;
+
+  /// No description provided for @uiSignalStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong signal'**
+  String get uiSignalStrong;
+
+  /// No description provided for @uiSignalGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good signal'**
+  String get uiSignalGood;
+
+  /// No description provided for @uiSignalWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak signal'**
+  String get uiSignalWeak;
+
+  /// No description provided for @uiReportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the report. Check the connection and try again.'**
+  String get uiReportError;
+
+  /// No description provided for @uiVersionWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the version'**
+  String get uiVersionWaiting;
+
+  /// No description provided for @uiVersionMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Version information unavailable'**
+  String get uiVersionMissing;
+
+  /// No description provided for @uiVersionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for updates. Check the connection and try again.'**
+  String get uiVersionUnavailable;
+
+  /// No description provided for @uiNoFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'No version reported by the Hub'**
+  String get uiNoFirmware;
+
+  /// No description provided for @uiInstalledVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed version'**
+  String get uiInstalledVersion;
+
+  /// No description provided for @uiReleaseArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier releases'**
+  String get uiReleaseArchive;
+
+  /// No description provided for @uiNoReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No release notes are available.'**
+  String get uiNoReleaseNotes;
+
+  /// No description provided for @uiTechnicalName.
+  ///
+  /// In en, this message translates to:
+  /// **'App information'**
+  String get uiTechnicalName;
+
+  /// No description provided for @uiVersionCheckResult.
+  ///
+  /// In en, this message translates to:
+  /// **'An update is available.'**
+  String get uiVersionCheckResult;
+
+  /// No description provided for @uiHubVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub firmware'**
+  String get uiHubVersion;
+
+  /// No description provided for @uiBuildValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Build {number}'**
+  String uiBuildValue(String number);
+
+  /// No description provided for @uiRelease209.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated device cards, bottom navigation spacing and the Titanium label.'**
+  String get uiRelease209;
+
+  /// No description provided for @uiRelease208.
+  ///
+  /// In en, this message translates to:
+  /// **'Separated warning and theme colors, adjusted tab transitions and the add device button.'**
+  String get uiRelease208;
+
+  /// No description provided for @uiRelease207.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated backgrounds, outlines and motion.'**
+  String get uiRelease207;
+
+  /// No description provided for @uiRelease206.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated data access rules and signature validation.'**
+  String get uiRelease206;
+
+  /// No description provided for @uiRelease205.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshed weather, device cards and navigation.'**
+  String get uiRelease205;
+
+  /// No description provided for @uiRelease186.
+  ///
+  /// In en, this message translates to:
+  /// **'Improved animation, local controls and synchronization after power loss.'**
+  String get uiRelease186;
+
+  /// No description provided for @uiRelease185.
+  ///
+  /// In en, this message translates to:
+  /// **'Added administrator passkeys, release notes and language switching.'**
+  String get uiRelease185;
+
+  /// No description provided for @uiRelease184.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed local Hub discovery on Android 16.'**
+  String get uiRelease184;
+
+  /// No description provided for @uiRelease183.
+  ///
+  /// In en, this message translates to:
+  /// **'Improved synchronization across sign-in sessions.'**
+  String get uiRelease183;
+
+  /// No description provided for @uiRelease180.
+  ///
+  /// In en, this message translates to:
+  /// **'Added app error monitoring to the admin dashboard.'**
+  String get uiRelease180;
+
+  /// No description provided for @uiRelease170.
+  ///
+  /// In en, this message translates to:
+  /// **'Added dark mode and sensor charts.'**
+  String get uiRelease170;
+
+  /// No description provided for @uiOtaStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Update stopped'**
+  String get uiOtaStopped;
+
+  /// No description provided for @uiOtaVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity not verified. The Hub will keep its current version.'**
+  String get uiOtaVerify;
+
+  /// No description provided for @uiOtaPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The administrator password was not verified. Hub settings are unchanged.'**
+  String get uiOtaPassword;
+
+  /// No description provided for @uiHubState.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get uiHubState;
+
+  /// No description provided for @uiOtaSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Package signature'**
+  String get uiOtaSignature;
+
+  /// No description provided for @uiOtaNoSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supplied'**
+  String get uiOtaNoSignature;
+
+  /// No description provided for @uiOtaHasSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided'**
+  String get uiOtaHasSignature;
+
+  /// No description provided for @uiHubBackOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Hub reconnected'**
+  String get uiHubBackOnline;
 }
 
 class _AppLocalizationsDelegate

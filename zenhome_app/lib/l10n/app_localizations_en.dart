@@ -380,10 +380,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schedule_empty => 'No schedules yet';
 
   @override
-  String get schedule_add => 'Add New Schedule';
+  String get schedule_add => 'Add schedule';
 
   @override
-  String get schedule_edit => 'Edit Schedule';
+  String get schedule_edit => 'Edit schedule';
 
   @override
   String get schedule_turn_on => 'TURN ON AT';
@@ -395,10 +395,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get schedule_repeat => 'Repeat on';
 
   @override
-  String get schedule_save => 'Save Schedule';
+  String get schedule_save => 'Save schedule';
 
   @override
-  String get err_select_day => '⚠️ Please select at least one day!';
+  String get err_select_day => 'Select at least one day.';
 
   @override
   String get err_conflict => '⚠️ Time conflict with an existing schedule!';
@@ -534,28 +534,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_retry => 'Try Again';
 
   @override
-  String get admin_login_title => 'Technical Area';
+  String get admin_login_title => 'Technical settings';
 
   @override
-  String get admin_login_desc => 'Please enter admin password';
+  String get admin_login_desc => 'Enter the Hub administrator password';
 
   @override
   String get password => 'Password';
 
   @override
-  String get admin_pass_incorrect => 'Incorrect password!';
+  String get admin_pass_incorrect =>
+      'Incorrect password. Check it and try again.';
 
   @override
   String get btn_confirm => 'Confirm';
 
   @override
-  String get admin_mapping_title => 'Admin: Relay Management';
+  String get admin_mapping_title => 'Relay management';
 
   @override
   String get tooltip_save_sync => 'Save & Sync';
 
   @override
-  String get btn_add_device => 'Add New Device';
+  String get btn_add_device => 'Add device';
 
   @override
   String get edit_relay => 'Edit Relay';
@@ -576,7 +577,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get room_hint => 'Assign to Room';
 
   @override
-  String get choose_icon => 'Choose Icon:';
+  String get choose_icon => 'Choose an icon';
 
   @override
   String get btn_update => 'Update';
@@ -604,7 +605,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wifi_ssid_hint => 'Enter exact Wi-Fi name';
 
   @override
-  String get wifi_pass => 'Wi-Fi Password';
+  String get wifi_pass => 'Wi-Fi password';
 
   @override
   String get wifi_pass_hint => 'Leave blank if no password';
@@ -613,7 +614,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get admin_pass_opt => 'Admin Password (Optional)';
 
   @override
-  String get admin_pass_hint => 'Enter pass for future access';
+  String get admin_pass_hint => 'Enter the administrator password';
 
   @override
   String get confirm_admin_pass => 'Confirm Admin Password';
@@ -631,19 +632,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get btn_pump_config => 'Push Configuration to Device';
 
   @override
-  String get add_new_member => 'Add New Member:';
+  String get add_new_member => 'Add a member';
 
   @override
   String get email_receiver_hint => 'Enter recipient Email';
 
   @override
-  String get linked_list => 'Linked Accounts:';
+  String get linked_list => 'Linked members';
 
   @override
   String get empty_member => 'No members found.';
 
   @override
-  String get new_invite => 'New Home Invitation:';
+  String get new_invite => 'Home invitations';
 
   @override
   String get invite_desc => 'Invited you to co-manage home';
@@ -1224,7 +1225,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get member_role => 'Member';
 
   @override
-  String get username_member => 'Username (Member)';
+  String get username_member => 'Username or email';
 
   @override
   String get err_no_permission_scene =>
@@ -1456,7 +1457,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tooltip_permission => 'Set Permission';
 
   @override
-  String get btn_kick => 'Kick';
+  String get btn_kick => 'Remove member';
 
   @override
   String get err_empty_admin_pass => 'Please enter Admin Password';
@@ -1592,7 +1593,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get app_version_title => 'VERSION & UPDATES';
 
   @override
-  String get check_for_updates => 'Check for new updates';
+  String get check_for_updates => 'Check for updates';
 
   @override
   String get btn_check => 'Check';
@@ -1794,7 +1795,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get admin_mapping_subtitle =>
-      'Configure relay pins and map rooms for your devices';
+      'Assign a room and a control pin to each device.';
 
   @override
   String get sort_devices => 'Sort Devices';
@@ -1811,7 +1812,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get device_empty_desc =>
-      'Tap the + button below to add your first relay device for this home.';
+      'Add your first device to assign a room and a control pin.';
 
   @override
   String get btn_update_device => 'Update Device';
@@ -1820,23 +1821,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edit_device_title => 'Edit Device';
 
   @override
-  String get add_device_title => 'Add Relay Device';
+  String get add_device_title => 'Add device';
 
   @override
-  String get device_name_label => 'Device Name (e.g. Ceiling Light)';
+  String get device_name_label => 'Device name';
 
   @override
-  String get device_id_label => 'Identifier (Device ID)';
+  String get device_id_label => 'Device ID';
 
   @override
-  String get select_pin_label => 'Relay GPIO Pin (PIN)';
+  String get select_pin_label => 'Relay pin';
 
   @override
-  String get unsaved_changes_device_title => 'Save device changes?';
+  String get unsaved_changes_device_title => 'Discard unsaved changes?';
 
   @override
   String get unsaved_changes_device_desc =>
-      'You have unsaved device changes. Do you want to save them before leaving?';
+      'Leaving now discards all unsaved changes to rooms, devices and pins.';
 
   @override
   String get confirm_delete_device_title => 'Delete Device';
@@ -2033,11 +2034,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bug_report_category_other => 'Other';
 
   @override
-  String get bug_report_err_empty_title => 'Please enter a bug title summary!';
+  String get bug_report_err_empty_title => 'Enter a report title.';
 
   @override
   String get bug_report_err_empty_desc =>
-      'Please describe the issue in detail!';
+      'Describe the problem you encountered.';
 
   @override
   String get bug_report_device_mobile => 'Mobile';
@@ -2053,11 +2054,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bug_report_send_failed => 'Failed to submit report:';
 
   @override
-  String get bug_report_modal_title => 'Bug Report & Feedback';
+  String get bug_report_modal_title => 'Report a problem';
 
   @override
   String get bug_report_modal_subtitle =>
-      'Feedback will be sent directly to the administrators';
+      'Describe what happened so the support team can investigate.';
 
   @override
   String get bug_report_category_label => 'Issue Category';
@@ -2066,18 +2067,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bug_report_title_label => 'Summary Title';
 
   @override
-  String get bug_report_title_hint => 'E.g. Fan button does not respond...';
+  String get bug_report_title_hint => 'For example, the fan does not respond';
 
   @override
   String get bug_report_desc_label => 'Detailed Description';
 
   @override
-  String get bug_report_desc_hint =>
-      'Describe specific steps to reproduce or when the issue happened...';
+  String get bug_report_desc_hint => 'What did you do and what happened next?';
 
   @override
   String get bug_report_auto_attach_hint =>
-      'Device info & app version will be automatically attached for best support.';
+      'Reports include your name, account ID, available contact details, device model and app version. Leave out passwords and verification codes.';
 
   @override
   String get bug_report_btn_submit => 'Submit Bug Report';
@@ -2122,7 +2122,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get role_co_owner_full => 'Co-Owner';
+  String get role_co_owner_full => 'Co-owner';
 
   @override
   String device_count_label(Object count) {
@@ -2130,7 +2130,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get relay_device_title => 'Relay / Devices';
+  String get relay_device_title => 'Relays and devices';
 
   @override
   String switching_to_home(Object name) {
@@ -2510,7 +2510,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'No local connection found, maintaining Cloud mode.';
 
   @override
-  String get hub_ota_title => 'ESP32 Firmware Upgrade';
+  String get hub_ota_title => 'Update Hub firmware';
 
   @override
   String get hub_ota_desc => 'Update system firmware for microcontroller';
@@ -2529,7 +2529,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter ESP32 Hub admin password to authorize technical operations.';
 
   @override
-  String get admin_pass_default_hint => 'Enter admin password (Default: admin)';
+  String get admin_pass_default_hint => 'Enter the Hub administrator password';
 
   @override
   String get btn_connect => 'Connect';
@@ -2559,7 +2559,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get err_duplicate_dev_id => 'Device ID already exists';
 
   @override
-  String get btn_start_upgrade => 'Start Upgrade';
+  String get btn_start_upgrade => 'Start update';
 
   @override
   String get btn_understood => 'Understood';
@@ -2591,14 +2591,14 @@ class AppLocalizationsEn extends AppLocalizations {
       '3. After connecting successfully, system automatically transitions to provisioning.';
 
   @override
-  String get version_changelog_title => 'Release Notes & What\'s New';
+  String get version_changelog_title => 'Release history';
 
   @override
   String get version_changelog_desc =>
       'View details of changes in the latest release';
 
   @override
-  String get whats_new_in_version => 'What\'s new in version';
+  String get whats_new_in_version => 'What’s new';
 
   @override
   String get version_history_title => 'Version History';
@@ -2638,7 +2638,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reauth_password_title => 'Password Verification';
 
   @override
-  String get build_number_label => 'Build Number';
+  String get build_number_label => 'Build number';
 
   @override
   String get release_date_label => 'Release Date';
@@ -2647,7 +2647,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get package_name_label => 'Package Name';
 
   @override
-  String get target_platform_label => 'Target Platform';
+  String get target_platform_label => 'Platform';
 
   @override
   String get empty_esp_limit_title => 'Unlinked ESP32 Home Exists';
@@ -2998,22 +2998,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Customize full-app smart ambient palette to your style';
 
   @override
-  String get theme_preset_emerald => 'Emerald Zen';
+  String get theme_preset_emerald => 'Emerald';
 
   @override
-  String get theme_preset_sapphire => 'Midnight Sapphire';
+  String get theme_preset_sapphire => 'Sapphire';
 
   @override
-  String get theme_preset_amethyst => 'Amethyst Twilight';
+  String get theme_preset_amethyst => 'Amethyst';
 
   @override
-  String get theme_preset_gold => 'Champagne Gold';
+  String get theme_preset_gold => 'Amber';
 
   @override
-  String get theme_preset_ruby => 'Ruby Coral';
+  String get theme_preset_ruby => 'Ruby';
 
   @override
-  String get theme_preset_cyber => 'Titanium Slate';
+  String get theme_preset_cyber => 'Titanium';
 
   @override
   String get room_all => 'All Rooms';
@@ -3340,7 +3340,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String member_select_devices_count(String selected, String total) {
-    return 'Select controllable devices ($selected/$total):';
+    return 'Select devices to control ($selected/$total)';
   }
 
   @override
@@ -3578,30 +3578,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hub_reconfig_title => 'Hub Wi-Fi & MQTT Config';
+  String get hub_reconfig_title => 'Reconfigure Hub';
 
   @override
-  String get hub_reconfig_online => 'ESP32 Hub Online';
+  String get hub_reconfig_online => 'Hub online';
 
   @override
-  String get hub_reconfig_offline => 'ESP32 Hub Offline';
+  String get hub_reconfig_offline => 'Hub offline';
 
   @override
   String get hub_reconfig_online_desc =>
-      'Hub is online on MQTT. You can push new Wi-Fi and Broker settings directly via OTA without replugging!';
+      'New Wi-Fi and MQTT settings can be sent directly to the Hub.';
 
   @override
   String get hub_reconfig_offline_desc =>
-      'Hub is offline. Save config to Cloud or use the button below to provision directly via Hub Wi-Fi AP (192.168.4.1).';
+      'Save the settings to the server or connect directly to the Hub’s Wi-Fi access point.';
 
   @override
-  String get hub_wifi_section => 'Wi-Fi Network';
+  String get hub_wifi_section => 'Wi-Fi network';
 
   @override
   String get hub_wifi_ssid_label => 'Wi-Fi Name (SSID)';
 
   @override
-  String get hub_wifi_ssid_hint => 'Enter 2.4GHz Wi-Fi name';
+  String get hub_wifi_ssid_hint => 'Enter the 2.4 GHz network name';
 
   @override
   String get hub_scan_wifi_tooltip => 'Scan nearby Wi-Fi';
@@ -3613,39 +3613,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hub_err_empty_ssid => 'Please enter or select a Wi-Fi Name (SSID)';
 
   @override
-  String get hub_mqtt_section => 'MQTT Broker Configuration';
+  String get hub_mqtt_section => 'MQTT connection';
 
   @override
-  String get hub_mqtt_host_label => 'MQTT Server (Broker Host)';
+  String get hub_mqtt_host_label => 'MQTT host';
 
   @override
   String get hub_err_empty_mqtt => 'Please enter MQTT server address';
 
   @override
-  String get hub_comm_channel_title => 'Channel: Internal Encrypted';
+  String get hub_comm_channel_title => 'Control channel';
 
   @override
   String get hub_comm_channel_desc =>
-      'Dedicated secure routing bound to User ID and Hub MAC.';
+      'The channel uses your home ID and the Hub’s MAC address.';
 
   @override
-  String get hub_admin_security_section => 'Admin Security & Sync';
+  String get hub_admin_security_section => 'Administrator access';
 
   @override
   String get hub_admin_pass_desc =>
-      'Hub Admin Password (Protects permissions, pin mapping, unlinking)';
+      'This password is required to change Wi-Fi settings, map pins or unlink the Hub.';
 
   @override
   String get hub_err_empty_admin_pass => 'Admin password cannot be empty';
 
   @override
-  String get hub_btn_apply_ota => 'Save & Push OTA to Hub';
+  String get hub_btn_apply_ota => 'Send settings to Hub';
 
   @override
-  String get hub_btn_save_cloud => 'Save Config to Cloud';
+  String get hub_btn_save_cloud => 'Save to server';
 
   @override
-  String get hub_btn_softap => 'Configure via Hub Wi-Fi AP (192.168.4.1)';
+  String get hub_btn_softap => 'Connect directly to Hub Wi-Fi';
 
   @override
   String get hub_reconfig_confirm_title => 'Confirm Wi-Fi & MQTT Change';
@@ -3660,7 +3660,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hub_btn_push_ota_now => 'Push OTA Config Now';
+  String get hub_btn_push_ota_now => 'Send settings';
 
   @override
   String get btn_review => 'Review';
@@ -3780,7 +3780,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ota_owner_only_desc =>
-      'Only the Home Owner can upgrade ESP32 microcontroller firmware.';
+      'Only the home owner can update the Hub firmware.';
 
   @override
   String get ota_offline_desc =>
@@ -3803,11 +3803,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ota_binary_not_found => 'firmware.bin not found';
 
   @override
-  String get ota_up_to_date_title => 'ESP32 Hub Up to Date';
+  String get ota_up_to_date_title => 'No newer version available';
 
   @override
   String get ota_up_to_date_desc =>
-      'Your ESP32 Hub is running the latest firmware. System is performing optimally!';
+      'Compare the installed version with the server package before reinstalling.';
 
   @override
   String get ota_hub_version_label => 'Hub Version';
@@ -3820,10 +3820,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ota_reflash_hint =>
-      'Only re-flash if you want to cleanly wipe Flash partitions or recover firmware.';
+      'Continue only if you need to reinstall the Hub firmware.';
 
   @override
-  String get ota_btn_reflash => 'Re-flash';
+  String get ota_btn_reflash => 'Reinstall firmware';
 
   @override
   String get ota_new_found_desc =>
@@ -3846,43 +3846,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ota_flash_caution =>
-      'Note: Flashing takes 30–60 seconds. Do NOT disconnect power or Wi-Fi.';
+      'Keep the Hub powered and connected to Wi-Fi throughout the update.';
 
   @override
-  String get ota_sending_cmd => 'Sending secure OTA command to ESP32 Hub...';
+  String get ota_sending_cmd =>
+      'Waiting for the Hub to acknowledge the update.';
 
   @override
   String ota_flashing_progress(String progress) {
-    return 'Downloading & flashing MCU: $progress%';
+    return 'The Hub reports $progress% complete.';
   }
 
   @override
   String get ota_flash_rebooting =>
-      'Upgrade complete! ESP32 Hub is rebooting...';
+      'The Hub confirmed the update and is restarting.';
 
   @override
   String get ota_flash_error => 'Error during firmware flash!';
 
   @override
   String get ota_flash_back_online =>
-      'Upgrade complete! ESP32 Hub is back online.';
+      'The Hub has reconnected. Check the version in Release history.';
 
   @override
   String get ota_timeout_90s =>
-      'ESP32 Hub response timed out (90s). Please check Hub power!';
+      'No response after 90 seconds. Check the Hub status before retrying.';
 
   @override
   String get ota_server_accepted =>
-      'ESP32 Hub received command via Server. Downloading firmware...';
+      'The server accepted the request. Waiting for the Hub.';
 
   @override
-  String get ota_status_success_title => 'Upgrade Complete!';
+  String get ota_status_success_title => 'Update complete';
 
   @override
-  String get ota_status_failed_title => 'Upgrade Failed';
+  String get ota_status_failed_title => 'Could not complete the update';
 
   @override
-  String get ota_status_flashing_title => 'Flashing OTA Firmware';
+  String get ota_status_flashing_title => 'Updating Hub';
 
   @override
   String get ota_badge_done => 'DONE';
@@ -4426,4 +4427,320 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get uiSaveError =>
       'Could not save. Check your connection and try again.';
+
+  @override
+  String get uiDisplayMode => 'Display mode';
+
+  @override
+  String get uiAccessSettings => 'Home and access';
+
+  @override
+  String get uiAppearanceGroup => 'Appearance and language';
+
+  @override
+  String get uiDevicesGroup => 'Devices and Hub';
+
+  @override
+  String get uiSupportGroup => 'System and support';
+
+  @override
+  String uiHouseSummary(String name, String count) {
+    return '$name · $count rooms';
+  }
+
+  @override
+  String get uiViewAccount => 'View and edit profile';
+
+  @override
+  String get uiFamilyCaption => 'Invite people and manage device access';
+
+  @override
+  String get uiWifiSettings => 'Hub Wi-Fi setup';
+
+  @override
+  String get uiHubNetwork => 'Set up the network or change the router';
+
+  @override
+  String get uiConfigureRelays => 'Manage relays and mappings';
+
+  @override
+  String get uiReportSettings => 'Feedback and bug reports';
+
+  @override
+  String get uiWelcomeHub => 'Connect to Wi-Fi and link a Hub to this home.';
+
+  @override
+  String get uiDeviceAccess => 'Device access';
+
+  @override
+  String get uiHubActions =>
+      'Choose an action for this Hub. Both reconfiguration and unlinking require verification.';
+
+  @override
+  String get uiCrashTest => 'Test Crashlytics Realtime';
+
+  @override
+  String get uiCrashCaption =>
+      'Send a test error to Firebase and the admin dashboard.';
+
+  @override
+  String get uiCrashOK => 'Test log sent to Firebase and the admin dashboard.';
+
+  @override
+  String get uiCrashFail =>
+      'Log not sent. Check your connection and try again.';
+
+  @override
+  String get uiMemberLoad => 'Loading members and invitations';
+
+  @override
+  String get uiRosterError => 'Could not load the list';
+
+  @override
+  String uiMemberCount(String count) {
+    return '$count active';
+  }
+
+  @override
+  String get uiMemberPermissions =>
+      'Select a member to choose which devices they can control. Changes apply when saved.';
+
+  @override
+  String uiMemberHome(String name) {
+    return '$name · Device access';
+  }
+
+  @override
+  String get uiAutoEditor => 'Allow editing automations';
+
+  @override
+  String get uiOwnerYou => 'You';
+
+  @override
+  String get uiPendingPeople => 'Sent invitations';
+
+  @override
+  String get uiAcceptInvite => 'Accept';
+
+  @override
+  String get uiDeclineInvite => 'Decline';
+
+  @override
+  String get uiMemberListHint =>
+      'Enter a username or email to invite the first member.';
+
+  @override
+  String get uiNoInvitations => 'No new invitations';
+
+  @override
+  String get uiMemberSave => 'Device permissions updated.';
+
+  @override
+  String uiRevokeInvite(String name) {
+    return 'Invitation to $name revoked.';
+  }
+
+  @override
+  String get uiReviewRole => 'Role and permissions';
+
+  @override
+  String get uiMemberRole => 'Member';
+
+  @override
+  String get uiRetry => 'Retry';
+
+  @override
+  String get uiPrivateAdmin => 'Administrator access only';
+
+  @override
+  String get uiPrivateAdminDesc =>
+      'Changing the pin mapping can activate the wrong device. Continue only if you know the wiring layout.';
+
+  @override
+  String get uiWiringTitle => 'Check the wiring before saving';
+
+  @override
+  String get uiWiringBody =>
+      'Check each room, device and GPIO pin against the wiring diagram. Changes apply to the Hub after saving.';
+
+  @override
+  String get uiDraft => 'Unsaved';
+
+  @override
+  String get uiDiscard => 'Discard changes';
+
+  @override
+  String get uiContinueEditing => 'Keep editing';
+
+  @override
+  String get uiEmptyPin => 'Enter a valid pin number.';
+
+  @override
+  String get uiPinSuggestions => 'Suggested pins';
+
+  @override
+  String uiRelayIdentity(String id, String pin) {
+    return 'ID $id · GPIO $pin';
+  }
+
+  @override
+  String get uiNameTaken => 'Duplicate name';
+
+  @override
+  String get uiPinTaken => 'Currently used by';
+
+  @override
+  String get uiConflictDevices => 'Conflicting devices';
+
+  @override
+  String get uiRequiredStep => 'Next step';
+
+  @override
+  String get uiLightIcon => 'Light';
+
+  @override
+  String get uiFanIcon => 'Fan';
+
+  @override
+  String get uiSleepIcon => 'Bedside lamp';
+
+  @override
+  String get uiWaterIcon => 'Water';
+
+  @override
+  String get uiPowerIcon => 'Socket';
+
+  @override
+  String get uiTvIcon => 'TV';
+
+  @override
+  String get uiRelayUnknown => 'Unmapped';
+
+  @override
+  String get uiRemoveRelay => 'Remove from list';
+
+  @override
+  String get uiTechID => 'Device ID';
+
+  @override
+  String get uiLocalDraft => 'Saved locally';
+
+  @override
+  String get uiSyncProblem =>
+      'Could not sync with the Hub. Check the connection and save again.';
+
+  @override
+  String get uiSignalStrong => 'Strong signal';
+
+  @override
+  String get uiSignalGood => 'Good signal';
+
+  @override
+  String get uiSignalWeak => 'Weak signal';
+
+  @override
+  String get uiReportError =>
+      'Could not send the report. Check the connection and try again.';
+
+  @override
+  String get uiVersionWaiting => 'Checking the version';
+
+  @override
+  String get uiVersionMissing => 'Version information unavailable';
+
+  @override
+  String get uiVersionUnavailable =>
+      'Could not check for updates. Check the connection and try again.';
+
+  @override
+  String get uiNoFirmware => 'No version reported by the Hub';
+
+  @override
+  String get uiInstalledVersion => 'Installed version';
+
+  @override
+  String get uiReleaseArchive => 'Earlier releases';
+
+  @override
+  String get uiNoReleaseNotes => 'No release notes are available.';
+
+  @override
+  String get uiTechnicalName => 'App information';
+
+  @override
+  String get uiVersionCheckResult => 'An update is available.';
+
+  @override
+  String get uiHubVersion => 'Hub firmware';
+
+  @override
+  String uiBuildValue(String number) {
+    return 'Build $number';
+  }
+
+  @override
+  String get uiRelease209 =>
+      'Updated device cards, bottom navigation spacing and the Titanium label.';
+
+  @override
+  String get uiRelease208 =>
+      'Separated warning and theme colors, adjusted tab transitions and the add device button.';
+
+  @override
+  String get uiRelease207 => 'Updated backgrounds, outlines and motion.';
+
+  @override
+  String get uiRelease206 =>
+      'Updated data access rules and signature validation.';
+
+  @override
+  String get uiRelease205 => 'Refreshed weather, device cards and navigation.';
+
+  @override
+  String get uiRelease186 =>
+      'Improved animation, local controls and synchronization after power loss.';
+
+  @override
+  String get uiRelease185 =>
+      'Added administrator passkeys, release notes and language switching.';
+
+  @override
+  String get uiRelease184 => 'Fixed local Hub discovery on Android 16.';
+
+  @override
+  String get uiRelease183 =>
+      'Improved synchronization across sign-in sessions.';
+
+  @override
+  String get uiRelease180 =>
+      'Added app error monitoring to the admin dashboard.';
+
+  @override
+  String get uiRelease170 => 'Added dark mode and sensor charts.';
+
+  @override
+  String get uiOtaStopped => 'Update stopped';
+
+  @override
+  String get uiOtaVerify =>
+      'Identity not verified. The Hub will keep its current version.';
+
+  @override
+  String get uiOtaPassword =>
+      'The administrator password was not verified. Hub settings are unchanged.';
+
+  @override
+  String get uiHubState => 'Status';
+
+  @override
+  String get uiOtaSignature => 'Package signature';
+
+  @override
+  String get uiOtaNoSignature => 'Not supplied';
+
+  @override
+  String get uiOtaHasSignature => 'Provided';
+
+  @override
+  String get uiHubBackOnline => 'Hub reconnected';
 }

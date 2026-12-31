@@ -6,7 +6,7 @@ import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/utils/secure_window_helper.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/widgets/animations/zen_page_route.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/features/admin/logic/admin_login_logic.dart';
 import 'package:zenhome_app/features/admin/ui/device_mapping_screen.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
@@ -62,129 +62,86 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final textColor = isDark ? AppColors.darkText : AppColors.lightText;
-    final mutedColor =
-        isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final loginState = ref.watch(adminLoginProvider);
-
-    return ZenGlassScaffold(
-      appBar: ZenGlassAppBar(
-        centerTitle: true,
-        titleText: context.tr('admin_login_title'),
-      ),
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    final home = ref.watch(
+      homeConfigProvider.select((v) => v.activeConfig.homeName),
+    );
+    return Scaffold(
+      backgroundColor: c.canvas,
+      resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ZenLiquidGlass.lightweight(
-                  width: 96,
-                  height: 96,
-                  borderRadius: 48,
-                  glowColor: zen.primary,
-                  alignment: Alignment.center,
-                  child: Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      gradient: zen.brandHero,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: zen.primary.withValues(alpha: 0.18),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      LucideIcons.shieldUser,
-                      size: 36,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ZenGlassCard.lightweight(
-                  isActive: true,
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      Text(
-                        context.tr('admin_login_title'),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: textColor,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        context.tr('admin_login_desc'),
-                        style: TextStyle(
-                          color: mutedColor,
-                          fontSize: 13.5,
-                          height: 1.45,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      TextField(
-                        controller: _passController,
-                        obscureText: _obscurePass,
-                        onSubmitted: (_) => _login(),
-                        style: TextStyle(
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        decoration: zenGlassInputDecoration(
-                          context,
-                          labelText: context.tr('password'),
-                          errorText: loginState.isError
-                              ? context.tr('admin_pass_incorrect')
-                              : null,
-                          prefixIcon: LucideIcons.lockKeyhole,
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePass
-                                  ? LucideIcons.eyeOff
-                                  : LucideIcons.eye,
-                              color: mutedColor,
-                            ),
-                            onPressed: () =>
-                                setState(() => _obscurePass = !_obscurePass),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ZenGlassButton.lightweight(
-                          label: context.tr('btn_confirm'),
-                          icon: LucideIcons.shieldCheck,
-                          maxLines: 2,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 15,
-                          ),
-                          onPressed: _login,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        child: ListView(
+          key: const PageStorageKey('admin-login'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          children: [
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: BackButton(),
             ),
-          ),
+            const SizedBox(height: 8),
+            Semantics(
+              header: true,
+              child: Text(
+                context.tr('admin_login_title'),
+                style: type.headlineSmall,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(home, style: type.bodyMedium),
+            const SizedBox(height: 22),
+            AdminWarningBanner(
+              title: l.uiPrivateAdmin,
+              message: l.uiPrivateAdminDesc,
+            ),
+            const SizedBox(height: 20),
+            ZenSurface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.tr('admin_login_desc'), style: type.titleMedium),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('admin-password'),
+                    controller: _passController,
+                    obscureText: _obscurePass,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _login(),
+                    decoration: InputDecoration(
+                      labelText: context.tr('password'),
+                      prefixIcon: const Icon(LucideIcons.keyRound, size: 20),
+                      errorText: loginState.isError
+                          ? context.tr('admin_pass_incorrect')
+                          : null,
+                      errorMaxLines: 4,
+                      suffixIcon: IconButton(
+                        tooltip: context.tr(
+                          _obscurePass ? 'show_password' : 'hide_password',
+                        ),
+                        icon: Icon(
+                          _obscurePass ? LucideIcons.eyeOff : LucideIcons.eye,
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscurePass = !_obscurePass),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: context.tr('btn_confirm'),
+                    icon: LucideIcons.shieldCheck,
+                    onPressed: _login,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -46,7 +46,7 @@ import 'package:zenhome_app/core/providers/local_network_provider.dart';
 import 'package:zenhome_app/core/services/ble_local_service.dart';
 import 'package:zenhome_app/core/utils/masking_helper.dart';
 import 'package:zenhome_app/features/home/ui/home_switcher_sheet.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -67,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
         // FCM Tokens are now managed by SessionManager in Firestore.
         // We do not need to unsubscribe from topics here.
         await SessionManager.clearSession();
-        
+
         // Ngắt kết nối và giải phóng toàn bộ dịch vụ cục bộ & Bluetooth LE
         localNet.stopMonitoring();
         BleLocalService().stop();
@@ -78,12 +78,12 @@ class SettingsScreen extends ConsumerWidget {
         } catch (_) {}
 
         await FirebaseAuth.instance.signOut();
-        
+
         await homeConfig.clearAllHomes();
-        
+
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove('notification_history');
-        
+
         if (context.mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -94,31 +94,36 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-
   // Hàm xử lý rời khỏi nhà
   void _handleLeaveHome(BuildContext context, WidgetRef ref, String ownerId) {
     if (ownerId.isEmpty) return;
-    
+
     showPremiumConfirmDialog(
       context: context,
-      title: context.tr('confirm_title') ?? 'Xác nhận',
-      message: context.tr('msg_confirm_leave_home') ?? 'Bạn có chắc chắn muốn rời khỏi nhà này không? Bạn sẽ mất toàn quyền điều khiển.',
-      confirmText: context.tr('btn_leave_home') ?? 'Rời khỏi',
-      cancelText: context.tr('btn_cancel') ?? 'Hủy',
+      title: context.tr('confirm_title'),
+      message: context.tr('msg_confirm_leave_home'),
+      confirmText: context.tr('btn_leave_home'),
+      cancelText: context.tr('btn_cancel'),
       isDanger: true,
       icon: LucideIcons.logOutDir,
       onConfirm: () async {
         try {
           final currentUser = FirebaseAuth.instance.currentUser;
           if (currentUser == null) return;
-          
+
           await HomeAccessService.membership(ownerId, 'leave');
 
           // Hủy đăng ký FCM Topic
           try {
-            await FirebaseMessaging.instance.unsubscribeFromTopic('home_$ownerId');
-            await FirebaseMessaging.instance.unsubscribeFromTopic('home_${ownerId}_vi');
-            await FirebaseMessaging.instance.unsubscribeFromTopic('home_${ownerId}_en');
+            await FirebaseMessaging.instance.unsubscribeFromTopic(
+              'home_$ownerId',
+            );
+            await FirebaseMessaging.instance.unsubscribeFromTopic(
+              'home_${ownerId}_vi',
+            );
+            await FirebaseMessaging.instance.unsubscribeFromTopic(
+              'home_${ownerId}_en',
+            );
           } catch (e) {
             debugPrint('Error unsubscribing FCM: $e');
           }
@@ -128,11 +133,17 @@ class SettingsScreen extends ConsumerWidget {
           BleLocalService().stop();
           // Xóa nhà này khỏi danh sách và quay về MainLayout
           final provider = ref.read(homeConfigProvider);
-          final remainingHomes = provider.availableHomes.where((h) => h.userId != ownerId).toList();
+          final remainingHomes = provider.availableHomes
+              .where((h) => h.userId != ownerId)
+              .toList();
           await provider.setAvailableHomes(remainingHomes);
 
           if (context.mounted) {
-            showFloatingToast(context, context.tr('toast_success') ?? 'Thành công', context.tr('msg_leave_home_success') ?? 'Đã rời khỏi nhà ảo thành công.');
+            showFloatingToast(
+              context,
+              context.tr('toast_success'),
+              context.tr('msg_leave_home_success'),
+            );
             Navigator.of(context).pushAndRemoveUntil(
               MaterialPageRoute(builder: (context) => const MainLayout()),
               (Route<dynamic> route) => false,
@@ -140,7 +151,12 @@ class SettingsScreen extends ConsumerWidget {
           }
         } catch (e) {
           if (context.mounted) {
-            showFloatingToast(context, context.tr('error') ?? 'Lỗi', '${context.tr('error')}: $e', isError: true);
+            showFloatingToast(
+              context,
+              context.tr('error'),
+              '${context.tr('error')}: $e',
+              isError: true,
+            );
           }
         }
       },
@@ -148,27 +164,44 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   // Hàm xử lý xóa ngôi nhà phụ hiện tại
-  void _handleDeleteCurrentSubHome(BuildContext context, WidgetRef ref, SmartConfig activeConfig) async {
+  void _handleDeleteCurrentSubHome(
+    BuildContext context,
+    WidgetRef ref,
+    SmartConfig activeConfig,
+  ) async {
     final confirmed = await showCautionConfirmDialog(
       context,
-      title: context.tr('delete_home_confirm_title') ?? 'Xóa ngôi nhà?',
-      warningText: (context.tr('delete_home_confirm_desc') ?? 'Bạn có chắc chắn muốn xóa ngôi nhà "{name}"? Toàn bộ thiết bị, cấu hình và lịch trình của ngôi nhà này sẽ bị xóa vĩnh viễn.')
-          .replaceAll('{name}', activeConfig.homeName),
-      cautionDetails: 'Hành động này không thể hoàn tác. Ứng dụng sẽ tự động chuyển về Nhà chính mặc định của bạn.',
-      confirmText: context.tr('btn_delete') ?? 'Xóa vĩnh viễn',
-      cancelText: context.tr('btn_cancel') ?? 'Hủy',
+      title: context.tr('delete_home_confirm_title'),
+      warningText: (context.tr(
+        'delete_home_confirm_desc',
+      )).replaceAll('{name}', activeConfig.homeName),
+      cautionDetails:
+          'Hành động này không thể hoàn tác. Ứng dụng sẽ tự động chuyển về Nhà chính mặc định của bạn.',
+      confirmText: context.tr('btn_delete'),
+      cancelText: context.tr('btn_cancel'),
       isDanger: true,
     );
 
     if (confirmed == true) {
       LoadingOverlay.show(context);
-      final success = await ref.read(homeConfigProvider).deleteHome(activeConfig.userId);
+      final success = await ref
+          .read(homeConfigProvider)
+          .deleteHome(activeConfig.userId);
       LoadingOverlay.hide();
       if (context.mounted) {
         if (success) {
-          showFloatingToast(context, context.tr('toast_success') ?? 'Thành công', context.tr('msg_delete_home_success') ?? 'Đã xóa ngôi nhà và chuyển về nhà chính!');
+          showFloatingToast(
+            context,
+            context.tr('toast_success'),
+            context.tr('msg_delete_home_success'),
+          );
         } else {
-          showFloatingToast(context, context.tr('error') ?? 'Lỗi', context.tr('err_delete_home') ?? 'Không thể xóa ngôi nhà!', isError: true);
+          showFloatingToast(
+            context,
+            context.tr('error'),
+            context.tr('err_delete_home'),
+            isError: true,
+          );
         }
       }
     }
@@ -197,7 +230,7 @@ class SettingsScreen extends ConsumerWidget {
     if (mode == currentMode) return;
     HapticFeedback.mediumImpact();
     final transitionState = TelegramThemeTransition.of(context);
-    if (transitionState != null) {
+    if (transitionState != null && !MediaQuery.disableAnimationsOf(context)) {
       transitionState.startThemeTransition(
         center: tapPosition,
         performThemeChange: () async {
@@ -211,1043 +244,728 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Builder(
-      builder: (context) {
-        ThemeMode currentThemeMode = ref.watch(themeModeNotifierProvider);
-        return Builder(
-          builder: (context) {
-            String currentLang = ref.watch(localeNotifierProvider).languageCode;
-            bool isDark = Theme.of(context).brightness == Brightness.dark;
-            bool isEng = currentLang == 'en';
-            final zen = context.zenColors;
-            final activeConfig = ref.watch(homeConfigProvider).activeConfig;
-            final currentPreset = ref.watch(themePresetNotifierProvider);
-            final currentPresetConfig = ThemePresetConfig.fromPreset(currentPreset);
-            final Color glassDividerColor = isDark
-                ? Colors.white.withOpacity(0.08)
-                : const Color(0xFFCBD5E1).withOpacity(0.55);
-
-            return Scaffold(
-              backgroundColor: Colors.transparent,
-              body: SafeArea(
-                bottom: false,
-                child: RefreshIndicator(
-                  color: zen.primary,
-                  onRefresh: () async {
-                    await ref.read(homeConfigProvider).syncFromFirestore();
-                    final activeConfig = ref.read(homeConfigProvider).activeConfig;
-                    ref.read(mqttRepositoryProvider).disconnect();
-                    await Future.delayed(const Duration(milliseconds: 300));
-                    ref.read(mqttRepositoryProvider).connect(
-                      userId: activeConfig.userId,
-                      mqttServer: activeConfig.mqttServer,
-                      mqttPrefix: activeConfig.mqttPrefix,
-                      dynamicTopics: getDynamicDeviceTopicsList(activeConfig),
-                      mqttUser: activeConfig.mqttUser,
-                      mqttPass: activeConfig.mqttPass,
-                    );
-                    await Future.delayed(const Duration(milliseconds: 500));
-                  },
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-                    children: [
-                      Text(
-                        context.tr('setting_title'),
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-                      ),
-
-                      const SizedBox(height: 22),
-
-                      // --- GROUP 1: TÀI KHOẢN (PROFILE HERO GLASS CARD 2.0) ---
-                      ZenGlassCard(
-                        borderRadius: 26,
-                        blurSigma: 0,
-                        isActive: true,
-                        glowColor: zen.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                          ).then((_) {
-                            if (context.mounted) {
-                              (context as Element).markNeedsBuild();
-                            }
-                          });
-                        },
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(2.5),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: zen.brandHero,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: const UserAvatar(radius: 26),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    FirebaseAuth.instance.currentUser?.displayName ?? context.tr('profile_title'),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.2,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    getDisplayEmailOrPhone(FirebaseAuth.instance.currentUser),
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 7),
-                                  ZenGlassPill(
-                                    blurSigma: 0,
-                                    isSelected: true,
-                                    glowColor: zen.primary,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          activeConfig.role == 'owner'
-                                              ? LucideIcons.shieldCheck
-                                              : LucideIcons.house,
-                                          size: 12.5,
-                                          color: isDark ? zen.primaryAccent : zen.primary,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            activeConfig.homeName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: isDark ? zen.primaryAccent : zen.primary,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            ZenLiquidGlass(
-                              width: 36,
-                              height: 36,
-                              borderRadius: 12,
-                              blurSigma: 0,
-                              alignment: Alignment.center,
-                              surfaceColor: isDark
-                                  ? Colors.white.withOpacity(0.08)
-                                  : Colors.white.withOpacity(0.68),
-                              child: Icon(
-                                LucideIcons.chevronRightDir,
-                                size: 14,
-                                color: isDark ? zen.primaryAccent : zen.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      // --- GROUP 2: CÀI ĐẶT CHUNG ---
-                      Text(
-                        context.tr('general_settings'),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-                      ZenGlassCard(
-                        borderRadius: 24,
-                        blurSigma: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                          children: [
-                            // --- QUẢN LÝ NGÔI NHÀ & CHUYỂN ĐỔI NHÀ ---
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: zen.primary.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(
-                                  LucideIcons.building2,
-                                  color: isDark ? zen.primaryAccent : zen.primary,
-                                  size: 22,
-                                ),
-                              ),
-                              title: Text(
-                                context.tr('manage_homes'),
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                              ),
-                              subtitle: Text(
-                                '${activeConfig.homeName} • ${context.l10n.homes_count(ref.watch(homeConfigProvider).availableHomes.length)}',
-                                style: TextStyle(fontSize: 12.5, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                              ),
-                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                              onTap: () => showHomeSwitcherBottomSheet(context, ref),
-                            ),
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-
-                            if (activeConfig.role == 'owner') ...[
-                              ListTile(
-                                leading: Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.withOpacity(0.14),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(LucideIcons.userRoundPlus, color: Colors.orange, size: 22),
-                                ),
-                                title: Text(context.tr('family_members'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MemberScreen())),
-                              ),
-                              Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-                            ],
-
-                            // --- NÚT CHỌN THEME 3 NẤC (FROSTED GLASS CAPSULE 2.0) ---
-                            AppearancePreferences(
-                              mode: currentThemeMode,
-                              language: currentLang,
-                              onThemeChanged: (mode, center) => _changeThemeWithTelegramTransition(
-                                context, mode, currentThemeMode, ref, center,
-                              ),
-                              onLanguageChanged: (language) {
-                                if (currentLang == language) return;
-                                HapticFeedback.selectionClick();
-                                ref.read(localeNotifierProvider.notifier).setLocale(language);
-                              },
-                            ),
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-
-                            ExpansionTile(
-                              key: const PageStorageKey('settings-color-palette'),
-                              shape: const Border(),
-                              collapsedShape: const Border(),
-                              expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
-                                  ? AnimationStyle.noAnimation
-                                  : const AnimationStyle(duration: Duration(milliseconds: 180)),
-                              leading: Icon(currentPresetConfig.icon, color: currentPresetConfig.primaryLight),
-                              title: Text(context.tr('theme_preset_title')),
-                              subtitle: Text(isEng ? currentPresetConfig.titleEn : currentPresetConfig.titleVi),
-                              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              expandedAlignment: AlignmentDirectional.centerStart,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    for (final preset in ThemePresetConfig.presets)
-                                      ChoiceChip(
-                                        avatar: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            gradient: preset.brandHero,
-                                          ),
-                                          child: const SizedBox.square(dimension: 18),
-                                        ),
-                                        selected: preset.preset == currentPreset,
-                                        label: Text(isEng ? preset.titleEn : preset.titleVi),
-                                        onSelected: (selected) {
-                                          if (!selected || preset.preset == currentPreset) return;
-                                          HapticFeedback.selectionClick();
-                                          ref.read(themePresetNotifierProvider.notifier).setThemePreset(preset.preset);
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+    final currentThemeMode = ref.watch(themeModeNotifierProvider);
+    final currentLang = ref.watch(localeNotifierProvider).languageCode;
+    final preset = ref.watch(themePresetNotifierProvider);
+    final activeConfig = ref.watch(
+      homeConfigProvider.select((s) => s.activeConfig),
+    );
+    final owner = activeConfig.role == 'owner';
+    final rooms = activeConfig.devices.map((d) => d.room).toSet().length;
+    final me = FirebaseAuth.instance.currentUser;
+    final name = me?.displayName?.trim() ?? '';
+    final account = getDisplayEmailOrPhone(me);
+    final type = Theme.of(context).textTheme;
+    final c = context.zenTokens;
+    final l = context.l10n;
+    return Scaffold(
+      backgroundColor: c.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: c.accentPrimary,
+          onRefresh: () async {
+            await ref.read(homeConfigProvider).syncFromFirestore();
+            if (!context.mounted) return;
+            final activeConfig = ref.read(homeConfigProvider).activeConfig;
+            ref.read(mqttRepositoryProvider).disconnect();
+            await Future.delayed(const Duration(milliseconds: 300));
+            if (!context.mounted) return;
+            ref
+                .read(mqttRepositoryProvider)
+                .connect(
+                  userId: activeConfig.userId,
+                  mqttServer: activeConfig.mqttServer,
+                  mqttPrefix: activeConfig.mqttPrefix,
+                  dynamicTopics: getDynamicDeviceTopicsList(activeConfig),
+                  mqttUser: activeConfig.mqttUser,
+                  mqttPass: activeConfig.mqttPass,
+                );
+            await Future.delayed(const Duration(milliseconds: 500));
+          },
+          child: ListView(
+            key: const PageStorageKey('settings-scroll'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  context.tr('setting_title'),
+                  style: type.headlineSmall,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ZenSurface(
+                padding: const EdgeInsets.all(14),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ProfileScreen(),
                     ),
-
-                  const SizedBox(height: 25),
-                  
-                  // --- GROUP 3: HỆ THỐNG ESP32 ---
-                  if (activeConfig.role == 'owner') ...[
-                    Text(
-                      context.tr('system_settings'),
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.3,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-                    ZenGlassCard(
-                      borderRadius: 24,
-                      blurSigma: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                  ).then((_) {
+                    if (context.mounted) {
+                      (context as Element).markNeedsBuild();
+                    }
+                  });
+                },
+                child: Row(
+                  children: [
+                    const UserAvatar(radius: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Column(
-                            children: [
-                              ListTile(
-                                leading: Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: zen.primary.withOpacity(0.14),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Icon(
-                                    LucideIcons.search,
-                                    size: 22,
-                                    color: isDark ? zen.primaryAccent : zen.primary,
-                                  ),
-                                ),
-                                title: Text(
-                                  context.tr('setup_wifi'),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                                ),
-                                subtitle: Text(
-                                  (activeConfig.macAddress.isNotEmpty && activeConfig.macAddress != 'unknown_mac')
-                                      ? 'Đã liên kết (MAC: ${MaskingHelper.maskMac(activeConfig.macAddress)})'
-                                      : 'Cấu hình mạng Wi-Fi và liên kết Hub',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                                onTap: () async {
-                                  final isLinked = activeConfig.macAddress.isNotEmpty && activeConfig.macAddress != 'unknown_mac';
-                                  if (isLinked) {
-                                    final action = await showZenGlassDialog<String>(
-                                      context: context,
-                                      accentColor: zen.primary,
-                                      builder: (ctx) => Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(10),
-                                                decoration: BoxDecoration(
-                                                  gradient: zen.brandHero,
-                                                  borderRadius: BorderRadius.circular(14),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: zen.primary.withOpacity(0.35),
-                                                      blurRadius: 12,
-                                                      offset: const Offset(0, 4),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: const Icon(
-                                                  LucideIcons.slidersHorizontal,
-                                                  color: Colors.white,
-                                                  size: 22,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Text(
-                                                  context.tr('setup_wifi'),
-                                                  style: const TextStyle(
-                                                    fontSize: 18,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: -0.2,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          ZenLiquidGlass(
-                                            blurSigma: 0,
-                                            borderRadius: 14,
-                                            padding: const EdgeInsets.all(12),
-                                            surfaceColor: zen.primary.withOpacity(isDark ? 0.14 : 0.08),
-                                            glowColor: zen.primary,
-                                            child: Row(
-                                              children: [
-                                                Icon(
-                                                  LucideIcons.cpu,
-                                                  size: 20,
-                                                  color: isDark ? zen.primaryAccent : zen.primary,
-                                                ),
-                                                const SizedBox(width: 9),
-                                                Expanded(
-                                                  child: Text(
-                                                    'MAC: ${MaskingHelper.maskMac(activeConfig.macAddress)}',
-                                                    style: const TextStyle(
-                                                      fontWeight: FontWeight.w700,
-                                                      fontSize: 13,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(height: 14),
-                                          Text(
-                                            'Thiết bị Hub đã được liên kết bảo mật với tài khoản. Bạn muốn cấu hình lại Wi-Fi hay hủy liên kết & Factory Reset Hub từ xa?',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              height: 1.45,
-                                              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 20),
-                                          ZenGlassButton(
-                                            label: context.tr('reconfig_wifi_mqtt'),
-                                            icon: LucideIcons.slidersHorizontal,
-                                            isPrimary: true,
-                                            onPressed: () => Navigator.pop(ctx, 'setup'),
-                                          ),
-                                          const SizedBox(height: 10),
-                                          ZenGlassButton(
-                                            label: context.tr('unlink_hub_menu_title'),
-                                            icon: LucideIcons.unlink,
-                                            isPrimary: false,
-                                            isDanger: true,
-                                            onPressed: () => Navigator.pop(ctx, 'unlink'),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          ZenGlassButton(
-                                            label: context.tr('cancel'),
-                                            isPrimary: false,
-                                            onPressed: () => Navigator.pop(ctx, 'cancel'),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-
-                                    if (action == 'unlink') {
-                                      // 1. Kiểm tra trạng thái online của ESP32
-                                      final isEspOnline = ref.read(mqttRepositoryProvider).isEspOnline;
-                                      if (!isEspOnline) {
-                                        final forceUnlink = await showCautionConfirmDialog(
-                                          context,
-                                          title: 'Hub ESP32 ngoại tuyến!',
-                                          warningText: context.tr('unlink_hub_offline_warning'),
-                                          cautionDetails: 'Nếu thiết bị đã hỏng hoặc mất, việc hủy sẽ xóa liên kết trên tài khoản ứng dụng nhưng trên mạch ESP32 vẫn giữ cấu hình cũ cho đến khi bạn reset thủ công.',
-                                          confirmText: 'Vẫn hủy liên kết (Hub offline)',
-                                          cancelText: 'Kiểm tra lại',
-                                          isDanger: true,
-                                        );
-                                        if (!forceUnlink) return;
-                                      }
-
-                                      // 2. Xác thực Mật khẩu Quản trị của Hub ESP32 (Admin Password)
-                                      if (!context.mounted) return;
-                                      final isAdminPassValid = await showAdminPasswordDialog(
-                                        context,
-                                        currentAdminPassword: activeConfig.adminPass,
-                                        title: 'Mật khẩu quản trị Hub',
-                                        description: 'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để ủy quyền hủy liên kết và xóa sạch cấu hình từ xa.',
-                                      );
-                                      if (!isAdminPassValid) {
-                                        if (context.mounted) {
-                                          showZaloPayWarningDialog(
-                                            context,
-                                            title: 'Hủy thao tác bảo mật',
-                                            message: 'Chưa xác thực mật khẩu quản trị. Hub ESP32 vẫn được bảo vệ an toàn.',
-                                          );
-                                        }
-                                        return;
-                                      }
-
-                                      // 3. Xác thực danh tính người dùng (Password/Google/Phone OTP như khi xóa tài khoản)
-                                      if (!context.mounted) return;
-                                      final authenticated = await ReauthHelper.reauthenticate(
-                                        context,
-                                        reason: 'xác nhận hủy liên kết và xóa sạch cấu hình Hub ESP32 từ xa',
-                                      );
-                                      if (!authenticated) {
-                                        if (context.mounted) {
-                                          showZaloPayWarningDialog(
-                                            context,
-                                            title: 'Hủy thao tác bảo mật',
-                                            message: 'Chưa hoàn thành xác thực danh tính. Hub ESP32 vẫn được bảo vệ nguyên vẹn.',
-                                          );
-                                        }
-                                        return;
-                                      }
-
-                                      // 3. Bảng thông báo thận trọng cuối cùng
-                                      if (!context.mounted) return;
-                                      final confirmed = await showCautionConfirmDialog(
-                                        context,
-                                        title: context.tr('unlink_hub_confirm_title'),
-                                        warningText: context.tr('unlink_hub_confirm_desc'),
-                                        cautionDetails: 'MAC Hub: ${MaskingHelper.maskMac(activeConfig.macAddress)} • ESP32 sẽ lập tức xóa /config.json, ngắt mọi rơ-le và tự động khởi động lại vào AP Setup.',
-                                        confirmText: 'Bắn tín hiệu Reset & Hủy',
-                                        cancelText: 'Giữ lại liên kết',
-                                        isDanger: true,
-                                      );
-                                      if (!confirmed) return;
-
-                                      final previousMac = activeConfig.macAddress;
-                                      LoadingOverlay.show(context);
-                                      try {
-                                        final base = await AppUpdateService.getLiveServerBaseUrl();
-                                        final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-                                        if (!AppUpdateService.isSecureUrl(base) || token == null) {
-                                          throw StateError('Không thể xác thực kết nối tới máy chủ.');
-                                        }
-                                        final headers = {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'};
-                                        final body = jsonEncode({'userId': activeConfig.userId, 'macAddress': previousMac});
-                                        if (isEspOnline) {
-                                          final reset = await backendHttp.post(Uri.parse('$base/api/v1/hub/reset'), headers: headers, body: body)
-                                              .timeout(const Duration(seconds: 10));
-                                          if (reset.statusCode != 202) throw StateError('Máy chủ chưa gửi được lệnh reset cho Hub.');
-                                        }
-                                        final unlink = await backendHttp.post(Uri.parse('$base/api/v1/hub/unlink'), headers: headers, body: body)
-                                            .timeout(const Duration(seconds: 10));
-                                        if (unlink.statusCode != 200) throw StateError('Máy chủ chưa xác nhận hủy liên kết Hub.');
-                                        activeConfig.macAddress = '';
-                                        await ref.read(homeConfigProvider).saveConfigToStorage(activeConfig);
-                                      } catch (e) {
-                                        if (context.mounted) {
-                                          LoadingOverlay.hide();
-                                          await showZaloPayWarningDialog(context, title: 'Hủy liên kết chưa hoàn tất', message: e.toString());
-                                        }
-                                        return;
-                                      }
-                                      LoadingOverlay.hide();
-
-                                      // 6. Hiển thị thông báo hoàn tất ZaloPay
-                                      if (context.mounted) {
-                                        await showZaloPaySuccessDialog(
-                                          context,
-                                          title: context.tr('unlink_hub_success_title'),
-                                          message: isEspOnline
-                                              ? context.tr('unlink_hub_success_desc')
-                                              : 'Đã hủy liên kết Hub ESP32 khỏi tài khoản trên hệ thống Cloud thành công.',
-                                          details: {
-                                            'Thao tác': 'Factory Reset & Hủy Hub',
-                                            'Mã MAC': previousMac,
-                                            'Tín hiệu ESP32': isEspOnline ? 'Đã gửi lệnh Reset bảo mật' : 'Hub Offline (Đã gỡ trên Cloud)',
-                                            'Thời gian': DateTime.now().toLocal().toString().substring(0, 19),
-                                          },
-                                          buttonText: 'Hoàn tất',
-                                        );
-                                      }
-                                    } else if (action == 'setup') {
-                                      if (!context.mounted) return;
-                                      final isAdminPassValid = await showAdminPasswordDialog(
-                                        context,
-                                        currentAdminPassword: activeConfig.adminPass,
-                                        title: 'Mật khẩu quản trị Hub',
-                                        description: 'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để truy cập tính năng thay đổi Wi-Fi và MQTT.',
-                                      );
-                                      if (!isAdminPassValid) {
-                                        if (context.mounted) {
-                                          showZaloPayWarningDialog(
-                                            context,
-                                            title: 'Hủy thao tác bảo mật',
-                                            message: 'Chưa xác thực mật khẩu quản trị. Cấu hình Hub ESP32 được giữ an toàn.',
-                                          );
-                                        }
-                                        return;
-                                      }
-
-                                      if (context.mounted) {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(builder: (context) => const HubReconfigScreen()),
-                                        );
-                                      }
-                                    }
-                                  } else {
-                                    Navigator.push(context, MaterialPageRoute(builder: (context) => const WifiSetupScreen()));
-                                  }
-                                },
-                              ),
-                              Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-
-                              // --- NÚT KHỞI ĐỘNG LẠI HUB ESP32 (SYSTEM RESTART) ---
-                              ListTile(
-                                leading: Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(LucideIcons.rotateCcw, color: Colors.amber, size: 22),
-                                ),
-                                title: Text(context.tr('restart_hub_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                subtitle: Text(
-                                  context.tr('restart_hub_desc'),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                                onTap: () async {
-                                  final isLinked = activeConfig.macAddress.isNotEmpty && activeConfig.macAddress != 'unknown_mac';
-                                  if (!isLinked) {
-                                    showZaloPayWarningDialog(
-                                      context,
-                                      title: 'Chưa liên kết Hub',
-                                      message: 'Tài khoản chưa được kết nối với Hub ESP32 nào. Vui lòng thiết lập Wi-Fi cho Hub trước.',
-                                    );
-                                    return;
-                                  }
-
-                                  final isEspOnline = ref.read(mqttRepositoryProvider).isEspOnline;
-                                  if (!isEspOnline) {
-                                    showZaloPayErrorDialog(
-                                      context,
-                                      title: 'Hub ESP32 ngoại tuyến',
-                                      message: context.tr('restart_hub_offline_err'),
-                                      details: {
-                                        'Mã Hub': MaskingHelper.maskMac(activeConfig.macAddress),
-                                        'Trạng thái': 'Ngoại tuyến (Offline)',
-                                        'Khắc phục': 'Vui lòng kiểm tra nguồn điện và Wi-Fi của thiết bị.',
-                                      },
-                                    );
-                                    return;
-                                  }
-
-                                  final confirmed = await showCautionConfirmDialog(
-                                    context,
-                                    title: context.tr('restart_hub_confirm_title'),
-                                    warningText: context.tr('restart_hub_confirm_desc'),
-                                    cautionDetails: 'MAC: ${MaskingHelper.maskMac(activeConfig.macAddress)} • Lệnh gửi qua giao thức bảo mật MQTT TLS.',
-                                    confirmText: 'Khởi động lại ngay',
-                                    cancelText: 'Hủy bỏ',
-                                    isDanger: false,
-                                  );
-
-                                  if (confirmed && context.mounted) {
-                                    try {
-                                      ref.read(mqttRepositoryProvider).publishCmd('${activeConfig.mqttPrefix}/system/reboot', '1');
-                                      await showZaloPaySuccessDialog(
-                                        context,
-                                        title: context.tr('restart_hub_success_title'),
-                                        message: context.tr('restart_hub_success_desc'),
-                                        details: {
-                                          'Hành động': 'Khởi động lại Hub từ xa',
-                                          'MAC Thiết bị': MaskingHelper.maskMac(activeConfig.macAddress),
-                                          'Kênh điều khiển': 'Kênh mã hóa bảo mật (TLS)',
-                                          'Thời gian': DateTime.now().toLocal().toString().substring(0, 19),
-                                        },
-                                        buttonText: 'Đã hiểu',
-                                      );
-                                    } catch (e) {
-                                      if (context.mounted) {
-                                        showZaloPayErrorDialog(
-                                          context,
-                                          title: 'Lỗi gửi lệnh',
-                                          message: 'Không thể truyền lệnh khởi động lại: $e',
-                                        );
-                                      }
-                                    }
-                                  }
-                                },
-                              ),
-                              Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-
-                              // --- NÚT NÂNG CẤP FIRMWARE ESP32 (FIRMWARE OTA) ---
-                              ListTile(
-                                leading: Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0284C7).withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(LucideIcons.download, color: Color(0xFF0284C7), size: 22),
-                                ),
-                                title: Text(context.tr('hub_ota_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                subtitle: Text(
-                                  context.tr('hub_ota_desc'),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                                onTap: () => EspOtaDialog.startOtaProcess(context, ref, activeConfig),
-                              ),
-                              Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-
-                              // --- KHU VỰC KỸ THUẬT ---
-                              ListTile(
-                                leading: Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: Colors.redAccent.withOpacity(0.12),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Icon(LucideIcons.shieldUser, color: Colors.redAccent, size: 22),
-                                ),
-                                title: Text(context.tr('tech_area'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                                trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                                onTap: () {
-                                  if (activeConfig.macAddress == 'unknown_mac' || activeConfig.macAddress.isEmpty) {
-                                    Navigator.push(context, MaterialPageRoute(builder: (context) => const DeviceMappingScreen()));
-                                  } else {
-                                    Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminLoginScreen()));
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                    ),
-
-                  ],
-                  
-                  // --- GROUP 4: THÀNH VIÊN RỜI NHÀ ---
-                  if (activeConfig.role != 'owner' && activeConfig.userId.isNotEmpty && activeConfig.userId != 'guest') ...[
-                    Text(
-                      context.tr('leave_home_title') ?? 'QUẢN LÝ QUYỀN TRUY CẬP',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.3,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-                    ZenGlassCard(
-                      borderRadius: 24,
-                      blurSigma: 0,
-                      isActive: true,
-                      glowColor: zen.danger,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: zen.danger.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(LucideIcons.logOutDir, color: zen.danger, size: 22),
-                        ),
-                        title: Text(
-                          context.tr('btn_leave_home') ?? 'Rời khỏi nhà này',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: zen.danger),
-                        ),
-                        trailing: Icon(LucideIcons.chevronRightDir, size: 14, color: zen.danger),
-                        onTap: () => _handleLeaveHome(context, ref, activeConfig.userId),
-                      ),
-                    ),
-
-                  ],
-
-                  // --- GROUP: XÓA NGÔI NHÀ PHỤ HIỆN TẠI (CHO CHỦ SỞ HỮU) ---
-                  if (activeConfig.isSubHome && activeConfig.role == 'owner') ...[
-                    const SizedBox(height: 18),
-                    Text(
-                      context.tr('manage_sub_home_title') ?? 'QUẢN LÝ NGÔI NHÀ PHỤ',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.3,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-                    ZenGlassCard(
-                      borderRadius: 24,
-                      blurSigma: 0,
-                      isActive: true,
-                      glowColor: zen.danger,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: ListTile(
-                        leading: Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: zen.danger.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(LucideIcons.trash2, color: zen.danger, size: 22),
-                        ),
-                        title: Text(
-                          context.tr('delete_this_sub_home') ?? 'Xóa ngôi nhà phụ này',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: zen.danger),
-                        ),
-                        subtitle: Text(
-                          'Xóa vĩnh viễn ${activeConfig.homeName} và trở về nhà chính',
-                          style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                        ),
-                        trailing: Icon(LucideIcons.chevronRightDir, size: 14, color: zen.danger),
-                        onTap: () => _handleDeleteCurrentSubHome(context, ref, activeConfig),
-                      ),
-                    ),
-
-                  ],
-
-                  // --- GROUP: CẬP NHẬT & PHIÊN BẢN ỨNG DỤNG ---
-                  const SizedBox(height: 22),
-                  Text(
-                    context.tr('app_version_title'),
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.3,
-                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-                  ZenGlassCard(
-                    borderRadius: 24,
-                    blurSigma: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                          children: [
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: zen.primary.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(
-                                  LucideIcons.smartphone,
-                                  color: isDark ? zen.primaryAccent : zen.primary,
-                                  size: 22,
-                                ),
-                              ),
-                              title: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      context.tr('check_for_updates'),
-                                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  FutureBuilder(
-                                    future: AppUpdateService.getPendingUpdateInfo(),
-                                    builder: (context, snapshot) {
-                                      if (snapshot.hasData && snapshot.data != null) {
-                                        return Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: zen.danger,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            context.tr('has_new_version_badge'),
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                      return const SizedBox.shrink();
-                                    },
-                                  ),
-                                ],
-                              ),
-                              subtitle: FutureBuilder(
-                                future: AppUpdateService.getPackageInfo(),
-                                builder: (context, snapshot) {
-                                  if (snapshot.hasData && snapshot.data != null) {
-                                    final info = snapshot.data!;
-                                    return Text(
-                                      'ZenHome v${info.version} (Build ${info.buildNumber})',
-                                      style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                    );
-                                  }
-                                  return const Text('ZenHome...', style: TextStyle(fontSize: 12, color: Colors.grey));
-                                },
-                              ),
-                              trailing: ZenGlassPill(
-                                blurSigma: 0,
-                                isSelected: true,
-                                glowColor: zen.primary,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(LucideIcons.refreshCw, size: 14, color: isDark ? zen.primaryAccent : zen.primary),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      context.tr('btn_check'),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: isDark ? zen.primaryAccent : zen.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              onTap: () {
-                                AppUpdateService.checkAndPromptUpdate(context, isManualCheck: true);
-                              },
-                            ),
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: AppColors.purpleGlow.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(LucideIcons.fileText, color: AppColors.purpleGlow, size: 22),
-                              ),
-                              title: Text(
-                                context.tr('version_changelog_title'),
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                              ),
-                              subtitle: Text(
-                                context.tr('version_changelog_desc'),
-                                style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                              ),
-                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const VersionChangelogScreen()),
-                                );
-                              },
-                            ),
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: AppColors.amberGlow.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(LucideIcons.bug, color: AppColors.amberGlow, size: 22),
-                              ),
-                              title: Text(
-                                context.tr('report_bug_title') ?? 'Báo cáo sự cố & Góp ý',
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                              ),
-                              subtitle: Text(
-                                context.tr('report_bug_desc') ?? 'Gửi phản hồi trực tiếp tới đội ngũ phát triển',
-                                style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                              ),
-                              trailing: const Icon(LucideIcons.chevronRightDir, size: 14, color: Colors.grey),
-                              onTap: () => BugReportDialog.show(context),
-                            ),
-                            Divider(height: 1, color: glassDividerColor, indent: 64, endIndent: 16),
-                            ListTile(
-                              leading: Container(
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: zen.danger.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Icon(LucideIcons.lightbulb, color: zen.danger, size: 22),
-                              ),
-                              title: const Text(
-                                'Kiểm tra Crashlytics Realtime',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                              ),
-                              subtitle: Text(
-                                'Mô phỏng gửi lỗi lên Firebase & đồng bộ Web Admin',
-                                style: TextStyle(fontSize: 12, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                              ),
-                              trailing: ZenGlassPill(
-                                blurSigma: 0,
-                                isSelected: true,
-                                glowColor: zen.danger,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(LucideIcons.send, size: 14, color: zen.danger),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      context.tr('btn_send_test'),
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: zen.danger),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              onTap: () async {
-                                final success = await CrashSyncService.sendTestCrash();
-                                if (context.mounted) {
-                                  if (success) {
-                                    showFloatingToast(context, 'Crashlytics Test', 'Đã gửi log kiểm thử Crashlytics & Firestore thành công! Mời kiểm tra Web Admin.', isError: false);
-                                  } else {
-                                    showFloatingToast(context, 'Lỗi', 'Không thể gửi test log kiểm thử', isError: true);
-                                  }
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                    ),
-
-                  const SizedBox(height: 32),
-                  // --- ĐĂNG XUẤT ---
-                  ZenGlassCard(
-                    borderRadius: 22,
-                    blurSigma: 0,
-                    isActive: true,
-                    glowColor: zen.danger,
-                    height: 56,
-                    padding: EdgeInsets.zero,
-                    onTap: () => _handleLogout(context, ref),
-                    child: Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(LucideIcons.logOutDir, color: zen.danger, size: 21),
-                          const SizedBox(width: 9),
                           Text(
-                            context.tr('btn_logout'),
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: zen.danger,
-                            ),
+                            name.isEmpty ? context.tr('profile_title') : name,
+                            style: type.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            account.isEmpty ? l.uiViewAccount : account,
+                            style: type.bodySmall,
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 18,
+                      color: c.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              _SettingsGroup(
+                title: l.uiAccessSettings,
+                children: [
+                  _SettingRow(
+                    title: context.tr('manage_homes'),
+                    caption: rooms > 0
+                        ? l.uiHouseSummary(activeConfig.homeName, '$rooms')
+                        : activeConfig.homeName,
+                    icon: LucideIcons.house,
+                    tone: c.plug,
+                    onTap: () => showHomeSwitcherBottomSheet(context, ref),
                   ),
+                  if (owner)
+                    _SettingRow(
+                      title: context.tr('family_members'),
+                      caption: l.uiFamilyCaption,
+                      icon: LucideIcons.users,
+                      tone: c.cloud,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MemberScreen(),
+                        ),
+                      ),
+                    ),
+                  if (!owner &&
+                      activeConfig.userId.isNotEmpty &&
+                      activeConfig.userId != 'guest')
+                    _SettingRow(
+                      title: context.tr('btn_leave_home'),
+                      icon: LucideIcons.doorOpen,
+                      tone: c.danger,
+                      danger: true,
+                      onTap: () =>
+                          _handleLeaveHome(context, ref, activeConfig.userId),
+                    ),
+                  if (activeConfig.isSubHome && owner)
+                    _SettingRow(
+                      title: context.tr('delete_this_sub_home'),
+                      icon: LucideIcons.trash2,
+                      tone: c.danger,
+                      danger: true,
+                      onTap: () => _handleDeleteCurrentSubHome(
+                        context,
+                        ref,
+                        activeConfig,
+                      ),
+                    ),
+                ],
+              ),
+              _SettingsGroup(
+                title: l.uiAppearanceGroup,
+                children: [
+                  AppearancePreferences(
+                    mode: currentThemeMode,
+                    language: currentLang,
+                    onThemeChanged: (mode, center) =>
+                        _changeThemeWithTelegramTransition(
+                          context,
+                          mode,
+                          currentThemeMode,
+                          ref,
+                          center,
+                        ),
+                    onLanguageChanged: (language) {
+                      if (currentLang == language) return;
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(localeNotifierProvider.notifier)
+                          .setLocale(language);
+                    },
+                    preset: preset,
+                    onPresetChanged: (p) {
+                      if (p == preset) return;
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(themePresetNotifierProvider.notifier)
+                          .setThemePreset(p);
+                    },
+                  ),
+                ],
+              ),
+              if (owner)
+                _SettingsGroup(
+                  title: l.uiDevicesGroup,
+                  children: [
+                    _SettingRow(
+                      title: l.uiWifiSettings,
+                      icon: LucideIcons.wifi,
+                      tone: c.warning,
+                      caption: activeConfig.isHubLinked
+                          ? l.uiHubNetwork
+                          : l.uiWelcomeHub,
+                      onTap: () => _chooseHubAction(context, ref, activeConfig),
+                    ),
+                    _SettingRow(
+                      title: l.uiConfigureRelays,
+                      caption: context.tr('tech_area'),
+                      icon: LucideIcons.circuitBoard,
+                      tone: c.danger,
+                      onTap: () {
+                        if (activeConfig.macAddress == 'unknown_mac' ||
+                            activeConfig.macAddress.isEmpty) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const DeviceMappingScreen(),
+                            ),
+                          );
+                        } else {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AdminLoginScreen(),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    _SettingRow(
+                      title: context.tr('hub_ota_title'),
+                      caption: context.tr('hub_ota_desc'),
+                      icon: LucideIcons.cpu,
+                      tone: c.cloud,
+                      onTap: () => EspOtaDialog.startOtaProcess(
+                        context,
+                        ref,
+                        activeConfig,
+                      ),
+                    ),
+                    _SettingRow(
+                      title: context.tr('restart_hub_title'),
+                      caption: context.tr('restart_hub_desc'),
+                      icon: LucideIcons.rotateCw,
+                      tone: c.warning,
+                      onTap: () => _restartHub(context, ref, activeConfig),
+                    ),
+                  ],
+                ),
+              _SettingsGroup(
+                title: l.uiSupportGroup,
+                children: [
+                  _SettingRow(
+                    title: l.uiReportSettings,
+                    caption: context.tr('report_bug_desc'),
+                    icon: LucideIcons.messageSquare,
+                    tone: c.cloud,
+                    onTap: () => BugReportDialog.show(context),
+                  ),
+                  const _VersionRow(),
+                  _SettingRow(
+                    title: context.tr('version_changelog_title'),
+                    caption: context.tr('version_changelog_desc'),
+                    icon: LucideIcons.history,
+                    tone: c.sleep,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const VersionChangelogScreen(),
+                      ),
+                    ),
+                  ),
+                  _SettingRow(
+                    title: l.uiCrashTest,
+                    caption: l.uiCrashCaption,
+                    icon: LucideIcons.bug,
+                    tone: c.danger,
+                    onTap: () async {
+                      final success = await CrashSyncService.sendTestCrash();
+                      if (context.mounted)
+                        showFloatingToast(
+                          context,
+                          success ? l.uiCrashTest : context.tr('error'),
+                          success ? l.uiCrashOK : l.uiCrashFail,
+                          isError: !success,
+                        );
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              DestructiveButton(
+                label: context.tr('btn_logout'),
+                tonal: true,
+                icon: LucideIcons.logOut,
+                onPressed: () => _handleLogout(context, ref),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-                  const SizedBox(height: 24),
+  Future<void> _chooseHubAction(
+    BuildContext context,
+    WidgetRef ref,
+    SmartConfig activeConfig,
+  ) async {
+    final isLinked =
+        activeConfig.macAddress.isNotEmpty &&
+        activeConfig.macAddress != 'unknown_mac';
+    if (isLinked) {
+      final action = await AppSheet.show<String>(
+        context,
+        (ctx) => AppSheet(
+          title: ctx.l10n.uiWifiSettings,
+          icon: LucideIcons.wifi,
+          subtitle:
+              '${activeConfig.homeName} · ${MaskingHelper.maskMac(activeConfig.macAddress)}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                ctx.l10n.uiHubActions,
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: ctx.tr('reconfig_wifi_mqtt'),
+                icon: LucideIcons.settings2,
+                onPressed: () => Navigator.pop(ctx, 'setup'),
+              ),
+              const SizedBox(height: 10),
+              DestructiveButton(
+                label: ctx.tr('unlink_hub_menu_title'),
+                tonal: true,
+                icon: LucideIcons.unlink,
+                onPressed: () => Navigator.pop(ctx, 'unlink'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'cancel'),
+                child: Text(ctx.tr('btn_cancel')),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!context.mounted) return;
+      if (action == 'unlink') {
+        // 1. Kiểm tra trạng thái online của ESP32
+        final isEspOnline = ref.read(mqttRepositoryProvider).isEspOnline;
+        if (!isEspOnline) {
+          final forceUnlink = await showCautionConfirmDialog(
+            context,
+            title: 'Hub ESP32 ngoại tuyến!',
+            warningText: context.tr('unlink_hub_offline_warning'),
+            cautionDetails:
+                'Nếu thiết bị đã hỏng hoặc mất, việc hủy sẽ xóa liên kết trên tài khoản ứng dụng nhưng trên mạch ESP32 vẫn giữ cấu hình cũ cho đến khi bạn reset thủ công.',
+            confirmText: 'Vẫn hủy liên kết (Hub offline)',
+            cancelText: 'Kiểm tra lại',
+            isDanger: true,
+          );
+          if (!forceUnlink) return;
+        }
+
+        // 2. Xác thực Mật khẩu Quản trị của Hub ESP32 (Admin Password)
+        if (!context.mounted) return;
+        final isAdminPassValid = await showAdminPasswordDialog(
+          context,
+          currentAdminPassword: activeConfig.adminPass,
+          title: 'Mật khẩu quản trị Hub',
+          description:
+              'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để ủy quyền hủy liên kết và xóa sạch cấu hình từ xa.',
+        );
+        if (!isAdminPassValid) {
+          if (context.mounted) {
+            showZaloPayWarningDialog(
+              context,
+              title: 'Hủy thao tác bảo mật',
+              message:
+                  'Chưa xác thực mật khẩu quản trị. Hub ESP32 vẫn được bảo vệ an toàn.',
+            );
+          }
+          return;
+        }
+
+        // 3. Xác thực danh tính người dùng (Password/Google/Phone OTP như khi xóa tài khoản)
+        if (!context.mounted) return;
+        final authenticated = await ReauthHelper.reauthenticate(
+          context,
+          reason: 'xác nhận hủy liên kết và xóa sạch cấu hình Hub ESP32 từ xa',
+        );
+        if (!authenticated) {
+          if (context.mounted) {
+            showZaloPayWarningDialog(
+              context,
+              title: 'Hủy thao tác bảo mật',
+              message:
+                  'Chưa hoàn thành xác thực danh tính. Hub ESP32 vẫn được bảo vệ nguyên vẹn.',
+            );
+          }
+          return;
+        }
+
+        // 3. Bảng thông báo thận trọng cuối cùng
+        if (!context.mounted) return;
+        final confirmed = await showCautionConfirmDialog(
+          context,
+          title: context.tr('unlink_hub_confirm_title'),
+          warningText: context.tr('unlink_hub_confirm_desc'),
+          cautionDetails:
+              'MAC Hub: ${MaskingHelper.maskMac(activeConfig.macAddress)} • ESP32 sẽ lập tức xóa /config.json, ngắt mọi rơ-le và tự động khởi động lại vào AP Setup.',
+          confirmText: 'Bắn tín hiệu Reset & Hủy',
+          cancelText: 'Giữ lại liên kết',
+          isDanger: true,
+        );
+        if (!confirmed) return;
+
+        final previousMac = activeConfig.macAddress;
+        LoadingOverlay.show(context);
+        try {
+          final base = await AppUpdateService.getLiveServerBaseUrl();
+          final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+          if (!AppUpdateService.isSecureUrl(base) || token == null) {
+            throw StateError('Không thể xác thực kết nối tới máy chủ.');
+          }
+          final headers = {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          };
+          final body = jsonEncode({
+            'userId': activeConfig.userId,
+            'macAddress': previousMac,
+          });
+          if (isEspOnline) {
+            final reset = await backendHttp
+                .post(
+                  Uri.parse('$base/api/v1/hub/reset'),
+                  headers: headers,
+                  body: body,
+                )
+                .timeout(const Duration(seconds: 10));
+            if (reset.statusCode != 202)
+              throw StateError('Máy chủ chưa gửi được lệnh reset cho Hub.');
+          }
+          final unlink = await backendHttp
+              .post(
+                Uri.parse('$base/api/v1/hub/unlink'),
+                headers: headers,
+                body: body,
+              )
+              .timeout(const Duration(seconds: 10));
+          if (unlink.statusCode != 200)
+            throw StateError('Máy chủ chưa xác nhận hủy liên kết Hub.');
+          activeConfig.macAddress = '';
+          await ref.read(homeConfigProvider).saveConfigToStorage(activeConfig);
+        } catch (e) {
+          if (context.mounted) {
+            LoadingOverlay.hide();
+            await showZaloPayWarningDialog(
+              context,
+              title: 'Hủy liên kết chưa hoàn tất',
+              message: e.toString(),
+            );
+          }
+          return;
+        }
+        LoadingOverlay.hide();
+
+        // 6. Hiển thị thông báo hoàn tất ZaloPay
+        if (context.mounted) {
+          await showZaloPaySuccessDialog(
+            context,
+            title: context.tr('unlink_hub_success_title'),
+            message: isEspOnline
+                ? context.tr('unlink_hub_success_desc')
+                : 'Đã hủy liên kết Hub ESP32 khỏi tài khoản trên hệ thống Cloud thành công.',
+            details: {
+              'Thao tác': 'Factory Reset & Hủy Hub',
+              'Mã MAC': previousMac,
+              'Tín hiệu ESP32': isEspOnline
+                  ? 'Đã gửi lệnh Reset bảo mật'
+                  : 'Hub Offline (Đã gỡ trên Cloud)',
+              'Thời gian': DateTime.now().toLocal().toString().substring(0, 19),
+            },
+            buttonText: 'Hoàn tất',
+          );
+        }
+      } else if (action == 'setup') {
+        if (!context.mounted) return;
+        final isAdminPassValid = await showAdminPasswordDialog(
+          context,
+          currentAdminPassword: activeConfig.adminPass,
+          title: 'Mật khẩu quản trị Hub',
+          description:
+              'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để truy cập tính năng thay đổi Wi-Fi và MQTT.',
+        );
+        if (!isAdminPassValid) {
+          if (context.mounted) {
+            showZaloPayWarningDialog(
+              context,
+              title: 'Hủy thao tác bảo mật',
+              message:
+                  'Chưa xác thực mật khẩu quản trị. Cấu hình Hub ESP32 được giữ an toàn.',
+            );
+          }
+          return;
+        }
+
+        if (context.mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const HubReconfigScreen()),
+          );
+        }
+      }
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const WifiSetupScreen()),
+      );
+    }
+  }
+
+  Future<void> _restartHub(
+    BuildContext context,
+    WidgetRef ref,
+    SmartConfig activeConfig,
+  ) async {
+    final isLinked =
+        activeConfig.macAddress.isNotEmpty &&
+        activeConfig.macAddress != 'unknown_mac';
+    if (!isLinked) {
+      showZaloPayWarningDialog(
+        context,
+        title: 'Chưa liên kết Hub',
+        message:
+            'Tài khoản chưa được kết nối với Hub ESP32 nào. Vui lòng thiết lập Wi-Fi cho Hub trước.',
+      );
+      return;
+    }
+
+    final isEspOnline = ref.read(mqttRepositoryProvider).isEspOnline;
+    if (!isEspOnline) {
+      showZaloPayErrorDialog(
+        context,
+        title: 'Hub ESP32 ngoại tuyến',
+        message: context.tr('restart_hub_offline_err'),
+        details: {
+          'Mã Hub': MaskingHelper.maskMac(activeConfig.macAddress),
+          'Trạng thái': 'Ngoại tuyến (Offline)',
+          'Khắc phục': 'Vui lòng kiểm tra nguồn điện và Wi-Fi của thiết bị.',
+        },
+      );
+      return;
+    }
+
+    final confirmed = await showCautionConfirmDialog(
+      context,
+      title: context.tr('restart_hub_confirm_title'),
+      warningText: context.tr('restart_hub_confirm_desc'),
+      cautionDetails:
+          'MAC: ${MaskingHelper.maskMac(activeConfig.macAddress)} • Lệnh gửi qua giao thức bảo mật MQTT TLS.',
+      confirmText: 'Khởi động lại ngay',
+      cancelText: 'Hủy bỏ',
+      isDanger: false,
+    );
+
+    if (confirmed && context.mounted) {
+      try {
+        ref
+            .read(mqttRepositoryProvider)
+            .publishCmd('${activeConfig.mqttPrefix}/system/reboot', '1');
+        await showZaloPaySuccessDialog(
+          context,
+          title: context.tr('restart_hub_success_title'),
+          message: context.tr('restart_hub_success_desc'),
+          details: {
+            'Hành động': 'Khởi động lại Hub từ xa',
+            'MAC Thiết bị': MaskingHelper.maskMac(activeConfig.macAddress),
+            'Kênh điều khiển': 'Kênh mã hóa bảo mật (TLS)',
+            'Thời gian': DateTime.now().toLocal().toString().substring(0, 19),
+          },
+          buttonText: 'Đã hiểu',
+        );
+      } catch (e) {
+        if (context.mounted) {
+          showZaloPayErrorDialog(
+            context,
+            title: 'Lỗi gửi lệnh',
+            message: 'Không thể truyền lệnh khởi động lại: $e',
+          );
+        }
+      }
+    }
+  }
+}
+
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: title, muted: true),
+        ZenSurface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final entry in children.indexed) ...[
+                if (entry.$1 != 0)
+                  Divider(
+                    height: 1,
+                    indent: 62,
+                    endIndent: 16,
+                    color: context.zenTokens.borderSubtle,
+                  ),
+                entry.$2,
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.title,
+    required this.icon,
+    required this.tone,
+    required this.onTap,
+    this.caption,
+    this.danger = false,
+    this.badge,
+  });
+  final String title;
+  final String? caption;
+  final IconData icon;
+  final ZenTone tone;
+  final VoidCallback onTap;
+  final bool danger;
+  final Widget? badge;
+  @override
+  Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
+    final c = context.zenTokens;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tone.fill,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: SizedBox.square(
+                    dimension: 36,
+                    child: Icon(icon, size: 19, color: tone.ink),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: type.titleSmall!.copyWith(
+                          color: danger ? c.danger.ink : c.textPrimary,
+                        ),
+                      ),
+                      if (caption?.isNotEmpty ?? false) ...[
+                        const SizedBox(height: 3),
+                        Text(caption!, style: type.bodySmall),
+                      ],
+                      if (badge != null) ...[const SizedBox(height: 4), badge!],
                     ],
                   ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+                const SizedBox(width: 6),
+                Icon(LucideIcons.chevronRight, size: 18, color: c.textMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
+}
+
+class _VersionRow extends StatefulWidget {
+  const _VersionRow();
+  @override
+  State<_VersionRow> createState() => _VersionRowState();
+}
+
+class _VersionRowState extends State<_VersionRow> {
+  late final _package = AppUpdateService.getPackageInfo();
+  late final _pending = AppUpdateService.getPendingUpdateInfo();
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _package,
+    builder: (context, info) {
+      final version = info.data;
+      return _SettingRow(
+        title: context.tr('check_for_updates'),
+        icon: LucideIcons.download,
+        tone: context.zenTokens.plug,
+        caption: version == null
+            ? 'ZenHome'
+            : 'ZenHome v${version.version} · ${version.buildNumber}',
+        badge: FutureBuilder(
+          future: _pending,
+          builder: (context, snap) => snap.hasData
+              ? StatusBadge(
+                  label: context.tr('has_new_version_badge'),
+                  tone: context.zenTokens.lan,
+                )
+              : const SizedBox.shrink(),
+        ),
+        onTap: () =>
+            AppUpdateService.checkAndPromptUpdate(context, isManualCheck: true),
+      );
+    },
+  );
 }

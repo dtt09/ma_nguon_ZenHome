@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:zenhome_app/features/settings/logic/member_directory.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
 import 'package:zenhome_app/core/theme/app_theme.dart';
-import 'package:zenhome_app/features/home/ui/main_layout.dart'; 
+import 'package:zenhome_app/features/home/ui/main_layout.dart';
 import 'package:zenhome_app/features/home/logic/home_config_provider.dart';
 import 'package:zenhome_app/features/setup/ui/wifi_setup_screen.dart';
 import 'package:zenhome_app/core/utils/localization_extension.dart';
 import 'package:zenhome_app/core/widgets/premium_dialog.dart';
-import 'package:zenhome_app/core/widgets/loading_overlay.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/user_avatar.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/features/settings/logic/member_controller.dart';
 
 class MemberScreen extends ConsumerStatefulWidget {
@@ -29,9 +29,13 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     super.dispose();
   }
 
-  void _sendInvite(String currentUsername) async {
+  String? _inviteError;
+  Future<void> _sendInvite(String currentUsername) async {
+    if (ref.read(memberControllerProvider)) return;
+    setState(() => _inviteError = null);
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
-    final bool isEspLinked = activeConfig.macAddress.isNotEmpty &&
+    final bool isEspLinked =
+        activeConfig.macAddress.isNotEmpty &&
         activeConfig.macAddress != 'unknown_mac' &&
         activeConfig.macAddress != 'unknown';
 
@@ -47,68 +51,113 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
 
     String targetUsername = _usernameController.text.trim();
     if (targetUsername.isEmpty) {
-      showFloatingToast(context, context.tr('error'), context.tr('err_invalid_username'), isError: true);
+      setState(() => _inviteError = context.tr('err_invalid_username'));
       return;
     }
     if (targetUsername == currentUsername) {
-      showFloatingToast(context, context.tr('error'), context.tr('err_self_invite'), isError: true);
+      setState(() => _inviteError = context.tr('err_self_invite'));
       return;
     }
 
-    final result = await ref.read(memberControllerProvider.notifier).sendInvite(targetUsername);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .sendInvite(targetUsername);
     if (!mounted) return;
 
     if (result.success) {
       _usernameController.clear();
-      showFloatingToast(context, context.tr('toast_success'), '${context.tr('msg_send_success')} $targetUsername');
+      showFloatingToast(
+        context,
+        context.tr('toast_success'),
+        '${context.tr('msg_send_success')} $targetUsername',
+      );
     } else {
       final msg = result.errorMessage == 'err_user_not_found'
           ? context.tr('err_user_not_found')
           : (result.errorMessage ?? context.tr('error'));
-      showFloatingToast(context, context.tr('error'), msg, isError: true);
+      setState(() => _inviteError = msg);
     }
   }
 
   void _acceptInvite(String ownerUsername) async {
-    showFloatingToast(context, context.tr('msg_processing'), '${context.tr('msg_syncing_home')} $ownerUsername...');
-    final result = await ref.read(memberControllerProvider.notifier).acceptInvite(ownerUsername);
+    showFloatingToast(
+      context,
+      context.tr('msg_processing'),
+      '${context.tr('msg_syncing_home')} $ownerUsername...',
+    );
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .acceptInvite(ownerUsername);
     if (!mounted) return;
 
     if (result.success) {
-      showFloatingToast(context, context.tr('toast_success'), context.tr('msg_sync_success'));
+      showFloatingToast(
+        context,
+        context.tr('toast_success'),
+        context.tr('msg_sync_success'),
+      );
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const MainLayout()),
         (Route<dynamic> route) => false,
       );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
   void _rejectInvite(String ownerUsername) async {
-    final result = await ref.read(memberControllerProvider.notifier).rejectInvite(ownerUsername);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .rejectInvite(ownerUsername);
     if (!mounted) return;
 
     if (result.success) {
-      showFloatingToast(context, context.tr('toast_success'), '${context.tr('msg_reject_success')} $ownerUsername');
+      showFloatingToast(
+        context,
+        context.tr('toast_success'),
+        '${context.tr('msg_reject_success')} $ownerUsername',
+      );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
   void _removeMember(String memberUsername) async {
-    final result = await ref.read(memberControllerProvider.notifier).removeMember(memberUsername);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .removeMember(memberUsername);
     if (!mounted) return;
 
     if (result.success) {
-      showFloatingToast(context, context.tr('msg_deleted_title'), '${context.tr('msg_revoke_success')} $memberUsername');
+      showFloatingToast(
+        context,
+        context.tr('msg_deleted_title'),
+        '${context.tr('msg_revoke_success')} $memberUsername',
+      );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
   void _toggleDisableMember(String memberUsername, bool isDisabled) async {
-    final result = await ref.read(memberControllerProvider.notifier).toggleDisableMember(memberUsername, isDisabled);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .toggleDisableMember(memberUsername, isDisabled);
     if (!mounted) return;
 
     if (result.success) {
@@ -120,12 +169,19 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
             : context.l10n.msg_enabled_member(memberUsername),
       );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
   void _toggleAutomationEditor(String memberUsername, bool canEdit) async {
-    final result = await ref.read(memberControllerProvider.notifier).toggleAutomationEditor(memberUsername, canEdit);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .toggleAutomationEditor(memberUsername, canEdit);
     if (!mounted) return;
 
     if (result.success) {
@@ -137,12 +193,19 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
             : '${context.tr('msg_revoke_edit')} $memberUsername',
       );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
   void _changeRole(String memberUsername, String newRole) async {
-    final result = await ref.read(memberControllerProvider.notifier).changeRole(memberUsername, newRole);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .changeRole(memberUsername, newRole);
     if (!mounted) return;
 
     if (result.success) {
@@ -150,12 +213,19 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
         context,
         context.tr('toast_success'),
         context.l10n.msg_role_granted(
-          newRole == 'co_owner' ? context.tr('co_owner') : context.tr('member_role'),
+          newRole == 'co_owner'
+              ? context.tr('co_owner')
+              : context.tr('member_role'),
           memberUsername,
         ),
       );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
@@ -163,29 +233,45 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     showPremiumConfirmDialog(
       context: context,
       title: context.tr('confirm_title'),
-      message: context.tr('msg_confirm_revoke').replaceAll('{email}', memberUsername),
+      message: context
+          .tr('msg_confirm_revoke')
+          .replaceAll('{email}', memberUsername),
       confirmText: context.tr('btn_revoke'),
       cancelText: context.tr('btn_cancel'),
       isDanger: true,
       icon: LucideIcons.userRoundMinus,
       onConfirm: () {
-        _removeMember(memberUsername); 
+        _removeMember(memberUsername);
       },
     );
   }
 
   void _cancelSentInvite(String targetUsername) async {
-    final result = await ref.read(memberControllerProvider.notifier).cancelSentInvite(targetUsername);
+    final result = await ref
+        .read(memberControllerProvider.notifier)
+        .cancelSentInvite(targetUsername);
     if (!mounted) return;
 
     if (result.success) {
-      showFloatingToast(context, context.tr('toast_success'), 'Đã thu hồi lời mời tới $targetUsername');
+      showFloatingToast(
+        context,
+        context.tr('toast_success'),
+        context.l10n.uiRevokeInvite(targetUsername),
+      );
     } else {
-      showFloatingToast(context, context.tr('error'), result.errorMessage ?? context.tr('error'), isError: true);
+      showFloatingToast(
+        context,
+        context.tr('error'),
+        result.errorMessage ?? context.tr('error'),
+        isError: true,
+      );
     }
   }
 
-  void _showDevicePermissionsDialog(String memberUsername, List<dynamic>? currentAllowedList) {
+  void _showDevicePermissionsDialog(
+    String memberUsername,
+    List<dynamic>? currentAllowedList,
+  ) {
     final activeConfig = ref.read(homeConfigProvider).activeConfig;
     final allDevices = activeConfig.devices;
 
@@ -194,935 +280,689 @@ class _MemberScreenState extends ConsumerState<MemberScreen> {
     final Set<String> selectedIds = currentAllowedList != null
         ? currentAllowedList.map((e) => e.toString()).toSet()
         : allDevices.map((e) => e.id).toSet();
-
-    showZenGlassDialog(
-      context: context,
-      maxWidth: 420,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (sbCtx, setDialogState) {
-            final isDark = Theme.of(sbCtx).brightness == Brightness.dark;
-            final zen = sbCtx.zenColors;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
+    AppSheet.show<void>(
+      context,
+      (_) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final l = dialogCtx.l10n;
+          final type = Theme.of(context).textTheme;
+          return AppSheet(
+            title: context.tr('device_permissions_title'),
+            subtitle: memberUsername,
+            icon: LucideIcons.shieldCheck,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        gradient: zen.brandHero,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: zen.primary.withOpacity(0.32),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    context.tr('member_all_devices'),
+                    style: type.titleSmall,
+                  ),
+                  value: !isCustom,
+                  onChanged: (value) => setDialogState(() {
+                    isCustom = !value;
+                    if (!isCustom) {
+                      selectedIds.clear();
+                      selectedIds.addAll(allDevices.map((d) => d.id));
+                    }
+                  }),
+                ),
+                if (isCustom) ...[
+                  Text(
+                    l.member_select_devices_count(
+                      '${selectedIds.length}',
+                      '${allDevices.length}',
+                    ),
+                    style: type.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  if (allDevices.isEmpty)
+                    EmptyState(
+                      title: context.tr('no_device'),
+                      icon: LucideIcons.plug,
+                    ),
+                  for (final dev in allDevices)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(dev.name),
+                      subtitle: Text(
+                        context.tr(dev.room),
+                        style: type.bodySmall,
                       ),
-                      child: const Icon(LucideIcons.slidersHorizontal, color: Colors.white, size: 20),
+                      value: selectedIds.contains(dev.id),
+                      onChanged: (value) => setDialogState(() {
+                        if (value == true) {
+                          selectedIds.add(dev.id);
+                        } else {
+                          selectedIds.remove(dev.id);
+                        }
+                      }),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                PrimaryButton(
+                  label: context.tr('btn_save_changes'),
+                  icon: LucideIcons.check,
+                  onPressed: () async {
+                    if (!mounted || ref.read(memberControllerProvider)) return;
+                    final current = ref.read(homeConfigProvider).activeConfig;
+                    Navigator.pop(dialogCtx);
+                    if (current.role != 'owner' ||
+                        current.userId != activeConfig.userId)
+                      return;
+                    final toSave = isCustom ? selectedIds.toList() : null;
+                    final res = await ref
+                        .read(memberControllerProvider.notifier)
+                        .updateDevicePermissions(memberUsername, toSave);
+                    if (!mounted) return;
+                    if (res.success) {
+                      showFloatingToast(
+                        context,
+                        context.tr('toast_success'),
+                        res.message ?? l.uiMemberSave,
+                      );
+                    } else {
+                      showFloatingToast(
+                        context,
+                        context.tr('error'),
+                        res.errorMessage ?? l.uiSaveError,
+                        isError: true,
+                      );
+                    }
+                  },
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: Text(context.tr('btn_cancel')),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showMemberActions(
+    String email,
+    bool coOwner,
+    bool editAutomation,
+    List<dynamic>? allowed,
+  ) {
+    final homeId = ref.read(homeConfigProvider).activeConfig.userId;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    AppSheet.show<void>(context, (ctx) {
+      void choose(VoidCallback callback) {
+        Navigator.pop(ctx);
+        if (!mounted || ref.read(memberControllerProvider)) return;
+        final live = ref.read(homeConfigProvider).activeConfig;
+        if (live.userId == homeId && live.role == 'owner') callback();
+      }
+
+      return AppSheet(
+        title: l.uiReviewRole,
+        subtitle: email,
+        icon: LucideIcons.userRoundCog,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final role in ['member', 'co_owner']) ...[
+              ZenSurface(
+                padding: const EdgeInsets.all(12),
+                radius: 16,
+                color: (role == 'co_owner') == coOwner
+                    ? ctx.zenTokens.accentSoft
+                    : ctx.zenTokens.subtle,
+                onTap: () => choose(() {
+                  if ((role == 'co_owner') != coOwner) _changeRole(email, role);
+                }),
+                child: Row(
+                  children: [
+                    Icon(
+                      (role == 'co_owner') == coOwner
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
+                      size: 20,
+                      color: ctx.zenTokens.accentPrimary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Quyền điều khiển thiết bị',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, letterSpacing: -0.2),
-                          ),
-                          const SizedBox(height: 2),
                           Text(
-                            memberUsername,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                            ctx.tr(
+                              role == 'member'
+                                  ? 'member_role'
+                                  : 'role_co_owner_full',
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            style: type.titleSmall,
+                          ),
+                          Text(
+                            ctx.tr(
+                              role == 'member'
+                                  ? 'role_member_desc'
+                                  : 'role_co_owner_desc',
+                            ),
+                            style: type.bodySmall,
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Toggle Cho phép tất cả vs Chọn lọc
-                        ZenLiquidGlass(
-                          blurSigma: 0,
-                          borderRadius: 16,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          surfaceColor: isCustom
-                              ? AppColors.amberGlow.withOpacity(isDark ? 0.14 : 0.10)
-                              : zen.primary.withOpacity(isDark ? 0.16 : 0.10),
-                          glowColor: isCustom ? AppColors.amberGlow : zen.primary,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  isCustom ? 'Chỉ thiết bị được chọn' : 'Toàn quyền (Tất cả thiết bị)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: isCustom
-                                        ? (isDark ? Colors.amber.shade300 : Colors.amber.shade800)
-                                        : (isDark ? zen.primaryAccent : zen.primary),
-                                  ),
-                                ),
-                              ),
-                              Switch(
-                                value: !isCustom,
-                                activeColor: isDark ? zen.primaryAccent : zen.primary,
-                                onChanged: (val) {
-                                  setDialogState(() {
-                                    isCustom = !val;
-                                    if (!isCustom) {
-                                      selectedIds.clear();
-                                      selectedIds.addAll(allDevices.map((e) => e.id));
-                                    }
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (!coOwner)
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l.uiAutoEditor, style: type.titleSmall),
+                value: editAutomation,
+                onChanged: (v) =>
+                    choose(() => _toggleAutomationEditor(email, v)),
+              ),
+            const SizedBox(height: 12),
+            PrimaryButton(
+              label: ctx.tr('device_permissions_title'),
+              icon: LucideIcons.slidersHorizontal,
+              onPressed: () =>
+                  choose(() => _showDevicePermissionsDialog(email, allowed)),
+            ),
+            const SizedBox(height: 10),
+            DestructiveButton(
+              label: ctx.tr('btn_kick'),
+              icon: LucideIcons.userRoundMinus,
+              tonal: true,
+              onPressed: () => choose(() => _confirmRemoveMember(email)),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
-                        if (isCustom) ...[
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Chọn thiết bị được bật/tắt (${selectedIds.length}/${allDevices.length}):',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxHeight: 260),
-                            child: ListView.separated(
-                              shrinkWrap: true,
-                              itemCount: allDevices.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 6),
-                              itemBuilder: (_, idx) {
-                                final dev = allDevices[idx];
-                                final bool isSelected = selectedIds.contains(dev.id);
-                                return ZenLiquidGlass(
-                                  blurSigma: 0,
-                                  borderRadius: 14,
-                                  surfaceColor: isSelected
-                                      ? zen.primary.withOpacity(isDark ? 0.16 : 0.10)
-                                      : (isDark
-                                          ? Colors.white.withOpacity(0.04)
-                                          : Colors.white.withOpacity(0.55)),
-                                  glowColor: isSelected ? zen.primary : null,
-                                  child: CheckboxListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                                    dense: true,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                    activeColor: isDark ? zen.primaryAccent : zen.primary,
-                                    title: Text(
-                                      dev.name,
-                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                                    ),
-                                    subtitle: Text(
-                                      dev.room,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                      ),
-                                    ),
-                                    value: isSelected,
-                                    onChanged: (checked) {
-                                      setDialogState(() {
-                                        if (checked == true) {
-                                          selectedIds.add(dev.id);
-                                        } else {
-                                          selectedIds.remove(dev.id);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('btn_cancel'),
-                        isPrimary: false,
-                        onPressed: () => Navigator.pop(dialogCtx),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ZenGlassButton(
-                        label: context.tr('btn_save_changes'),
-                        icon: LucideIcons.check,
-                        isPrimary: true,
-                        onPressed: () async {
-                          Navigator.pop(dialogCtx);
-                          final toSave = isCustom ? selectedIds.toList() : null;
-                          final res = await ref
-                              .read(memberControllerProvider.notifier)
-                              .updateDevicePermissions(memberUsername, toSave);
-                          if (!mounted) return;
-                          if (res.success) {
-                            showFloatingToast(
-                              context,
-                              context.tr('toast_success'),
-                              res.message ?? 'Đã cập nhật quyền thiết bị',
-                            );
-                          } else {
-                            showFloatingToast(
-                              context,
-                              context.tr('error'),
-                              res.errorMessage ?? 'Lỗi cập nhật',
-                              isError: true,
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+  Widget _invite(String username, bool linked, bool busy) {
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    return ZenSurface(
+      padding: const EdgeInsets.all(12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final narrow =
+              box.maxWidth < MediaQuery.textScalerOf(context).scale(302);
+          final input = TextField(
+            controller: _usernameController,
+            enabled: linked && !busy,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.send,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (text) {
+              if (_inviteError != null) setState(() => _inviteError = null);
+            },
+            onSubmitted: (!linked || busy)
+                ? null
+                : (_) => _sendInvite(username),
+            decoration: InputDecoration(
+              hintText: l.username_member,
+              hintStyle: type.bodySmall,
+              hintMaxLines: 2,
+              errorText: _inviteError,
+              errorMaxLines: 4,
+              prefixIcon: narrow
+                  ? null
+                  : const Icon(LucideIcons.userRound, size: 18),
+            ),
+          );
+          final button = PrimaryButton(
+            label: context.tr('btn_add'),
+            icon: LucideIcons.plus,
+            isLoading: busy,
+            expand: narrow,
+            compact: !narrow,
+            onPressed: linked && !busy ? () => _sendInvite(username) : null,
+          );
+          if (narrow)
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [input, const SizedBox(height: 8), button],
             );
-          },
-        );
-      },
+          return Row(
+            children: [
+              Expanded(child: input),
+              const SizedBox(width: 10),
+              button,
+            ],
+          );
+        },
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final l = context.l10n;
     final bool isLoading = ref.watch(memberControllerProvider);
     final activeConfig = ref.watch(homeConfigProvider).activeConfig;
-    final selected = (id: activeConfig.userId, owner: activeConfig.role == 'owner');
+    final selected = (
+      id: activeConfig.userId,
+      owner: activeConfig.role == 'owner',
+    );
     final directoryProvider = memberDirectoryProvider(selected);
-    final bool isEspLinked = activeConfig.macAddress.isNotEmpty &&
+    final bool isEspLinked =
+        activeConfig.macAddress.isNotEmpty &&
         activeConfig.macAddress != 'unknown_mac' &&
         activeConfig.macAddress != 'unknown';
-    final Color glassDividerColor = isDark
-        ? Colors.white.withOpacity(0.08)
-        : const Color(0xFFCBD5E1).withOpacity(0.55);
-
-    return ZenGlassScaffold(
-      appBar: ZenGlassAppBar(
-        titleText: context.tr('family_members'),
-      ),
-      body: ref.watch(directoryProvider).when(
-              loading: () => Center(child: LogoLoadingIndicator(color: zen.primary, size: 28)),
-              error: (_, __) => Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(context.l10n.member_load_error, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      TextButton.icon(
-                        onPressed: () => ref.invalidate(directoryProvider),
-                        icon: const Icon(LucideIcons.refreshCw),
-                        label: Text(context.tr('btn_retry')),
-                      ),
-                    ],
+    final stream = ref.watch(directoryProvider);
+    final top = Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 20, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const BackButton(),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    context.tr('family_members'),
+                    style: type.titleLarge,
                   ),
                 ),
-              ),
-              data: (directory) {
-                final data = directory.home;
-                final pendingInvites = directory.invitations;
-                final List<dynamic> sentInvites = data.containsKey('sentInvitations') ? data['sentInvitations'] : [];
-                final List<dynamic> sharedMembers = data.containsKey('sharedWith') ? data['sharedWith'] : [];
-                final List<dynamic> disabledMembers = data.containsKey('disabledMembers') ? data['disabledMembers'] : [];
-
-                return RefreshIndicator(
-                  color: zen.primary,
-                  onRefresh: () async {
-                    try {
-                      ref.invalidate(directoryProvider);
-                      await ref.read(directoryProvider.future);
-                    } catch (_) {
-                      // The provider renders its error and retry action.
-                    }
-                  },
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-                        sliver: SliverList(
-                          delegate: SliverChildListDelegate([
-                            // Hero Header Banner
-                            ZenGlassCard(
-                              blurSigma: 12,
-                              borderRadius: 24,
-                              isActive: true,
-                              glowColor: zen.primary,
-                              padding: const EdgeInsets.all(20),
-                              margin: const EdgeInsets.only(bottom: 20),
-                              child: Row(
+                const SizedBox(height: 4),
+                Text(
+                  l.uiMemberHome(activeConfig.homeName),
+                  style: type.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Scaffold(
+      backgroundColor: c.canvas,
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: c.accentPrimary,
+          onRefresh: () async {
+            try {
+              ref.invalidate(directoryProvider);
+              await ref.read(directoryProvider.future);
+            } catch (_) {
+              // The provider renders its error and retry action.
+            }
+          },
+          child: CustomScrollView(
+            key: PageStorageKey('members-${activeConfig.userId}'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: top),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                sliver: stream.when(
+                  loading: () => SliverToBoxAdapter(
+                    child: SkeletonLoader(label: l.uiMemberLoad),
+                  ),
+                  error: (err, stack) => SliverToBoxAdapter(
+                    child: ErrorState(
+                      title: l.uiRosterError,
+                      message: l.member_load_error,
+                      retryLabel: context.tr('btn_retry'),
+                      onRetry: () => ref.invalidate(directoryProvider),
+                    ),
+                  ),
+                  data: (directory) {
+                    final data = directory.home;
+                    final invites = directory.invitations
+                        .map((v) => v.toString())
+                        .toList();
+                    List<String> list(String key) =>
+                        (data[key] as List?)?.whereType<String>().toList() ??
+                        const [];
+                    final sent = list('sentInvitations');
+                    final shared = list('sharedWith');
+                    final disabled = list('disabledMembers').toSet();
+                    final editors = list('automationEditors').toSet();
+                    final count =
+                        shared.where((s) => !disabled.contains(s)).length + 1;
+                    final owner = directory.owner;
+                    final roles = (data['memberRoles'] as Map?) ?? const {};
+                    final permissions =
+                        (data['memberDevicePermissions'] as Map?) ?? const {};
+                    Widget section(
+                      String title, {
+                      String? count,
+                      String? note,
+                    }) => Padding(
+                      padding: const EdgeInsets.only(top: 8, bottom: 6),
+                      child: SectionHeader(
+                        title: title,
+                        count: count,
+                        action: note == null
+                            ? null
+                            : Text(note, style: type.bodySmall),
+                      ),
+                    );
+                    return SliverList.list(
+                      children: [
+                        if (invites.isNotEmpty) ...[
+                          section(
+                            context.tr('new_invite'),
+                            count: '${invites.length}',
+                          ),
+                          for (final inviter in invites)
+                            ZenSurface(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(13),
-                                    decoration: BoxDecoration(
-                                      gradient: zen.brandHero,
-                                      borderRadius: BorderRadius.circular(18),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: zen.primary.withOpacity(isDark ? 0.38 : 0.24),
-                                          blurRadius: 14,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(LucideIcons.usersRound, color: Colors.white, size: 26),
+                                  Text(inviter, style: type.titleSmall),
+                                  Text(
+                                    context.tr('invite_desc'),
+                                    style: type.bodySmall,
                                   ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          context.tr('manage_members'),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 16.5,
-                                            letterSpacing: -0.2,
-                                            color: isDark ? AppColors.darkText : AppColors.lightText,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          context.tr('invite_member_subtitle'),
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                            height: 1.35,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      PrimaryButton(
+                                        label: l.uiAcceptInvite,
+                                        icon: LucideIcons.check,
+                                        expand: false,
+                                        compact: true,
+                                        onPressed: isLoading
+                                            ? null
+                                            : () => _acceptInvite(inviter),
+                                      ),
+                                      OutlinedButton(
+                                        onPressed: isLoading
+                                            ? null
+                                            : () => _rejectInvite(inviter),
+                                        child: Text(l.uiDeclineInvite),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
                             ),
-
-                            // CẢNH BÁO RÀNG BUỘC ESP32 (NẾU CHƯA LIÊN KẾT HUB)
-                            if (directory.owner && !isEspLinked) ...[
-                              ZenGlassCard(
-                                blurSigma: 12,
-                                borderRadius: 24,
-                                isActive: true,
-                                glowColor: AppColors.amberGlow,
-                                padding: const EdgeInsets.all(18),
-                                margin: const EdgeInsets.only(bottom: 24),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        ] else if (!owner)
+                          EmptyState(
+                            title: l.uiNoInvitations,
+                            icon: LucideIcons.mail,
+                          ),
+                        if (owner) ...[
+                          if (!isEspLinked)
+                            OfflineBanner(
+                              unlinked: true,
+                              title: context.tr(
+                                'esp_required_for_invite_title',
+                              ),
+                              message: context.tr(
+                                'err_esp_required_for_invite',
+                              ),
+                              label: context.tr('btn_link_hub_now'),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const WifiSetupScreen(),
+                                ),
+                              ),
+                            ),
+                          if (sent.isNotEmpty) ...[
+                            section(l.uiPendingPeople, count: '${sent.length}'),
+                            for (final target in sent)
+                              ZenSurface(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: Row(
                                   children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.amberGlow.withOpacity(0.18),
-                                            borderRadius: BorderRadius.circular(14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(target, style: type.titleSmall),
+                                          Text(
+                                            context.tr(
+                                              'invite_pending_confirm',
+                                            ),
+                                            style: type.bodySmall,
                                           ),
-                                          child: const Icon(LucideIcons.router, color: AppColors.amberGlow, size: 22),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                context.tr('esp_required_for_invite_title'),
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 15,
-                                                  color: AppColors.amberGlow,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                context.tr('status_unlinked'),
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      context.tr('err_esp_required_for_invite'),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.4,
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightText,
+                                        ],
                                       ),
                                     ),
-                                    const SizedBox(height: 14),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: ZenGlassButton(
-                                        label: context.tr('btn_link_hub_now'),
-                                        icon: LucideIcons.search,
-                                        isPrimary: true,
-                                        accentColor: AppColors.amberDeep,
-                                        onPressed: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(builder: (context) => const WifiSetupScreen()),
-                                          );
-                                        },
+                                    IconButton(
+                                      tooltip: context.tr('btn_revoke'),
+                                      icon: Icon(
+                                        LucideIcons.x,
+                                        color: c.danger.ink,
                                       ),
+                                      onPressed: isLoading
+                                          ? null
+                                          : () => _cancelSentInvite(target),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-
-                            // Danh sách lời mời đang chờ phản hồi (Pending Invitations)
-                            if (pendingInvites.isNotEmpty) ...[
-                              Text(
-                                context.tr('new_invite'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: AppColors.amberGlow,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              ...pendingInvites.map((inviterUsername) {
-                                final String inviter = inviterUsername.toString();
-                                return ZenGlassCard(
-                                  blurSigma: 12,
-                                  borderRadius: 20,
-                                  isActive: true,
-                                  glowColor: AppColors.amberGlow,
-                                  padding: const EdgeInsets.all(14),
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          gradient: AppColors.lightOn,
-                                          borderRadius: BorderRadius.circular(14),
-                                        ),
-                                        child: const Icon(LucideIcons.mail, color: Colors.white, size: 20),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              inviter,
-                                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              context.tr('invite_desc'),
-                                              style: TextStyle(
-                                                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      ZenGlassIconButton(
-                                        icon: LucideIcons.check,
-                                        size: 38,
-                                        iconSize: 20,
-                                        blurSigma: 0,
-                                        iconColor: zen.success,
-                                        glowColor: zen.success,
-                                        onTap: () => _acceptInvite(inviter),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      ZenGlassIconButton(
-                                        icon: LucideIcons.x,
-                                        size: 38,
-                                        iconSize: 20,
-                                        blurSigma: 0,
-                                        iconColor: zen.danger,
-                                        glowColor: zen.danger,
-                                        onTap: () => _rejectInvite(inviter),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                              const SizedBox(height: 12),
-                              Divider(color: glassDividerColor),
-                              const SizedBox(height: 12),
-                            ],
-
-                            // Danh sách lời mời đã gửi (Sent Invitations)
-                            if (directory.owner) ...[
-                            if (sentInvites.isNotEmpty) ...[
-                              Row(
-                                children: [
-                                  const Icon(LucideIcons.send, size: 18, color: AppColors.cyanGlow),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: Text(
-                                    'Lời mời đã gửi (${sentInvites.length}):',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                      color: AppColors.cyanGlow,
-                                    ),
-                                  )),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              ...sentInvites.map((targetUsername) {
-                                final String target = targetUsername.toString();
-                                return ZenGlassCard(
-                                  blurSigma: 12,
-                                  borderRadius: 20,
-                                  isActive: true,
-                                  glowColor: AppColors.cyanGlow,
-                                  padding: const EdgeInsets.all(14),
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 42,
-                                        height: 42,
-                                        decoration: BoxDecoration(
-                                          gradient: AppColors.fanOn,
-                                          borderRadius: BorderRadius.circular(14),
-                                        ),
-                                        child: const Icon(LucideIcons.userRoundSearch, color: Colors.white, size: 20),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              target,
-                                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              context.tr('invite_pending_confirm'),
-                                              style: TextStyle(
-                                                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                                fontSize: 12,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      ZenGlassIconButton(
-                                        tooltip: context.tr('btn_revoke'),
-                                        icon: LucideIcons.undo2,
-                                        size: 44,
-                                        blurSigma: 0,
-                                        iconColor: zen.danger,
-                                        onTap: () => _cancelSentInvite(target),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                              const SizedBox(height: 12),
-                              Divider(color: glassDividerColor),
-                              const SizedBox(height: 12),
-                            ],
-
-                            // Thêm thành viên mới (Invite Bar)
-                            Text(
-                              context.tr('add_new_member'),
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                            const SizedBox(height: 10),
-                            ZenGlassCard(
-                              blurSigma: 12,
-                              borderRadius: 22,
-                              padding: const EdgeInsets.all(12),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _usernameController,
-                                      enabled: isEspLinked && !isLoading,
-                                      decoration: zenGlassInputDecoration(
-                                        context,
-                                        hintText: isEspLinked
-                                            ? context.tr('username_member')
-                                            : context.tr('err_esp_required_for_invite'),
-                                        prefixIcon: LucideIcons.userRoundPlus,
-                                        borderRadius: 16,
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  ZenGlassButton(
-                                    label: context.tr('btn_add'),
-                                    icon: LucideIcons.send,
-                                    isPrimary: true,
-                                    isLoading: isLoading,
-                                    borderRadius: 16,
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13.5),
-                                    onPressed: (!isEspLinked || isLoading) ? null : () => _sendInvite(directory.username),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            // Danh sách thành viên liên kết (Members List Header)
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 4,
+                          ],
+                          if (isEspLinked) ...[
+                            section(l.add_new_member),
+                            _invite(directory.username, isEspLinked, isLoading),
+                          ],
+                          section(
+                            l.linked_list,
+                            count: '${shared.length + 1}',
+                            note: l.uiMemberCount('$count'),
+                          ),
+                          ZenSurface(
+                            padding: EdgeInsets.zero,
+                            child: Column(
                               children: [
-                                Text(
-                                  context.tr('linked_list'),
-                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                                MemberRow(
+                                  name: directory.username,
+                                  role: context.tr('owner_role'),
+                                  isSelf: true,
+                                  disabled: false,
                                 ),
-                                ZenGlassPill(
-                                  blurSigma: 10,
-                                  isSelected: true,
-                                  glowColor: zen.primary,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                  child: Text(
-                                    '${sharedMembers.length}',
-                                    style: TextStyle(
-                                      color: isDark ? zen.primaryAccent : zen.primary,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                for (final email in shared) ...[
+                                  Divider(
+                                    height: 1,
+                                    indent: 60,
+                                    color: c.borderSubtle,
                                   ),
-                                ),
+                                  MemberRow(
+                                    name: email,
+                                    role: context.tr(
+                                      roles[email] == 'co_owner'
+                                          ? 'co_owner'
+                                          : 'member_role',
+                                    ),
+                                    disabled: disabled.contains(email),
+                                    custom: permissions[email] != null,
+                                    onChanged: isLoading
+                                        ? null
+                                        : (v) =>
+                                              _toggleDisableMember(email, !v),
+                                    onDetails: isLoading
+                                        ? null
+                                        : () => _showMemberActions(
+                                            email,
+                                            roles[email] == 'co_owner',
+                                            editors.contains(email),
+                                            permissions[email] as List?,
+                                          ),
+                                  ),
+                                ],
                               ],
                             ),
-                            const SizedBox(height: 12),
-
-                            if (sharedMembers.isEmpty)
-                              ZenGlassCard(
-                                blurSigma: 12,
-                                borderRadius: 24,
-                                padding: const EdgeInsets.all(36),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.usersRound,
-                                      size: 48,
-                                      color: (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted).withOpacity(0.55),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      context.tr('empty_member'),
-                                      style: TextStyle(
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else
-                              ...sharedMembers.map((member) {
-                                final String email = member.toString();
-                                final bool isDisabled = disabledMembers.contains(email);
-                                final String currentRole =
-                                    (data.containsKey('memberRoles') && data['memberRoles'][email] != null)
-                                        ? data['memberRoles'][email]
-                                        : 'member';
-                                final bool isCoOwner = currentRole == 'co_owner';
-                                final bool canEditAuto =
-                                    (data['automationEditors'] as List<dynamic>?)?.contains(email) ?? false;
-                                final Map<String, dynamic> allDevPerms = data.containsKey('memberDevicePermissions')
-                                    ? Map<String, dynamic>.from(data['memberDevicePermissions'] ?? {})
-                                    : {};
-                                final List<dynamic>? memberAllowedDevs = allDevPerms[email];
-                                final bool hasCustomDevs = memberAllowedDevs != null;
-
-                                return ZenGlassCard(
-                                  blurSigma: 12,
-                                  borderRadius: 22,
-                                  padding: const EdgeInsets.all(16.0),
-                                  margin: const EdgeInsets.only(bottom: 14),
-                                  isActive: isCoOwner && !isDisabled,
-                                  glowColor: isCoOwner ? AppColors.amberGlow : zen.primary,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      // Member row header
-                                      Row(
-                                        children: [
-                                          ZenLiquidGlass(
-                                            width: 44,
-                                            height: 44,
-                                            borderRadius: 15,
-                                            blurSigma: 0,
-                                            alignment: Alignment.center,
-                                            surfaceColor: isDisabled
-                                                ? Colors.grey.withOpacity(0.15)
-                                                : (isCoOwner
-                                                    ? AppColors.amberGlow.withOpacity(0.18)
-                                                    : zen.primary.withOpacity(0.16)),
-                                            glowColor: isDisabled
-                                                ? null
-                                                : (isCoOwner ? AppColors.amberGlow : zen.primary),
-                                            child: Icon(
-                                              isDisabled
-                                                  ? LucideIcons.lockKeyhole
-                                                  : (isCoOwner ? LucideIcons.shield : LucideIcons.userRound),
-                                              color: isDisabled
-                                                  ? Colors.grey
-                                                  : (isCoOwner
-                                                      ? AppColors.amberGlow
-                                                      : (isDark ? zen.primaryAccent : zen.primary)),
-                                              size: 22,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  email,
-                                                  style: TextStyle(
-                                                    fontWeight: FontWeight.w800,
-                                                    fontSize: 15,
-                                                    decoration: isDisabled ? TextDecoration.lineThrough : null,
-                                                    color: isDisabled ? Colors.grey : null,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(height: 5),
-                                                Wrap(
-                                                  spacing: 6,
-                                                  runSpacing: 4,
-                                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                                  children: [
-                                                    ZenGlassPill(
-                                                      blurSigma: 0,
-                                                      isSelected: true,
-                                                      glowColor: isCoOwner ? AppColors.amberGlow : zen.primary,
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                                      child: Text(
-                                                        isCoOwner ? context.tr('co_owner') : context.tr('member_role'),
-                                                        style: TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w800,
-                                                          color: isCoOwner
-                                                              ? (isDark ? Colors.amber.shade300 : Colors.amber.shade800)
-                                                              : (isDark ? zen.primaryAccent : zen.primary),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      isDisabled ? context.tr('member_disabled') : context.tr('member_active'),
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: isDisabled ? Colors.grey : AppColors.emeraldGlow,
-                                                      ),
-                                                    ),
-                                                    if (hasCustomDevs)
-                                                      ZenGlassPill(
-                                                        blurSigma: 0,
-                                                        isSelected: true,
-                                                        glowColor: AppColors.cyanGlow,
-                                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                                        child: Text(
-                                                          '${memberAllowedDevs.length} thiết bị',
-                                                          style: TextStyle(
-                                                            fontSize: 11,
-                                                            fontWeight: FontWeight.w700,
-                                                            color: isDark ? Colors.cyan.shade200 : AppColors.cyanDeep,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          // Action button: Phân quyền vai trò & thiết bị & xóa (ZenGlassPopupMenuButton)
-                                          ZenGlassPopupMenuButton<String>(
-                                            tooltip: context.tr('tooltip_permission'),
-                                            onSelected: (val) {
-                                              if (val == 'device_perm') {
-                                                _showDevicePermissionsDialog(email, memberAllowedDevs);
-                                              } else if (val == 'remove') {
-                                                _confirmRemoveMember(email);
-                                              } else {
-                                                _changeRole(email, val);
-                                              }
-                                            },
-                                            items: [
-                                              ZenGlassMenuOption<String>(
-                                                value: 'member',
-                                                label: context.tr('member_role'),
-                                                icon: LucideIcons.userRound,
-                                                color: zen.primary,
-                                              ),
-                                              ZenGlassMenuOption<String>(
-                                                value: 'co_owner',
-                                                label: context.tr('role_co_owner_full'),
-                                                icon: LucideIcons.shield,
-                                                color: AppColors.amberGlow,
-                                              ),
-                                              ZenGlassMenuOption<String>(
-                                                value: 'device_perm',
-                                                label: context.tr('device_permissions_title'),
-                                                icon: LucideIcons.slidersHorizontal,
-                                                color: AppColors.cyanGlow,
-                                                showDividerAbove: true,
-                                              ),
-                                              ZenGlassMenuOption<String>(
-                                                value: 'remove',
-                                                label: context.tr('btn_kick'),
-                                                icon: LucideIcons.userRoundMinus,
-                                                isDanger: true,
-                                                showDividerAbove: true,
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-
-                                      const SizedBox(height: 12),
-                                      Divider(height: 1, color: glassDividerColor),
-                                      const SizedBox(height: 10),
-
-                                      Text(context.tr(isCoOwner ? 'role_co_owner_desc' : 'role_member_desc')),
-                                      const SizedBox(height: 8),
-                                      // Switches & Action buttons
-                                      Wrap(
-                                        alignment: WrapAlignment.spaceBetween,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        runSpacing: 4,
-                                        children: [
-                                          // Toggle Disable / Enable
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                !isDisabled
-                                                    ? LucideIcons.circleCheck
-                                                    : LucideIcons.circlePause,
-                                                size: 18,
-                                                color: !isDisabled ? AppColors.emeraldGlow : Colors.grey,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Flexible(child: Text(
-                                                !isDisabled ? context.tr('member_active') : context.tr('member_disabled'),
-                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                              )),
-                                              const SizedBox(width: 4),
-                                              Switch(
-                                                value: !isDisabled,
-                                                activeColor: isDark ? zen.primaryAccent : zen.primary,
-                                                onChanged: (val) => _toggleDisableMember(email, !val),
-                                              ),
-                                            ],
-                                          ),
-
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              // Automation toggle for regular members
-                                              if (!isCoOwner) ...[
-                                                Icon(
-                                                  LucideIcons.sparkles,
-                                                  size: 16,
-                                                  color: canEditAuto ? AppColors.purpleGlow : Colors.grey,
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Switch(
-                                                  value: canEditAuto,
-                                                  activeColor: AppColors.purpleGlow,
-                                                  onChanged: (val) => _toggleAutomationEditor(email, val),
-                                                ),
-                                                const SizedBox(width: 6),
-                                              ],
-
-                                              // Device permissions shortcut
-                                              ZenGlassIconButton(
-                                                icon: LucideIcons.slidersHorizontal,
-                                                size: 36,
-                                                iconSize: 18,
-                                                blurSigma: 0,
-                                                iconColor: hasCustomDevs ? AppColors.cyanGlow : Colors.grey,
-                                                glowColor: hasCustomDevs ? AppColors.cyanGlow : null,
-                                                tooltip: 'Phân quyền thiết bị',
-                                                onTap: () => _showDevicePermissionsDialog(email, memberAllowedDevs),
-                                              ),
-                                              const SizedBox(width: 8),
-
-                                              // Kick / Revoke
-                                              ZenGlassIconButton(
-                                                icon: LucideIcons.trash2,
-                                                size: 36,
-                                                iconSize: 18,
-                                                blurSigma: 0,
-                                                iconColor: zen.danger,
-                                                glowColor: zen.danger,
-                                                tooltip: context.tr('btn_kick'),
-                                                onTap: () => _confirmRemoveMember(email),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (shared.isEmpty)
+                            EmptyState(
+                              title: context.tr('empty_member'),
+                              icon: LucideIcons.users,
+                              message: isEspLinked ? l.uiMemberListHint : null,
+                            )
+                          else
+                            ZenSurface(
+                              color: c.accentSoft,
+                              radius: 16,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    LucideIcons.info,
+                                    color: c.accentOnSoft,
+                                    size: 18,
                                   ),
-                                );
-                              }),
-                            ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      l.uiMemberPermissions,
+                                      style: type.bodySmall!.copyWith(
+                                        color: c.accentOnSoft,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-                            const SizedBox(height: 24),
-                          ]),
+class MemberRow extends StatelessWidget {
+  const MemberRow({
+    super.key,
+    required this.name,
+    required this.role,
+    required this.disabled,
+    this.isSelf = false,
+    this.custom = false,
+    this.onDetails,
+    this.onChanged,
+  });
+  final String name, role;
+  final bool disabled, isSelf, custom;
+  final VoidCallback? onDetails;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.zenTokens;
+    final type = Theme.of(context).textTheme;
+    final tone = disabled
+        ? c.offline
+        : isSelf
+        ? c.plug
+        : c.cloud;
+    final address = name.trim();
+    final identity = address.split('@').first;
+    final detail = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              address,
+              style: type.titleSmall!.copyWith(
+                color: disabled ? c.textMuted : c.textPrimary,
+              ),
+            ),
+            StatusBadge(label: role, tone: tone),
+            if (disabled)
+              StatusBadge(
+                label: context.tr('member_disabled'),
+                tone: c.offline,
+                icon: LucideIcons.pause,
+              ),
+            if (custom)
+              StatusBadge(
+                label: context.tr('member_selected_devices_only'),
+                tone: c.warning,
+                icon: LucideIcons.slidersHorizontal,
+              ),
+          ],
+        ),
+      ],
+    );
+    final trailing = isSelf
+        ? Text(context.l10n.uiOwnerYou, style: type.bodySmall)
+        : Semantics(
+            label: '${context.tr('member_active')} · $address',
+            child: Switch.adaptive(value: !disabled, onChanged: onChanged),
+          );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onDetails,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final narrow =
+                  box.maxWidth < MediaQuery.textScalerOf(context).scale(305);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: tone.fill,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                UserAvatar.initials(identity),
+                                style: type.labelLarge!.copyWith(
+                                  color: tone.ink,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 10),
+                      Expanded(child: detail),
+                      if (!narrow) ...[const SizedBox(width: 6), trailing],
                     ],
                   ),
-                );
-              },
-            ),
+                  if (narrow)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: trailing,
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

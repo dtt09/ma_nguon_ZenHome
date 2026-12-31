@@ -15,7 +15,7 @@ import 'package:zenhome_app/core/utils/masking_helper.dart';
 import 'package:zenhome_app/core/utils/reauth_helper.dart';
 import 'package:zenhome_app/core/widgets/admin_password_dialog.dart';
 import 'package:zenhome_app/core/widgets/loading_overlay.dart';
-import 'package:zenhome_app/core/widgets/zen_liquid_glass.dart';
+import 'package:zenhome_app/core/widgets/zen_ui/zen_ui.dart';
 import 'package:zenhome_app/core/widgets/zenhome_luxury_dialog.dart';
 
 /// Hộp thoại thực thi Nâng cấp Firmware ESP32 qua OTA với quy trình xác thực đa lớp (Multi-layer Authenticated OTA)
@@ -26,7 +26,7 @@ class EspOtaDialog {
     WidgetRef ref,
     SmartConfig activeConfig,
   ) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final l = context.l10n;
 
     // -------------------------------------------------------------
     // BƯỚC 1: KIỂM TRA PHÂN QUYỀN (Role RBAC)
@@ -34,8 +34,8 @@ class EspOtaDialog {
     if (activeConfig.role != 'owner') {
       showZenHomeWarningDialog(
         context,
-        title: 'Từ chối quyền truy cập',
-        message: 'Chỉ Chủ nhà (Owner) mới có quyền nâng cấp firmware cho vi điều khiển ESP32.',
+        title: l.ota_denied_title,
+        message: l.ota_owner_only_desc,
       );
       return;
     }
@@ -43,15 +43,16 @@ class EspOtaDialog {
     // -------------------------------------------------------------
     // BƯỚC 2: KIỂM TRA LIÊN KẾT VÀ TRẠNG THÁI TRỰC TUYẾN CỦA HUB
     // -------------------------------------------------------------
-    final isLinked = activeConfig.macAddress.isNotEmpty &&
+    final isLinked =
+        activeConfig.macAddress.isNotEmpty &&
         activeConfig.macAddress != 'unknown_mac' &&
         activeConfig.macAddress != 'unknown';
 
     if (!isLinked) {
       showZenHomeWarningDialog(
         context,
-        title: 'Chưa liên kết Hub ESP32',
-        message: 'Tài khoản chưa được kết nối với Hub ESP32 nào. Vui lòng thiết lập Wi-Fi cho Hub trước.',
+        title: l.hub_unlinked_short,
+        message: l.uiWelcomeHub,
       );
       return;
     }
@@ -61,12 +62,12 @@ class EspOtaDialog {
     if (!isEspOnline) {
       showZenHomeErrorDialog(
         context,
-        title: 'Hub ESP32 ngoại tuyến',
-        message: 'Hub ESP32 hiện đang ngoại tuyến (mất nguồn hoặc mất kết nối Wi-Fi). Vui lòng kiểm tra lại thiết bị trước khi nâng cấp firmware.',
+        title: l.hub_reconfig_offline,
+        message: l.ota_offline_desc,
         details: {
-          'Mã Hub': MaskingHelper.maskMac(activeConfig.macAddress),
-          'Trạng thái': 'Ngoại tuyến (Offline)',
-          'Yêu cầu': 'Hub phải trực tuyến để tiếp nhận lệnh OTA',
+          l.detail_mac_label: MaskingHelper.maskMac(activeConfig.macAddress),
+          l.uiHubState: l.offline,
+          l.uiRequiredStep: l.ota_require_online,
         },
       );
       return;
@@ -77,14 +78,14 @@ class EspOtaDialog {
     // -------------------------------------------------------------
     final authenticated = await ReauthHelper.reauthenticate(
       context,
-      reason: 'xác nhận nâng cấp Firmware cho vi điều khiển Hub ESP32',
+      reason: l.reason_ota_hub,
     );
     if (!authenticated) {
       if (context.mounted) {
         showZenHomeWarningDialog(
           context,
-          title: 'Hủy thao tác bảo mật',
-          message: 'Chưa xác thực danh tính. Quá trình nâng cấp firmware được hủy bỏ an toàn.',
+          title: l.uiOtaStopped,
+          message: l.uiOtaVerify,
         );
       }
       return;
@@ -97,15 +98,15 @@ class EspOtaDialog {
     final isAdminPassValid = await showAdminPasswordDialog(
       context,
       currentAdminPassword: activeConfig.adminPass,
-      title: 'Mật khẩu quản trị Hub',
-      description: 'Vui lòng nhập mật khẩu quản trị của Hub ESP32 để ủy quyền nâng cấp vi điều khiển.',
+      title: l.admin_pass_hub_title,
+      description: l.admin_pass_ota_desc,
     );
     if (!isAdminPassValid) {
       if (context.mounted) {
         showZenHomeWarningDialog(
           context,
-          title: 'Hủy thao tác bảo mật',
-          message: 'Chưa xác thực mật khẩu quản trị. Hub ESP32 được giữ nguyên phiên bản cũ.',
+          title: l.uiOtaStopped,
+          message: l.uiOtaPassword,
         );
       }
       return;
@@ -130,9 +131,13 @@ class EspOtaDialog {
           .timeout(const Duration(seconds: 4));
       if (doc.exists && doc.data() != null) {
         final data = doc.data()!;
-        if (data['exists'] == true || (data['directUrl'] != null && data['directUrl'].toString().isNotEmpty)) {
+        if (data['exists'] == true ||
+            (data['directUrl'] != null &&
+                data['directUrl'].toString().isNotEmpty)) {
           firmwareInfo = data;
-          debugPrint('[OTA] ☁️ Đã tải cấu hình firmware từ Firestore: v${data['version']}');
+          debugPrint(
+            '[OTA] ☁️ Đã tải cấu hình firmware từ Firestore: v${data['version']}',
+          );
         }
       }
     } catch (e) {
@@ -143,7 +148,9 @@ class EspOtaDialog {
     if (firmwareInfo == null) {
       try {
         final infoUrl = Uri.parse('$serverBaseUrl/api/v1/hub/ota/info');
-        final res = await backendHttp.get(infoUrl).timeout(const Duration(seconds: 4));
+        final res = await backendHttp
+            .get(infoUrl)
+            .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final body = jsonDecode(res.body);
           if (body['success'] == true && body['data'] != null) {
@@ -160,7 +167,8 @@ class EspOtaDialog {
       firmwareInfo = {
         'version': '2.5.5',
         'buildNumber': 199,
-        'directUrl': 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/firmware.bin',
+        'directUrl':
+            'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest/download/firmware.bin',
         'exists': true,
         'fileSizeBytes': 1373757,
         'sha256': '',
@@ -170,14 +178,14 @@ class EspOtaDialog {
 
     if (!context.mounted) return;
 
-    if (firmwareInfo == null || firmwareInfo['exists'] != true) {
+    if (firmwareInfo['exists'] != true) {
       showZenHomeWarningDialog(
         context,
-        title: 'Chưa có bản cập nhật mới',
-        message: 'Hiện tại máy chủ chưa có file Firmware binary (.bin) sẵn sàng để nâng cấp OTA cho Hub ESP32.',
+        title: l.ota_no_update_title,
+        message: l.ota_no_update_desc,
         details: {
-          'Máy chủ': serverBaseUrl,
-          'Trạng thái': 'Không tìm thấy firmware.bin',
+          l.ota_server_label: serverBaseUrl,
+          l.uiHubState: l.ota_binary_not_found,
         },
       );
       return;
@@ -209,266 +217,106 @@ class EspOtaDialog {
     // So sánh xem Hub ESP32 đã ở phiên bản mới nhất hay chưa
     bool isAlreadyLatest = false;
     if (currentVersion != null && currentVersion.isNotEmpty) {
-      final hasNewer = _isNewerVersion(version, targetBuild, currentVersion, currentBuild ?? 0);
+      final hasNewer = _isNewerVersion(
+        version,
+        targetBuild,
+        currentVersion,
+        currentBuild ?? 0,
+      );
       isAlreadyLatest = !hasNewer;
     }
 
+    if (!context.mounted) return;
     if (isAlreadyLatest) {
-      final Color glassDivider = isDark
-          ? Colors.white.withOpacity(0.08)
-          : const Color(0xFFCBD5E1).withOpacity(0.5);
-
-      final shouldForceReinstall = await showZenGlassDialog<bool>(
-        context: context,
-        accentColor: AppColors.emeraldGlow,
-        maxWidth: 420,
-        builder: (ctx) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.emeraldGlow.withOpacity(0.16),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.emeraldGlow.withOpacity(0.28),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(LucideIcons.circleCheck, color: AppColors.emeraldGlow, size: 24),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Hub ESP32 Đã Cập Nhật',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.2),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Thiết bị Hub ESP32 của bạn hiện đang chạy phiên bản Firmware mới nhất. Toàn bộ hệ thống đang hoạt động tối ưu!',
-              style: TextStyle(
-                fontSize: 13.5,
-                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                height: 1.45,
+      final shouldForceReinstall = await AppSheet.show<bool>(
+        context,
+        (ctx) => AppSheet(
+          title: l.ota_up_to_date_title,
+          icon: LucideIcons.circleCheck,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.ota_up_to_date_desc),
+              const SizedBox(height: 14),
+              _meta(
+                ctx,
+                l.ota_hub_version_label,
+                'v$currentVersion${currentBuild != null && currentBuild > 0 ? " · ${l.uiBuildValue('$currentBuild')}" : ""}',
               ),
-            ),
-            const SizedBox(height: 16),
-            ZenLiquidGlass(
-              blurSigma: 0,
-              borderRadius: 16,
-              padding: const EdgeInsets.all(14),
-              surfaceColor: isDark
-                  ? Colors.white.withOpacity(0.05)
-                  : Colors.white.withOpacity(0.62),
-              child: Column(
-                children: [
-                  _buildMetaRow(
-                    'Phiên bản Hub',
-                    'v$currentVersion${currentBuild != null && currentBuild > 0 ? " (Build $currentBuild)" : ""}',
-                    LucideIcons.cpu,
-                    AppColors.emeraldGlow,
-                  ),
-                  Divider(height: 14, color: glassDivider),
-                  _buildMetaRow(
-                    'Bản mới nhất máy chủ',
-                    'v$version (Build $targetBuild)',
-                    LucideIcons.cloudCheck,
-                    AppColors.cyanGlow,
-                  ),
-                  Divider(height: 14, color: glassDivider),
-                  _buildMetaRow(
-                    'Trạng thái',
-                    'Đang hoạt động tối ưu',
-                    LucideIcons.badgeCheck,
-                    context.zenColors.primary,
-                  ),
-                ],
+              _meta(
+                ctx,
+                l.ota_latest_server_label,
+                'v$version · ${l.uiBuildValue('$targetBuild')}',
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Bạn chỉ cần nạp lại nếu muốn xóa bộ nhớ phân vùng Flash sạch sẽ hoặc khôi phục firmware.',
-              style: TextStyle(
-                fontSize: 12,
-                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                fontStyle: FontStyle.italic,
+              const SizedBox(height: 12),
+              AdminWarningBanner(
+                title: l.ota_btn_reflash,
+                message: l.ota_reflash_hint,
               ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: ZenGlassButton(
-                    label: 'Nạp lại (Re-flash)',
-                    icon: LucideIcons.refreshCw,
-                    isPrimary: false,
-                    onPressed: () => Navigator.pop(ctx, true),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ZenGlassButton(
-                    label: 'Đã hiểu',
-                    icon: LucideIcons.check,
-                    isPrimary: true,
-                    accentColor: AppColors.cyanDeep,
-                    onPressed: () => Navigator.pop(ctx, false),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: l.btn_done,
+                onPressed: () => Navigator.pop(ctx, false),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(LucideIcons.refreshCw, size: 18),
+                label: Text(l.ota_btn_reflash, textAlign: TextAlign.center),
+              ),
+            ],
+          ),
         ),
       );
-
-      if (shouldForceReinstall != true) {
-        return;
-      }
+      if (shouldForceReinstall != true || !context.mounted) return;
     }
-
-    // -------------------------------------------------------------
-    // BƯỚC 6: HIỂN THỊ HỘP THOẠI XÁC NHẬN NÂNG CẤP (LIQUID GLASS 2.0)
-    // -------------------------------------------------------------
-    final fileSizeBytes = firmwareInfo['fileSizeBytes'] is int ? firmwareInfo['fileSizeBytes'] as int : 0;
+    final fileSizeBytes = firmwareInfo['fileSizeBytes'] is int
+        ? firmwareInfo['fileSizeBytes'] as int
+        : 0;
     final fileSizeMb = (fileSizeBytes / (1024 * 1024)).toStringAsFixed(2);
     final sha256 = firmwareInfo['sha256']?.toString() ?? '';
     final signature = firmwareInfo['sig']?.toString() ?? '';
-    final Color glassDivider = isDark
-        ? Colors.white.withOpacity(0.08)
-        : const Color(0xFFCBD5E1).withOpacity(0.5);
-
-    final confirm = await showZenGlassDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      accentColor: AppColors.cyanGlow,
-      maxWidth: 420,
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: AppColors.fanOn,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.cyanGlow.withOpacity(0.32),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: const Icon(LucideIcons.download, color: Colors.white, size: 23),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  context.tr('hub_ota_title'),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.2),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Đã tìm thấy phiên bản Firmware mới sẵn sàng nạp cho Hub ESP32.',
-            style: TextStyle(
-              fontSize: 13.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-              height: 1.4,
+    final confirm = await AppSheet.show<bool>(
+      context,
+      (ctx) => AppSheet(
+        title: l.hub_ota_title,
+        icon: LucideIcons.cpu,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _meta(
+              ctx,
+              l.ota_new_version_label,
+              'v$version · ${l.uiBuildValue('$targetBuild')}',
             ),
-          ),
-          const SizedBox(height: 16),
-          ZenLiquidGlass(
-            blurSigma: 0,
-            borderRadius: 16,
-            padding: const EdgeInsets.all(14),
-            surfaceColor: isDark
-                ? Colors.white.withOpacity(0.05)
-                : Colors.white.withOpacity(0.62),
-            child: Column(
-              children: [
-                _buildMetaRow('Phiên bản mới', 'v$version', LucideIcons.hash, AppColors.cyanGlow),
-                Divider(height: 14, color: glassDivider),
-                _buildMetaRow(
-                  'Dung lượng',
-                  '$fileSizeMb MB ($fileSizeBytes bytes)',
-                  LucideIcons.fileArchive,
-                  AppColors.purpleGlow,
-                ),
-                Divider(height: 14, color: glassDivider),
-                _buildMetaRow(
-                  'Xác thực bảo mật',
-                  'Ký số điện tử ECDSA (Chính chủ)',
-                  LucideIcons.shieldCheck,
-                  AppColors.emeraldGlow,
-                ),
-                Divider(height: 14, color: glassDivider),
-                _buildMetaRow(
-                  'Mục tiêu',
-                  MaskingHelper.maskMac(activeConfig.macAddress),
-                  LucideIcons.cpu,
-                  context.zenColors.primary,
-                ),
-              ],
+            if (fileSizeBytes > 0)
+              _meta(ctx, l.ota_size_label, '$fileSizeMb MB'),
+            _meta(
+              ctx,
+              l.ota_target_label,
+              MaskingHelper.maskMac(activeConfig.macAddress),
             ),
-          ),
-          const SizedBox(height: 14),
-          ZenLiquidGlass(
-            blurSigma: 0,
-            borderRadius: 14,
-            padding: const EdgeInsets.all(12),
-            surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.14 : 0.10),
-            glowColor: AppColors.amberGlow,
-            child: const Row(
-              children: [
-                Icon(LucideIcons.triangleAlert, color: AppColors.amberGlow, size: 22),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Lưu ý: Quá trình nạp kéo dài khoảng 30 - 60 giây. Tuyệt đối không ngắt nguồn điện hoặc tắt Wi-Fi.',
-                    style: TextStyle(fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
+            _meta(
+              ctx,
+              l.uiOtaSignature,
+              signature.isEmpty ? l.uiOtaNoSignature : l.uiOtaHasSignature,
             ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              ZenGlassButton(
-                label: context.tr('btn_cancel'),
-                isPrimary: false,
-                onPressed: () => Navigator.pop(ctx, false),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ZenGlassButton(
-                  label: context.tr('btn_start_upgrade'),
-                  icon: LucideIcons.zap,
-                  isPrimary: true,
-                  accentColor: AppColors.cyanDeep,
-                  onPressed: () => Navigator.pop(ctx, true),
-                ),
-              ),
-            ],
-          ),
-        ],
+            const SizedBox(height: 14),
+            AdminWarningBanner(title: l.warning, message: l.ota_flash_caution),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: isAlreadyLatest ? l.ota_btn_reflash : l.btn_start_upgrade,
+              icon: LucideIcons.download,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l.btn_cancel),
+            ),
+          ],
+        ),
       ),
     );
-
     if (confirm != true || !context.mounted) return;
 
     // -------------------------------------------------------------
@@ -481,9 +329,9 @@ class EspOtaDialog {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
-      barrierLabel: 'ESP32 OTA Progress',
-      barrierColor: Colors.black.withOpacity(0.60),
-      transitionDuration: const Duration(milliseconds: 240),
+      barrierLabel: l.hub_ota_updating,
+      barrierColor: context.zenTokens.scrim,
+      transitionDuration: ZenMotion.of(context, ZenMotion.normal),
       pageBuilder: (ctx, anim1, anim2) {
         return SafeArea(
           child: Center(
@@ -498,31 +346,23 @@ class EspOtaDialog {
                   expectedSha256: sha256,
                   signature: signature,
                   directUrl: directFwUrl,
-                  isDark: isDark,
                 ),
               ),
             ),
           ),
         );
       },
-      transitionBuilder: (ctx, anim, secondaryAnim, child) {
-        final curved = CurvedAnimation(
-          parent: anim,
-          curve: Curves.easeOutBack,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.90, end: 1.0).animate(curved),
-            child: child,
-          ),
-        );
-      },
+      transitionBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
     );
   }
 
-  static bool _isNewerVersion(String targetVer, int targetBuild, String currentVer, int currentBuild) {
+  static bool _isNewerVersion(
+    String targetVer,
+    int targetBuild,
+    String currentVer,
+    int currentBuild,
+  ) {
     if (targetBuild > 0 && currentBuild > 0) {
       return targetBuild > currentBuild;
     }
@@ -530,6 +370,7 @@ class EspOtaDialog {
       final clean = v.replaceAll(RegExp(r'[^0-9.]'), '');
       return clean.split('.').map((p) => int.tryParse(p) ?? 0).toList();
     }
+
     final tParts = parseParts(targetVer);
     final cParts = parseParts(currentVer);
     for (int i = 0; i < tParts.length && i < cParts.length; i++) {
@@ -539,27 +380,22 @@ class EspOtaDialog {
     return tParts.length > cParts.length;
   }
 
-  static Widget _buildMetaRow(String label, String value, IconData icon, Color color) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: color),
-        const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-            overflow: TextOverflow.ellipsis,
-          ),
+  static Widget _meta(BuildContext context, String label, String value) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            Text(value, style: Theme.of(context).textTheme.titleSmall!.tabular),
+          ],
         ),
-      ],
-    );
-  }
+      );
 }
 
-/// Widget hiển thị tiến trình nạp Flash thời gian thực (0% - 100%)
 class _EspOtaProgressDialog extends ConsumerStatefulWidget {
   final SmartConfig activeConfig;
   final String serverBaseUrl;
@@ -567,7 +403,6 @@ class _EspOtaProgressDialog extends ConsumerStatefulWidget {
   final String expectedSha256;
   final String signature;
   final String directUrl;
-  final bool isDark;
 
   const _EspOtaProgressDialog({
     required this.activeConfig,
@@ -576,16 +411,20 @@ class _EspOtaProgressDialog extends ConsumerStatefulWidget {
     required this.expectedSha256,
     this.signature = '',
     required this.directUrl,
-    required this.isDark,
   });
 
   @override
-  ConsumerState<_EspOtaProgressDialog> createState() => _EspOtaProgressDialogState();
+  ConsumerState<_EspOtaProgressDialog> createState() =>
+      _EspOtaProgressDialogState();
 }
 
 class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
   int _progress = 0;
-  String _statusMessage = 'Đang phát lệnh OTA an toàn tới Hub ESP32...';
+  // Internal fallback timing also gates retries. Only paint progress reported by the Hub.
+  int? _reported;
+  bool _backOnline = false;
+  bool _serverAccepted = false;
+  bool _timedOut = false;
   bool _isFinished = false;
   bool _isSuccess = false;
   String? _errorMessage;
@@ -612,7 +451,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
         final p = (data['progress'] as num).toInt();
         setState(() {
           _progress = p.clamp(0, 100);
-          _statusMessage = 'Đang tải & nạp Flash vi điều khiển: $_progress%';
+          _reported = _progress;
         });
       }
     });
@@ -629,41 +468,42 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
           _isFinished = true;
           _isSuccess = true;
           _progress = 100;
-          _statusMessage = 'Nâng cấp thành công! Hub ESP32 đang khởi động lại...';
+          _reported = 100;
           mqttRepo.currentFirmwareVersion = widget.version;
           mqttRepo.currentFirmwareBuild = 201;
           try {
-            FirebaseFirestore.instance.collection('users').doc(widget.activeConfig.userId).set({
-              'firmwareVersion': widget.version,
-              'firmwareBuild': 201,
-              'lastFirmwareUpdate': DateTime.now().toIso8601String(),
-            }, SetOptions(merge: true));
+            FirebaseFirestore.instance
+                .collection('users')
+                .doc(widget.activeConfig.userId)
+                .set({
+                  'firmwareVersion': widget.version,
+                  'firmwareBuild': 201,
+                  'lastFirmwareUpdate': DateTime.now().toIso8601String(),
+                }, SetOptions(merge: true));
           } catch (_) {}
         } else {
           // Bảo vệ chống lỗi giả từ lệnh gửi kép (nếu thiết bị đang nạp thực tế >= 10% thì bỏ qua lỗi phân bổ flash trùng)
-          if (_progress >= 10 && (msg.contains('phân bổ') || msg.contains('Flash'))) {
-            debugPrint('[OTA] ⚠️ Bỏ qua phản hồi lỗi trùng từ broker do tiến trình nạp chính vẫn đang chạy.');
+          if (_progress >= 10 &&
+              (msg.contains('phân bổ') || msg.contains('Flash'))) {
+            debugPrint(
+              '[OTA] ⚠️ Bỏ qua phản hồi lỗi trùng từ broker do tiến trình nạp chính vẫn đang chạy.',
+            );
             return;
           }
           _isFinished = true;
           _isSuccess = false;
-          _errorMessage = msg.isNotEmpty ? msg : 'Lỗi trong quá trình nạp firmware!';
+          _errorMessage = msg.isNotEmpty ? msg : null;
         }
       });
     });
 
-    // Tiến trình hiển thị mượt mà trong khi chờ phản hồi từng block Flash từ ESP32
+    // Keep the original timeout and fallback thresholds without repainting estimated values.
     Timer.periodic(const Duration(milliseconds: 700), (timer) {
       if (!mounted || _isFinished) {
         timer.cancel();
         return;
       }
-      if (_progress < 85) {
-        setState(() {
-          _progress = (_progress + 3).clamp(0, 85);
-          _statusMessage = 'Đang tải & nạp Flash vi điều khiển: $_progress%';
-        });
-      }
+      if (_progress < 85) _progress = (_progress + 3).clamp(0, 85);
     });
 
     // Dual-detection: Nếu ESP32 khởi động lại và online trở lại sau quá trình nạp
@@ -676,15 +516,18 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
           _isFinished = true;
           _isSuccess = true;
           _progress = 100;
-          _statusMessage = 'Nâng cấp thành công! Hub ESP32 đã hoạt động trở lại.';
+          _backOnline = true;
           mqttRepo.currentFirmwareVersion = widget.version;
           mqttRepo.currentFirmwareBuild = 201;
           try {
-            FirebaseFirestore.instance.collection('users').doc(widget.activeConfig.userId).set({
-              'firmwareVersion': widget.version,
-              'firmwareBuild': 201,
-              'lastFirmwareUpdate': DateTime.now().toIso8601String(),
-            }, SetOptions(merge: true));
+            FirebaseFirestore.instance
+                .collection('users')
+                .doc(widget.activeConfig.userId)
+                .set({
+                  'firmwareVersion': widget.version,
+                  'firmwareBuild': 201,
+                  'lastFirmwareUpdate': DateTime.now().toIso8601String(),
+                }, SetOptions(merge: true));
           } catch (_) {}
         });
       }
@@ -696,7 +539,7 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
         setState(() {
           _isFinished = true;
           _isSuccess = false;
-          _errorMessage = 'Hết thời gian chờ phản hồi từ Hub ESP32 (Timeout 90s). Vui lòng kiểm tra lại nguồn điện Hub!';
+          _timedOut = true;
         });
       }
     });
@@ -704,7 +547,10 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
     // -----------------------------------------------------------------
     // PHÁT LỆNH OTA CHUẨN XÁC TỚI HUB ESP32
     // -----------------------------------------------------------------
-    final cleanMac = widget.activeConfig.macAddress.replaceAll(':', '').replaceAll('-', '').toUpperCase();
+    final cleanMac = widget.activeConfig.macAddress
+        .replaceAll(':', '')
+        .replaceAll('-', '')
+        .toUpperCase();
     final formattedMac = widget.activeConfig.macAddress;
     final otaPayload = jsonEncode({
       'action': 'ota_update',
@@ -727,7 +573,9 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
       if (cleanPrefix != mqttPrefix) {
         mqttRepo.publishCmd('$cleanPrefix/system/ota_update', otaPayload);
       }
-      debugPrint('[OTA] 📡 Đã phát lệnh OTA trực tiếp tới Hub qua MQTT topic: $mqttPrefix/system/ota_update');
+      debugPrint(
+        '[OTA] 📡 Đã phát lệnh OTA trực tiếp tới Hub qua MQTT topic: $mqttPrefix/system/ota_update',
+      );
     } catch (e) {
       debugPrint('[OTA] ⚠️ Không thể phát lệnh qua MQTT App: $e');
     }
@@ -739,25 +587,31 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
         final user = FirebaseAuth.instance.currentUser;
         final token = await user?.getIdToken();
 
-        if (!AppUpdateService.isSecureUrl(widget.serverBaseUrl) || token == null) return;
-        final triggerUrl = Uri.parse('${widget.serverBaseUrl}/api/v1/hub/ota/trigger');
-        final res = await backendHttp.post(
-          triggerUrl,
-          headers: {
-            'Content-Type': 'application/json',
-            if (token != null) 'Authorization': 'Bearer $token',
-          },
-          body: jsonEncode({
-            'userId': widget.activeConfig.userId,
-            'macAddress': widget.activeConfig.macAddress,
-            'version': widget.version,
-          }),
-        ).timeout(const Duration(seconds: 10));
+        if (!AppUpdateService.isSecureUrl(widget.serverBaseUrl) ||
+            token == null)
+          return;
+        final triggerUrl = Uri.parse(
+          '${widget.serverBaseUrl}/api/v1/hub/ota/trigger',
+        );
+        final res = await backendHttp
+            .post(
+              triggerUrl,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({
+                'userId': widget.activeConfig.userId,
+                'macAddress': widget.activeConfig.macAddress,
+                'version': widget.version,
+              }),
+            )
+            .timeout(const Duration(seconds: 10));
 
         if (res.statusCode == 200) {
           if (mounted && !_isFinished && _progress == 0) {
             setState(() {
-              _statusMessage = 'Hub ESP32 đã tiếp nhận lệnh qua Server. Đang tải Firmware...';
+              _serverAccepted = true;
             });
           }
         }
@@ -778,334 +632,83 @@ class _EspOtaProgressDialogState extends ConsumerState<_EspOtaProgressDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final zen = context.zenColors;
-    final Color accentColor = _isFinished
-        ? (_isSuccess ? zen.success : zen.danger)
-        : zen.info;
-
+    final c = context.zenTokens;
+    final l = context.l10n;
+    final type = Theme.of(context).textTheme;
+    final tone = !_isFinished
+        ? c.cloud
+        : _isSuccess
+        ? c.lan
+        : c.danger;
+    final title = !_isFinished
+        ? l.ota_status_flashing_title
+        : !_isSuccess
+        ? l.ota_status_failed_title
+        : _backOnline
+        ? l.uiHubBackOnline
+        : l.ota_status_success_title;
+    final reported = _reported;
+    final note = _isFinished
+        ? (_isSuccess
+              ? (_backOnline ? l.ota_flash_back_online : l.ota_flash_rebooting)
+              : (_timedOut
+                    ? l.ota_timeout_90s
+                    : _errorMessage ?? l.ota_flash_error))
+        : (reported == null
+              ? (_serverAccepted ? l.ota_server_accepted : l.ota_sending_cmd)
+              : l.ota_flashing_progress('$reported'));
     return PopScope(
       canPop: _isFinished,
-      child: ZenGlassDialogSurface(
-        accentColor: accentColor,
-        maxWidth: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: SingleChildScrollView(
+          child: ZenSurface(
+            color: c.elevated,
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ZenLiquidGlass(
-                  blurSigma: 0,
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
-                  glowColor: accentColor,
-                  surfaceColor: accentColor.withOpacity(isDark ? 0.18 : 0.12),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    _isFinished
-                        ? (_isSuccess
-                            ? LucideIcons.circleCheck
-                            : LucideIcons.circleAlert)
-                        : LucideIcons.download,
-                    color: accentColor,
-                    size: 24,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusBadge(
+                    tone: tone,
+                    label: 'Hub · v${widget.version}',
+                    icon: LucideIcons.cpu,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _isFinished
-                            ? (_isSuccess
-                                ? 'Nâng Cấp Thành Công!'
-                                : 'Nâng Cấp Thất Bại')
-                            : 'Đang Nạp Firmware OTA',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17.5,
-                          letterSpacing: -0.2,
-                          color: isDark ? AppColors.darkText : AppColors.lightText,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'ESP32 Hub • v${widget.version}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? AppColors.darkTextMuted
-                              : AppColors.lightTextMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 16),
+                Semantics(
+                  header: true,
+                  liveRegion: true,
+                  child: Text(title, style: type.titleLarge),
                 ),
-                ZenGlassPill(
-                  blurSigma: 0,
-                  isSelected: true,
-                  glowColor: accentColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  child: Text(
-                    _isFinished
-                        ? (_isSuccess ? 'HOÀN TẤT' : 'LỖI')
-                        : 'FLASHING',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: accentColor,
-                    ),
+                const SizedBox(height: 10),
+                Text(note, style: type.bodyMedium!.tabular),
+                if (!_isFinished) ...[
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(
+                    borderRadius: BorderRadius.circular(8),
+                    minHeight: 7,
+                    backgroundColor: c.subtle,
+                    color: c.accentPrimary,
+                    value: reported == null ? null : reported / 100,
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  AdminWarningBanner(
+                    title: l.warning,
+                    message: l.ota_keep_power_wifi,
+                  ),
+                ] else ...[
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: l.btn_close,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 22),
-            if (!_isFinished) ...[
-              Center(
-                child: SizedBox(
-                  height: 124,
-                  width: 124,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(
-                            colors: [
-                              AppColors.cyanGlow.withOpacity(isDark ? 0.22 : 0.14),
-                              AppColors.cyanGlow.withOpacity(0.0),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: CircularProgressIndicator(
-                          value: _progress > 0 ? _progress / 100 : null,
-                          strokeWidth: 8.5,
-                          strokeCap: StrokeCap.round,
-                          backgroundColor: isDark
-                              ? Colors.white.withOpacity(0.09)
-                              : Colors.black.withOpacity(0.07),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.cyanGlow,
-                          ),
-                        ),
-                      ),
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$_progress%',
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? AppColors.darkText
-                                    : AppColors.lightText,
-                              ),
-                            ),
-                            Text(
-                              'OTA FLASH',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.8,
-                                color: AppColors.cyanGlow,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              // Thanh tiến trình Kính Lỏng Phát Quang
-              ZenLiquidGlass(
-                blurSigma: 0,
-                height: 14,
-                borderRadius: 10,
-                padding: const EdgeInsets.all(2),
-                surfaceColor: isDark
-                    ? Colors.white.withOpacity(0.07)
-                    : Colors.black.withOpacity(0.06),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final double fraction = (_progress.clamp(0, 100)) / 100.0;
-                    final double barWidth = constraints.maxWidth *
-                        (fraction > 0 ? fraction : 0.08);
-                    return Align(
-                      alignment: Alignment.centerLeft,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
-                        width: barWidth,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.fanOn,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.cyanGlow.withOpacity(0.55),
-                              blurRadius: 10,
-                              spreadRadius: 0.5,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _statusMessage,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: isDark ? AppColors.darkText : AppColors.lightText,
-                  fontWeight: FontWeight.w600,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 12,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                surfaceColor: AppColors.amberGlow.withOpacity(isDark ? 0.12 : 0.09),
-                glowColor: AppColors.amberGlow,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      LucideIcons.zap,
-                      size: 16,
-                      color: AppColors.amberGlow,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Giữ nguồn điện & Wi-Fi ổn định trong suốt quá trình nạp',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? AppColors.amberGlow
-                              : AppColors.amberDeep,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ] else if (_isSuccess) ...[
-              ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 18,
-                padding: const EdgeInsets.all(18),
-                glowColor: AppColors.emeraldGlow,
-                surfaceColor:
-                    AppColors.emeraldGlow.withOpacity(isDark ? 0.13 : 0.09),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.emeraldGlow.withOpacity(0.18),
-                      ),
-                      child: const Icon(
-                        LucideIcons.checkCheck,
-                        color: AppColors.emeraldGlow,
-                        size: 32,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Đã nạp 100% Firmware và bảo vệ toàn vẹn thành công!',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        color: isDark ? AppColors.darkText : AppColors.lightText,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Hub ESP32 đang tự động hoán đổi phân vùng boot và khởi động lại. Quá trình mất khoảng 5 - 10 giây.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.4,
-                        color: isDark
-                            ? AppColors.darkTextMuted
-                            : AppColors.lightTextMuted,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ] else ...[
-              ZenLiquidGlass(
-                blurSigma: 0,
-                borderRadius: 18,
-                padding: const EdgeInsets.all(18),
-                glowColor: zen.danger,
-                surfaceColor:
-                    zen.danger.withOpacity(isDark ? 0.13 : 0.09),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: zen.danger.withOpacity(0.18),
-                      ),
-                      child: Icon(
-                        LucideIcons.circleX,
-                        color: zen.danger,
-                        size: 32,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _errorMessage ?? 'Đã xảy ra lỗi không xác định.',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        fontWeight: FontWeight.w600,
-                        color: zen.danger,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (_isFinished) ...[
-              const SizedBox(height: 18),
-              ZenGlassButton(
-                label: context.tr('btn_close'),
-                icon: _isSuccess ? LucideIcons.check : LucideIcons.x,
-                isPrimary: true,
-                isDanger: !_isSuccess,
-                accentColor: _isSuccess ? AppColors.emeraldGlow : null,
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

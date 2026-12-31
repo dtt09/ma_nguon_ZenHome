@@ -11,6 +11,8 @@ class AppearancePreferences extends StatelessWidget {
     required this.language,
     required this.onThemeChanged,
     required this.onLanguageChanged,
+    this.preset,
+    this.onPresetChanged,
   });
 
   final ThemeMode mode;
@@ -18,150 +20,252 @@ class AppearancePreferences extends StatelessWidget {
   final void Function(ThemeMode, Offset) onThemeChanged;
   final ValueChanged<String> onLanguageChanged;
 
+  final AppThemePreset? preset;
+  final ValueChanged<AppThemePreset>? onPresetChanged;
   @override
   Widget build(BuildContext context) {
-    final themeOptions = [
+    final c = context.zenTokens;
+    final label = Theme.of(context).textTheme.titleSmall;
+    final palette = ThemePresetConfig.presets;
+    String name(ThemePresetConfig item) =>
+        language == 'en' ? item.titleEn : item.titleVi;
+    final selected = ThemePresetConfig.fromPreset(
+      preset ?? AppThemePreset.emeraldZen,
+    );
+    final scale = MediaQuery.textScalerOf(context);
+    final themes = [
       (ThemeMode.light, LucideIcons.sun, context.tr('theme_light')),
-      (
-        ThemeMode.system,
-        LucideIcons.sunMoon,
-        context.tr('theme_system'),
-      ),
+      (ThemeMode.system, LucideIcons.monitor, context.tr('theme_system')),
       (ThemeMode.dark, LucideIcons.moon, context.tr('theme_dark')),
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.tr('theme_mode'),
-            style: Theme.of(context).textTheme.titleSmall,
+    Widget choice(ThemePresetConfig p) {
+      final current = p.preset == preset;
+      final swatch = Theme.of(context).brightness == Brightness.dark
+          ? p.dark
+          : p.light;
+      return Semantics(
+        button: true,
+        selected: current,
+        child: Material(
+          color: current ? c.accentSoft : c.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: current ? c.accentPrimary : c.borderSubtle,
+              width: current ? 1.5 : 1,
+            ),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
+          child: InkWell(
+            key: ValueKey('preset-${p.preset.name}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => !current ? onPresetChanged?.call(p.preset) : null,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: swatch.primary,
+                    ),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: current
+                          ? Icon(
+                              LucideIcons.check,
+                              size: 15,
+                              color: c.textInverse,
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name(p),
+                      style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                        fontSize: 13,
+                        color: current ? c.accentOnSoft : c.textPrimary,
+                        fontWeight: current ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.l10n.uiDisplayMode, style: label),
+          const SizedBox(height: 8),
+          _Segments(
+            minWidth: 86,
             children: [
-              for (final (value, icon, label) in themeOptions)
+              for (final entry in themes)
                 Builder(
-                  builder: (buttonContext) {
-                    return _Option(
-                      label: label,
-                      icon: icon,
-                      selected: mode == value,
-                      onTap: () {
-                        final box =
-                            buttonContext.findRenderObject() as RenderBox;
-                        onThemeChanged(
-                          value,
-                          box.localToGlobal(box.size.center(Offset.zero)),
-                        );
-                      },
-                    );
+                  builder: (buttonContext) => _Choice(
+                    label: entry.$3,
+                    icon: entry.$2,
+                    active: mode == entry.$1,
+                    onPressed: () {
+                      if (mode == entry.$1) return;
+                      final box =
+                          buttonContext.findRenderObject()! as RenderBox;
+                      onThemeChanged(
+                        entry.$1,
+                        box.localToGlobal(box.size.center(Offset.zero)),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(context.tr('language'), style: label),
+          const SizedBox(height: 8),
+          _Segments(
+            minWidth: 87,
+            children: [
+              for (final item in const [
+                ('vi', 'Tiếng Việt'),
+                ('en', 'English'),
+              ])
+                _Choice(
+                  label: item.$2,
+                  active: item.$1 == language,
+                  onPressed: () {
+                    if (item.$1 != language) onLanguageChanged(item.$1);
                   },
                 ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            context.tr('language'),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final (code, label) in [
-                ('vi', 'Tiếng Việt'),
-                ('en', 'English'),
-              ])
-                _Option(
-                  label: label,
-                  selected: code == language,
-                  onTap: () => onLanguageChanged(code),
+          if (onPresetChanged != null) ...[
+            const SizedBox(height: 16),
+            Divider(height: 1, color: c.borderSubtle),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Text(context.tr('theme_preset_title'), style: label),
+                Text(
+                  name(selected),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium!.copyWith(color: c.accentPrimary),
                 ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              key: const PageStorageKey('settings-color-palette'),
+              builder: (context, box) {
+                final columns = box.maxWidth >= scale.scale(250) ? 2 : 1;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final p in palette)
+                      SizedBox(
+                        width: (box.maxWidth - (columns - 1) * 8) / columns,
+                        child: choice(p),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _Option extends StatelessWidget {
-  const _Option({
+class _Segments extends StatelessWidget {
+  const _Segments({required this.children, required this.minWidth});
+  final List<Widget> children;
+  final double minWidth;
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: context.zenTokens.subtle,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    padding: const EdgeInsets.all(4),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final stacked =
+            box.maxWidth <
+            children.length * MediaQuery.textScalerOf(context).scale(minWidth);
+        return stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              )
+            : Row(
+                children: [for (final item in children) Expanded(child: item)],
+              );
+      },
+    ),
+  );
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice({
     required this.label,
-    required this.selected,
-    required this.onTap,
+    required this.active,
+    required this.onPressed,
     this.icon,
   });
-
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final bool active;
+  final VoidCallback onPressed;
   final IconData? icon;
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = isDark
-        ? context.zenColors.primaryAccent
-        : context.zenColors.primaryDark;
-    final scheme = Theme.of(context).colorScheme;
+    final c = context.zenTokens;
+    final ink = active ? c.accentOnSoft : c.textSecondary;
     return Semantics(
       button: true,
-      selected: selected,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: selected
-                    ? accent.withValues(alpha: 0.10)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: (selected ? accent : scheme.onSurface).withValues(
-                    alpha: selected ? 0.35 : 0.12,
+      selected: active,
+      child: Material(
+        color: active ? c.card : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: ink, size: 16),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      fontSize: 13,
+                      color: ink,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    ),
                   ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(
-                        icon,
-                        size: 16,
-                        color: selected ? accent : scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected ? accent : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
         ),
