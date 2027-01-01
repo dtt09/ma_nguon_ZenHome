@@ -41,6 +41,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     _receivedBytes = AppUpdateService.downloadReceivedBytesNotifier.value;
     _errorMessage = AppUpdateService.downloadErrorNotifier.value;
     AppUpdateService.isDownloadingNotifier.addListener(_onState);
+    AppUpdateService.installingNotifier.addListener(_onState);
     AppUpdateService.downloadErrorNotifier.addListener(_onError);
     _checkExistingProgress();
   }
@@ -48,6 +49,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
   @override
   void dispose() {
     AppUpdateService.isDownloadingNotifier.removeListener(_onState);
+    AppUpdateService.installingNotifier.removeListener(_onState);
     AppUpdateService.downloadErrorNotifier.removeListener(_onError);
     super.dispose();
   }
@@ -193,17 +195,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     final updateInfo = widget.updateInfo;
     final isVi = Localizations.localeOf(context).languageCode == 'vi';
 
-    if (_isAlreadyComplete) {
-      final installed = await AppUpdateService.installCompletedApk(
-        updateInfo.latestVersion,
-        expectedHash: updateInfo.sha256,
-      );
-      if (!installed && mounted) {
-        setState(() => _isAlreadyComplete = false);
-      } else {
-        return;
-      }
-    }
+    if (AppUpdateService.isDownloadingNotifier.value) return;
 
     setState(() {
       _errorMessage = null;
@@ -221,23 +213,24 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     }
 
     final isApkFile =
-        targetUrl.toLowerCase().endsWith('.apk') ||
+        _isAlreadyComplete ||
+        (Uri.tryParse(targetUrl)?.path.toLowerCase().endsWith('.apk') ?? false) ||
         targetUrl.contains('/downloads/');
 
     if (isApkFile) {
       final success = await AppUpdateService.startBackgroundDownload(
         url: targetUrl,
         version: updateInfo.latestVersion,
+        expectedBuild: updateInfo.latestBuildNumber,
+        isVi: isVi,
         expectedTotalBytes: updateInfo.fileSizeBytes,
         expectedHash: updateInfo.sha256,
         title: context.tr('downloading_in_background_title'),
         downloadingText: context.tr('downloading_update'),
-        completeText: context.tr('download_complete_body'),
         failedText: context.tr('download_error'),
-        openingInstallerText: context.tr('opening_installer'),
       );
 
-      if (!success && mounted) {
+      if (!success && mounted && AppUpdateService.installError == null) {
         final err =
             AppUpdateService.downloadErrorNotifier.value ??
             context.tr('download_error');
@@ -271,8 +264,9 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     final notes = (vi ? info.releaseNotesVi : info.releaseNotesEn).trim();
     final c = context.zenTokens;
     final type = Theme.of(context).textTheme;
+    final installing = AppUpdateService.installingNotifier.value;
     final target = _isAlreadyComplete
-        ? l.uiInstallNow
+        ? (_errorMessage == null ? l.btn_update_now : l.uiRetry)
         : _receivedBytes > 0
         ? l.uiUpdateResume('${(_progress * 100).clamp(0, 100).toInt()}%')
         : _errorMessage != null
@@ -281,7 +275,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
     return PopScope(
       canPop: !required && !_isDownloading,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && _isDownloading) _confirmCancel();
+        if (!didPop && _isDownloading && !installing) _confirmCancel();
       },
       child: Dialog(
         backgroundColor: Colors.transparent,
@@ -345,7 +339,21 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (_isDownloading) ...[
+                  if (installing) ...[
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 14),
+                    Text(
+                      vi ? 'Đang cài bản cập nhật ZenHome…' : 'Installing the ZenHome update…',
+                      style: type.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      vi
+                          ? 'Ứng dụng có thể tự đóng khi cập nhật xong. Nếu Android yêu cầu, hãy cấp quyền hoặc xác nhận trên màn hình hệ thống.'
+                          : 'The app may close when updated. If Android asks, grant permission or confirm the update on the system screen.',
+                      style: type.bodyMedium,
+                    ),
+                  ] else if (_isDownloading) ...[
                     _DownloadProgress(fallbackBytes: info.fileSizeBytes),
                     const SizedBox(height: 16),
                     PrimaryButton(
@@ -368,7 +376,13 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
                       onPressed: _confirmCancel,
                     ),
                   ] else ...[
-                    if (_errorMessage != null) ...[
+                    if (_errorMessage != null && AppUpdateService.installError != null) ...[
+                      AdminWarningBanner(
+                        danger: true,
+                        title: vi ? 'Chưa cài bản cập nhật' : 'Update not installed',
+                        message: _errorMessage!,
+                      ),
+                    ] else if (_errorMessage != null) ...[
                       AdminWarningBanner(
                         danger: true,
                         title: l.update_direct_failed,

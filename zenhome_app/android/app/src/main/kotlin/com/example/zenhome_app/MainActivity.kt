@@ -28,6 +28,8 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
     private val displays by lazy { getSystemService(DISPLAY_SERVICE) as DisplayManager }
     private val power by lazy { getSystemService(POWER_SERVICE) as PowerManager }
     private var networkChannel: MethodChannel? = null
+    private var updateChannel: MethodChannel? = null
+    private var selfUpdate: SelfUpdateInstaller? = null
     private var resumed = false
     private val powerChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = updateRefreshPreference()
@@ -35,6 +37,11 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val updater = SelfUpdateInstaller(this)
+        selfUpdate = updater
+        updateChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zenhome/self_update").also {
+            it.setMethodCallHandler(updater::handle)
+        }
         networkChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zenhome/network_diagnostics").also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -47,6 +54,10 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        updateChannel?.setMethodCallHandler(null)
+        updateChannel = null
+        selfUpdate?.dispose()
+        selfUpdate = null
         networkChannel?.setMethodCallHandler(null)
         networkChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -144,6 +155,7 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
     override fun onResume() {
         super.onResume()
         resumed = true
+        selfUpdate?.onResume()
         displays.registerDisplayListener(this, null)
         ContextCompat.registerReceiver(
             this, powerChanges, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
@@ -154,6 +166,7 @@ class MainActivity : FlutterActivity(), DisplayManager.DisplayListener {
 
     override fun onPause() {
         resumed = false
+        selfUpdate?.onPause()
         displays.unregisterDisplayListener(this)
         unregisterReceiver(powerChanges)
         updateRefreshPreference()

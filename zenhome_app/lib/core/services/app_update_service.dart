@@ -10,7 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:open_filex/open_filex.dart';
+import 'package:flutter/services.dart';
 import 'package:zenhome_app/core/models/app_version_info.dart';
 import 'package:zenhome_app/core/widgets/app_update_dialog.dart';
 import 'package:zenhome_app/core/utils/toast_helper.dart';
@@ -35,8 +35,8 @@ class AppUpdateService {
       return PackageInfo(
         appName: 'ZenHome',
         packageName: 'com.example.zenhome_app',
-        version: const String.fromEnvironment('ZENHOME_BUILD_NAME', defaultValue: '1.9.3'),
-        buildNumber: const String.fromEnvironment('ZENHOME_BUILD_NUMBER', defaultValue: '238'),
+        version: const String.fromEnvironment('ZENHOME_BUILD_NAME', defaultValue: '1.9.4'),
+        buildNumber: const String.fromEnvironment('ZENHOME_BUILD_NUMBER', defaultValue: '239'),
       );
     }
   }
@@ -285,25 +285,15 @@ class AppUpdateService {
     return false;
   }
 
-  /// Cài đặt trực tiếp file APK đã tải xong của phiên bản [version]
+  /// Kiểm tra cả những tệp đã tải ở lần chạy trước.
   static Future<bool> hasExpectedApkHash(File file, String? expectedHash) async {
     if (expectedHash == null || !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(expectedHash)) return false;
     return (await crypto.sha256.bind(file.openRead()).first).toString() == expectedHash.toLowerCase();
   }
 
-  static Future<bool> installCompletedApk(String version, {String? expectedHash}) async {
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final sanitizedVer = version.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final apkFile = File('${tempDir.path}/zenhome_update_$sanitizedVer.apk');
-      if (await apkFile.exists()) {
-        return await installApkFile(apkFile.path, expectedHash: expectedHash);
-      }
-    } catch (_) {}
-    return false;
-  }
-
   // --- Trạng thái & thông số tải bản cập nhật ---
+  static final installingNotifier = ValueNotifier<bool>(false);
+  static String? installError;
   static final ValueNotifier<bool> isDownloadingNotifier = ValueNotifier<bool>(false);
   static final ValueNotifier<double> downloadProgressNotifier = ValueNotifier<double>(0.0);
   static final ValueNotifier<String> downloadStatusNotifier = ValueNotifier<String>('');
@@ -346,6 +336,7 @@ class AppUpdateService {
 
   /// Hủy quá trình tải xuống (bảo lưu dữ liệu dở dang để tải tiếp trừ khi deletePartial = true)
   static Future<void> cancelDownload({bool deletePartial = false}) async {
+    if (installingNotifier.value) return;
     _isCancelled = true;
     try {
       _activeIoClient?.close(force: true);
@@ -684,16 +675,18 @@ class AppUpdateService {
   static Future<bool> startBackgroundDownload({
     required String url,
     required String version,
+    required int expectedBuild,
+    required bool isVi,
     required String title,
     required String downloadingText,
-    required String completeText,
     required String failedText,
-    required String openingInstallerText,
     int? expectedTotalBytes,
     String? expectedHash,
   }) async {
     if (isDownloadingNotifier.value) return false;
 
+    installError = null;
+    _isCancelled = false;
     isDownloadingNotifier.value = true;
     downloadProgressNotifier.value = 0.0;
     downloadSpeedNotifier.value = 'Đang kết nối...';
@@ -722,6 +715,7 @@ class AppUpdateService {
       int lastReportedPercent = -1;
       DateTime lastNotifTime = DateTime.now();
 
+      if (_isCancelled) return false;
       final apkFilePath = await downloadApkWithProgress(
         url: url,
         version: version,
@@ -759,26 +753,16 @@ class AppUpdateService {
         },
       );
 
-      if (apkFilePath != null) {
-        downloadStatusNotifier.value = openingInstallerText;
-        await NotificationHelper.showDownloadProgressNotification(
-          title: title,
-          body: completeText,
-          progress: 100,
-          maxProgress: 100,
-          indeterminate: false,
-        );
-
-        final installed = await installApkFile(apkFilePath, expectedHash: expectedHash);
-
-        Future.delayed(const Duration(seconds: 4), () {
-          NotificationHelper.cancelNotification(NotificationHelper.downloadNotificationId);
-        });
-
-        if (!installed) {
-          downloadErrorNotifier.value = failedText;
-        }
-        return installed;
+      if (apkFilePath != null && !_isCancelled) {
+        installingNotifier.value = true;
+        // A successful self-update normally terminates this process.
+        await NotificationHelper.cancelNotification(NotificationHelper.downloadNotificationId);
+        final status = await installApkFile(apkFilePath,
+            expectedHash: expectedHash, expectedBuild: expectedBuild);
+        if (status == 'success') return true;
+        installError = installMessage(status, isVi: isVi);
+        downloadErrorNotifier.value = installError;
+        return false;
       } else {
         if (!_isCancelled) {
           final err = downloadErrorNotifier.value ?? failedText;
@@ -789,6 +773,7 @@ class AppUpdateService {
         return false;
       }
     } finally {
+      installingNotifier.value = false;
       isDownloadingNotifier.value = false;
       // Trả lại cài đặt màn hình bình thường khi hoàn thành hoặc hủy
       try {
@@ -797,28 +782,37 @@ class AppUpdateService {
     }
   }
 
-  /// Mở trình cài đặt PackageInstaller của Android để cài đặt bản cập nhật
-  static Future<bool> installApkFile(String filePath, {String? expectedHash}) async {
+  static const _installer = MethodChannel('zenhome/self_update');
+
+  /// The native installer checks the APK identity and hashes the staged bytes.
+  static Future<String> installApkFile(String filePath, {
+    required String? expectedHash, required int expectedBuild,
+  }) async {
+    if (expectedBuild <= 0 || expectedHash == null ||
+        !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(expectedHash)) {
+      return 'invalid';
+    }
     try {
-      final file = File(filePath);
-      if (!await file.exists()) {
-        debugPrint("APK file does not exist: $filePath");
-        return false;
-      }
-
-      if (!await hasExpectedApkHash(file, expectedHash)) return false;
-      final result = await OpenFilex.open(
-        filePath,
-        type: 'application/vnd.android.package-archive',
-      );
-
-      debugPrint("OpenFilex result: ${result.type} - ${result.message}");
-      return result.type == ResultType.done;
-    } catch (e) {
-      debugPrint("installApkFile error: $e");
-      return false;
+      return await _installer.invokeMethod<String>('installSelfUpdate', {
+        'path': filePath, 'sha256': expectedHash, 'build': expectedBuild,
+      }) ?? 'failed';
+    } on PlatformException {
+      return 'failed';
+    } on MissingPluginException {
+      return 'unsupported';
     }
   }
+
+  static String installMessage(String status, {required bool isVi}) => switch (status) {
+    'permission' => isVi ? 'Chưa cấp quyền cài ứng dụng cho ZenHome. Chọn Thử lại để mở phần cấp quyền.' : 'Allow ZenHome to install apps. Tap Retry to open settings.',
+    'invalid' => isVi ? 'Gói cập nhật không khớp phiên bản, chữ ký hoặc mã kiểm tra của ZenHome.' : 'The ZenHome build, signature or checksum does not match.',
+    'cancelled' => isVi ? 'Bạn đã hủy cài đặt. Có thể thử lại với tệp đã tải.' : 'Installation cancelled. You can retry with the downloaded file.',
+    'blocked' => isVi ? 'Android đã chặn cài đặt bản cập nhật này.' : 'Android blocked this update.',
+    'storage' => isVi ? 'Hãy giải phóng bộ nhớ rồi thử lại.' : 'Free some storage and try again.',
+    'timeout' => isVi ? 'Chưa nhận được kết quả từ Android. Kiểm tra phiên bản trước khi thử lại.' : 'No result from Android. Check the installed version before retrying.',
+    'busy' => isVi ? 'ZenHome đang cập nhật.' : 'An update is already in progress.',
+    _ => isVi ? 'Không thể cài bản cập nhật trên thiết bị này.' : 'Unable to install the update on this device.',
+  };
 
   /// Hàm tiện ích: Tự động kiểm tra và hiển thị Dialog cập nhật
   /// [isManualCheck]: Nếu người dùng bấm từ màn hình Cài đặt, sẽ hiện thông báo ngay cả khi đã là mới nhất.
