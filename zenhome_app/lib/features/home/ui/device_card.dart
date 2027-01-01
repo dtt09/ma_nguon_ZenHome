@@ -496,6 +496,64 @@ class DeviceIntentDialog extends StatelessWidget {
       icon: Icon(target ? LucideIcons.power : LucideIcons.powerOff, size: 18),
       label: Text(context.tr(target ? 'action_turn_on' : 'action_turn_off')),
     );
+    final explanation = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: StatusBadge(
+            label: l.uiUnknown,
+            icon: LucideIcons.circleHelp,
+            tone: c.offline,
+            large: true,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: Text(l.uiIntentTitle(name), style: type.titleLarge),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l.uiIntentBody,
+          style: type.bodyMedium!.copyWith(color: c.textSecondary),
+        ),
+      ],
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < scaler.scale(225)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  choice(false),
+                  const SizedBox(height: 8),
+                  choice(true),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: choice(false)),
+                const SizedBox(width: 10),
+                Expanded(child: choice(true)),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.tr('btn_cancel')),
+        ),
+      ],
+    );
     return Dialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -506,62 +564,40 @@ class DeviceIntentDialog extends StatelessWidget {
           tier: ZenSurfaceTier.frostedOverlay,
           padding: EdgeInsets.zero,
           radius: 24,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: StatusBadge(
-                    label: l.uiUnknown,
-                    icon: LucideIcons.circleHelp,
-                    tone: c.offline,
-                    large: true,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Keep every decision in reach. Very short windows need one
+              // scrollable column instead of a footer taller than the window.
+              const padding = EdgeInsets.fromLTRB(20, 20, 20, 10);
+              if (box.maxHeight < 246 + scaler.scale(52) ||
+                  box.maxWidth < 238 ||
+                  scaler.scale(16) > 36) {
+                return SingleChildScrollView(
+                  padding: padding,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      explanation,
+                      const SizedBox(height: 20),
+                      actions,
+                    ],
                   ),
+                );
+              }
+              return Padding(
+                padding: padding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(child: SingleChildScrollView(child: explanation)),
+                    const SizedBox(height: 18),
+                    actions,
+                  ],
                 ),
-                const SizedBox(height: 14),
-                Semantics(
-                  header: true,
-                  child: Text(l.uiIntentTitle(name), style: type.titleLarge),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  l.uiIntentBody,
-                  style: type.bodyMedium!.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(height: 20),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    // Both explicit choices carry the same visual weight.
-                    if (box.maxWidth <
-                        MediaQuery.textScalerOf(context).scale(225)) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          choice(false),
-                          const SizedBox(height: 8),
-                          choice(true),
-                        ],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(child: choice(false)),
-                        const SizedBox(width: 10),
-                        Expanded(child: choice(true)),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(context.tr('btn_cancel')),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
