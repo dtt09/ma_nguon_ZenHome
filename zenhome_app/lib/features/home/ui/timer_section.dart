@@ -41,6 +41,19 @@ String _timerActionLabel(BuildContext context, Object? action) {
   };
 }
 
+// A local deadline cannot establish the physical state of a device.
+String visibleHistoryStatus(Map<String, dynamic> item, int nowMs) {
+  final status = item['status'];
+  final deadline = item['targetTime'];
+  if (status == 'active' &&
+      deadline is num &&
+      deadline > 0 &&
+      deadline <= nowMs) {
+    return 'due';
+  }
+  return status is String ? status : 'unknown';
+}
+
 class TimerSection extends ConsumerStatefulWidget {
   const TimerSection({super.key, this.readOnly = false});
   final bool readOnly;
@@ -140,15 +153,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
               }
             }
 
-            int now = DateTime.now().millisecondsSinceEpoch;
-            List<Map<String, dynamic>> finalList = uniqueMap.values.toList();
-            for (var parsedItem in finalList) {
-              if (parsedItem['status'] == 'active' &&
-                  now > (parsedItem['targetTime'] ?? 0)) {
-                parsedItem['status'] = 'completed';
-              }
-            }
-
+            final finalList = uniqueMap.values.toList();
             if (mounted) {
               setState(() {
                 _timerHistory = finalList;
@@ -371,7 +376,6 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
       }
     }
 
-    int now = DateTime.now().millisecondsSinceEpoch;
     List<Map<String, dynamic>> combined = [];
     combined.addAll(localTimers.map((e) => Map<String, dynamic>.from(e)));
     combined.addAll(sharedTimers.map((e) => Map<String, dynamic>.from(e)));
@@ -383,37 +387,12 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
 
     List<Map<String, dynamic>> finalList = uniqueMap.values.toList();
 
-    bool needsSave = false;
-    for (var parsedItem in finalList) {
-      if (parsedItem['status'] == 'active' && now > parsedItem['targetTime']) {
-        parsedItem['status'] = 'completed';
-        needsSave = true;
-        String targetId = activeConfig.userId;
-        if (!widget.readOnly &&
-            parsedItem['isShared'] == true &&
-            _canManageTimer(parsedItem) &&
-            targetId.isNotEmpty &&
-            targetId != 'guest') {
-          if (!await HomeAccessService.saveAutomation(
-            context,
-            activeConfig,
-            'timers',
-            parsedItem['id'],
-            'update',
-            {'status': 'completed'},
-          ))
-            return;
-        }
-      }
-    }
-
+    // The clock alone does not prove a successful command. Keep history intact.
     if (!mounted) return;
     setState(() {
       _timerHistory = finalList;
       _timerHistory.sort((a, b) => b['id'].compareTo(a['id']));
     });
-
-    if (needsSave) _saveTimerHistory();
   }
 
   bool _canManageTimer(Map<String, dynamic> timer) {
@@ -578,7 +557,14 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
 
   void _cancelTimerHistory(int index) {
     if (widget.readOnly) return;
+    if (index < 0 || index >= _timerHistory.length) return;
     final timerItem = _timerHistory[index];
+    if (visibleHistoryStatus(
+          timerItem,
+          DateTime.now().millisecondsSinceEpoch,
+        ) !=
+        'active')
+      return;
     if (!_canManageTimer(timerItem)) {
       showFloatingToast(
         context,
@@ -598,7 +584,21 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
       isDanger: true,
       icon: LucideIcons.timerOff,
       onConfirm: () async {
-        if (!mounted || widget.readOnly || !_canManageTimer(timerItem)) return;
+        if (!mounted || widget.readOnly) return;
+        final latest = _timerHistory
+            .where((row) => row['id'] == timerItem['id'])
+            .firstOrNull;
+        if (latest == null ||
+            latest['topic'] != timerItem['topic'] ||
+            latest['action'] != timerItem['action'] ||
+            latest['targetTime'] != timerItem['targetTime'] ||
+            visibleHistoryStatus(
+                  latest,
+                  DateTime.now().millisecondsSinceEpoch,
+                ) !=
+                'active' ||
+            !_canManageTimer(latest))
+          return;
         final activeConfig = ref.read(homeConfigProvider).activeConfig;
         final topic = timerItem['topic'];
         final op = _timerOperation(timerItem['action']);
@@ -959,7 +959,7 @@ class TimerTile extends StatefulWidget {
   State<TimerTile> createState() => _TimerTileState();
 }
 
-class _TimerTileState extends State<TimerTile> {
+class _TimerTileState extends State<TimerTile> with WidgetsBindingObserver {
   Timer? _tick;
   int _seconds = 0;
   int _remaining() =>
@@ -979,7 +979,13 @@ class _TimerTileState extends State<TimerTile> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _listen();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted && state == AppLifecycleState.resumed) setState(_listen);
   }
 
   @override
@@ -991,6 +997,7 @@ class _TimerTileState extends State<TimerTile> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     super.dispose();
   }
@@ -1011,6 +1018,10 @@ class _TimerTileState extends State<TimerTile> {
         : widget.createdAt;
     final finished = widget.state == 'canceled'
         ? l.uiTimerCancelled
+        : widget.state == 'active' || widget.state == 'due'
+        ? (Localizations.localeOf(context).languageCode == 'vi'
+              ? 'Đã đến hạn'
+              : 'Time reached')
         : l.uiTimerDone;
     return RepaintBoundary(
       child: ZenSurface(

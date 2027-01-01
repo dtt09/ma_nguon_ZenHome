@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:zenhome_app/core/widgets/dns_error_screen.dart';
 import 'package:zenhome_app/core/services/home_access_service.dart';
 import 'dart:convert';
@@ -15,6 +16,22 @@ import 'package:zenhome_app/core/widgets/loading_overlay.dart';
 import 'package:zenhome_app/features/auth/ui/forgot_password_screen.dart';
 import 'package:zenhome_app/features/auth/ui/login_screen.dart';
 import 'package:zenhome_app/features/auth/logic/auth_helper_mixin.dart';
+
+Uri? loginOrigin(String? active, String builtIn) {
+  const publicOrigin = 'https://zenhome.id.vn';
+  final uri = Uri.tryParse(active ?? '');
+  if (uri == null || !uri.isScheme('https') || uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment ||
+      (uri.path.isNotEmpty && uri.path != '/')) {
+    return null;
+  }
+  if (builtIn.isEmpty) return uri.origin == publicOrigin ? uri : null;
+  final pinned = Uri.tryParse(builtIn);
+  if (pinned == null || !pinned.isScheme('https') || pinned.host.isEmpty ||
+      pinned.userInfo.isNotEmpty || pinned.hasQuery || pinned.hasFragment ||
+      (pinned.path.isNotEmpty && pinned.path != '/')) return null;
+  return uri.origin == pinned.origin ? uri : null;
+}
 
 mixin LoginLogicMixin on ConsumerState<LoginScreen>, AuthHelperMixin<LoginScreen> {
   final TextEditingController phoneController = TextEditingController();
@@ -143,14 +160,24 @@ mixin LoginLogicMixin on ConsumerState<LoginScreen>, AuthHelperMixin<LoginScreen
         final phone = RegExp(r'^\+?\d{9,15}$').hasMatch(input);
         final identifier = !phone ? input : input.startsWith('0') ? '+84${input.substring(1)}'
             : input.startsWith('+') ? input : '+$input';
-        const base = AppUpdateService.fallbackServerUrl;
-        loginHosts = [Uri.tryParse(base)?.host ?? ''];
-        if (!AppUpdateService.isSecureUrl(base)) {
-          throw StateError('HTTPS authentication service unavailable');
+        const builtIn = AppUpdateService.fallbackServerUrl;
+        // A discovered URL alone must never decide where a password goes.
+        // Only enable the production alias resolver once the deployment has
+        // published the same HTTPS origin as this signed app.
+        final active = builtIn.isNotEmpty
+            ? builtIn
+            : await AppUpdateService.getLiveServerBaseUrl();
+        final base = loginOrigin(active, builtIn);
+        if (base == null) {
+          throw FirebaseAuthException(code: 'service-unavailable');
         }
-        final response = await backendHttp.post(Uri.parse('$base/api/v1/auth/resolve-login'),
-            headers: {'Content-Type':'application/json'},
-            body: jsonEncode({'identifier': identifier, 'password': password})).timeout(const Duration(seconds: 12));
+        loginHosts = [base.host];
+        final request = http.Request('POST', base.resolve('/api/v1/auth/resolve-login'))
+          ..followRedirects = false
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode({'identifier': identifier, 'password': password});
+        final response = await backendHttp.send(request).then(http.Response.fromStream)
+            .timeout(const Duration(seconds: 12));
         if (response.statusCode != 200) {
           throw FirebaseAuthException(code: response.statusCode == 429 ? 'too-many-requests'
               : response.statusCode == 503 ? 'service-unavailable' : 'invalid-credential');
@@ -178,7 +205,15 @@ mixin LoginLogicMixin on ConsumerState<LoginScreen>, AuthHelperMixin<LoginScreen
     } on FirebaseAuthException catch (e) {
       await LoadingOverlay.hideError();
       if (!mounted || await DnsErrorScreen.handle(context, e, hosts: loginHosts) || !mounted) return;
-      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+      if (e.code == 'service-unavailable' && !input.contains('@')) {
+        final vi = Localizations.localeOf(context).languageCode == 'vi';
+        showFloatingToast(
+          context, context.tr('error'),
+          vi ? 'Chưa thể tra cứu tài khoản. Hãy dùng email đã đăng ký hoặc đăng nhập bằng Google.'
+             : 'Account lookup is unavailable. Use your registered email or sign in with Google.',
+          isError: true,
+        );
+      } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
           final isGoogleCandidate = emailToLogin.toLowerCase().endsWith('@gmail.com');
           final errorMsg = isGoogleCandidate
               ? 'Sai mật khẩu! Nếu tài khoản này đăng ký qua Google, vui lòng chọn "Đăng nhập bằng Google".'

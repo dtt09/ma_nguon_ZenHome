@@ -34,9 +34,9 @@ class AppUpdateService {
     } catch (e) {
       return PackageInfo(
         appName: 'ZenHome',
-        packageName: 'com.zenhome.app',
-        version: '1.7.9',
-        buildNumber: '179',
+        packageName: 'com.example.zenhome_app',
+        version: const String.fromEnvironment('ZENHOME_BUILD_NAME', defaultValue: '1.9.3'),
+        buildNumber: const String.fromEnvironment('ZENHOME_BUILD_NUMBER', defaultValue: '238'),
       );
     }
   }
@@ -104,6 +104,15 @@ class AppUpdateService {
     String trimmed = url.trim();
     if (trimmed.isEmpty) return trimmed;
 
+    // Immutable GitHub release assets do not depend on a house or LAN server.
+    final direct = Uri.tryParse(trimmed);
+    if (direct != null &&
+        direct.isScheme('https') &&
+        direct.host == 'github.com' &&
+        direct.userInfo.isEmpty &&
+        direct.path.startsWith('/dtt09/ma_nguon_ZenHome/releases/')) {
+      return trimmed;
+    }
     final liveBaseUrl = await getLiveServerBaseUrl();
 
     if (liveBaseUrl != null && liveBaseUrl.isNotEmpty) {
