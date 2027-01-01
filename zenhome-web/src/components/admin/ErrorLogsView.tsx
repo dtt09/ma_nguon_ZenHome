@@ -46,6 +46,7 @@ interface ErrorLogsViewProps {
   onToggleResolved?: (crashId: string, currentResolved: boolean, path?: string) => Promise<void>;
   onDeleteCrash?: (crashId: string, path?: string) => Promise<void>;
   onSendTestCrash?: () => Promise<void>;
+  onBatchResolve: (filter: 'socket' | 'all') => Promise<string>;
   onShowToast?: (msg: string) => void;
 }
 
@@ -55,6 +56,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
   onToggleResolved,
   onDeleteCrash,
   onSendTestCrash,
+  onBatchResolve,
   onShowToast,
 }) => {
   const [search, setSearch] = useState('');
@@ -95,7 +97,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
 
     // 3. Lọc theo Từ khóa tìm kiếm
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       const matchesSearch = (
         log.errorTitle.toLowerCase().includes(q) ||
         log.errorMessage.toLowerCase().includes(q) ||
@@ -116,9 +118,10 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
   // Gọi AI Chẩn đoán nguyên nhân sự cố
   const handleDiagnoseWithAi = async (log: RealCrashLog, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (loadingAiId === log.id) return;
+    const key = log.path || log.id;
+    if (loadingAiId !== null) return;
 
-    setLoadingAiId(log.id);
+    setLoadingAiId(key);
     try {
       const adminKey = getAdminSecret();
       const res = await fetch('/api/v1/system/ai-diagnose', {
@@ -142,7 +145,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
       if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
       const data = await res.json();
       if (data.success && data.diagnosis) {
-        setAiDiagnosisMap(prev => ({ ...prev, [log.id]: data.diagnosis }));
+        setAiDiagnosisMap(prev => ({ ...prev, [key]: data.diagnosis }));
         if (onShowToast) onShowToast('🤖 AI đã phân tích xong nguyên nhân và giải pháp!');
       } else {
         throw new Error(data.error || 'Không thể tạo bản phân tích');
@@ -154,51 +157,38 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
     }
   };
 
-  // Khắc phục hàng loạt lỗi đã được vá trong bản build v1.7.14
   const handleBatchResolve = async (filterType: 'socket' | 'all') => {
-    if (!window.confirm(
-      filterType === 'socket' 
-        ? 'Bạn có chắc muốn đánh dấu ĐÃ KHẮC PHỤC toàn bộ các lỗi UDP Socket Broadcast (đã được vá trong v1.7.14)?' 
-        : 'Bạn có chắc muốn đánh dấu ĐÃ KHẮC PHỤC toàn bộ danh sách lỗi?'
+    if (isBatchResolving || actionLoadingId !== null) return;
+    if (!window.confirm(filterType === 'socket'
+      ? 'Đánh dấu đã khắc phục mọi sự cố có chữ “socket” trong tiêu đề hoặc nội dung, kể cả ngoài danh sách đang lọc?'
+      : 'Đánh dấu đã khắc phục toàn bộ sự cố, kể cả ngoài danh sách đang lọc?'
     )) return;
 
     setIsBatchResolving(true);
     try {
-      const adminKey = getAdminSecret();
-      const res = await fetch('/api/v1/system/batch-resolve-crashes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(adminKey ? { 'x-api-key': adminKey } : {}),
-        },
-        body: JSON.stringify({ action: 'resolve', filterType }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        if (onShowToast) onShowToast(`🎉 ${data.message}`);
-        for (const log of crashLogs) {
-          if (filterType === 'all' || log.errorTitle.toLowerCase().includes('socket')) {
-            if (onToggleResolved) await onToggleResolved(log.id, false, log.path);
-          }
-        }
-      }
-    } catch (err: any) {
-      if (onShowToast) onShowToast(`Lỗi xử lý hàng loạt: ${err.message}`);
+      const message = await onBatchResolve(filterType);
+      onShowToast?.(message);
+    } catch (err) {
+      onShowToast?.(`Lỗi xử lý hàng loạt: ${err instanceof Error ? err.message : 'Vui lòng thử lại.'}`);
     } finally {
       setIsBatchResolving(false);
     }
   };
 
-  const handleCopyTrace = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    if (onShowToast) onShowToast('Đã sao chép Stack Trace vào Clipboard');
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleCopyTrace = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      onShowToast?.('Đã sao chép thông tin lỗi.');
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      onShowToast?.('Không thể sao chép. Vui lòng chọn và sao chép nội dung thủ công.');
+    }
   };
 
   const handleToggleResolve = async (log: RealCrashLog) => {
-    if (!onToggleResolved) return;
-    setActionLoadingId(log.id);
+    if (!onToggleResolved || isBatchResolving || actionLoadingId !== null) return;
+    setActionLoadingId(log.path || log.id);
     try {
       await onToggleResolved(log.id, Boolean(log.isResolved), log.path);
       if (onShowToast) {
@@ -212,11 +202,11 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
   };
 
   const handleDelete = async (log: RealCrashLog) => {
-    if (!onDeleteCrash) return;
+    if (!onDeleteCrash || isBatchResolving || actionLoadingId !== null) return;
     if (!window.confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn bản ghi lỗi "${log.errorTitle}"?`)) {
       return;
     }
-    setActionLoadingId(log.id);
+    setActionLoadingId(log.path || log.id);
     try {
       await onDeleteCrash(log.id, log.path);
       if (onShowToast) onShowToast('Đã xóa bản ghi lỗi khỏi Firebase thành công');
@@ -295,12 +285,12 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
           {/* Nút vá nhanh hàng loạt lỗi Socket */}
           <button
             onClick={() => handleBatchResolve('socket')}
-            disabled={isBatchResolving}
+            disabled={isBatchResolving || actionLoadingId !== null}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition shadow-xs disabled:opacity-50"
-            title="Đánh dấu ĐÃ KHẮC PHỤC toàn bộ lỗi UDP Socket Broadcast đã được vá trong bản v1.7.14"
+            title="Đánh dấu đã khắc phục mọi sự cố có chữ socket trong tiêu đề hoặc nội dung"
           >
             <CheckCheck className={`w-4 h-4 text-emerald-600 ${isBatchResolving ? 'animate-spin' : ''}`} />
-            <span>{isBatchResolving ? 'Đang cập nhật...' : 'Vá lỗi Socket (v1.7.14)'}</span>
+            <span>{isBatchResolving ? 'Đang cập nhật...' : 'Đánh dấu đã xử lý lỗi Socket'}</span>
           </button>
 
           {onSendTestCrash && (
@@ -471,12 +461,13 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
       {/* Logs List */}
       <div className="space-y-3">
         {filtered.map((log) => {
-          const isExpanded = expandedCrashId === log.id;
+          const key = log.path || log.id;
+          const isExpanded = expandedCrashId === key;
           const isResolved = Boolean(log.isResolved);
 
           return (
             <div
-              key={log.id}
+              key={key}
               className={`rounded-2xl border transition-all shadow-xs overflow-hidden ${
                 isResolved
                   ? 'border-emerald-200 dark:border-emerald-950/60 bg-emerald-50/20 dark:bg-slate-900/60'
@@ -486,7 +477,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
               <div className="p-4 sm:p-5">
                 <div 
                   className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 cursor-pointer"
-                  onClick={() => setExpandedCrashId(isExpanded ? null : log.id)}
+                  onClick={() => setExpandedCrashId(isExpanded ? null : key)}
                 >
                   <div className="space-y-2 flex-1 min-w-0">
                     {/* Header Badges & Title */}
@@ -526,12 +517,12 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                       {/* AI Diagnose Trigger Button */}
                       <button
                         onClick={(e) => handleDiagnoseWithAi(log, e)}
-                        disabled={loadingAiId === log.id}
+                        disabled={loadingAiId !== null}
                         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-xs transition disabled:opacity-50 shrink-0"
                         title="Phân tích nguyên nhân sự cố bằng Trí tuệ Nhân tạo AI"
                       >
-                        <Sparkles className={`w-3 h-3 ${loadingAiId === log.id ? 'animate-spin' : ''}`} />
-                        <span>{loadingAiId === log.id ? 'AI đang phân tích...' : aiDiagnosisMap[log.id] ? 'Xem lại AI' : '🤖 AI Phân tích'}</span>
+                        <Sparkles className={`w-3 h-3 ${loadingAiId === key ? 'animate-spin' : ''}`} />
+                        <span>{loadingAiId === key ? 'AI đang phân tích...' : aiDiagnosisMap[key] ? 'Xem lại AI' : '🤖 AI Phân tích'}</span>
                       </button>
                     </div>
 
@@ -546,7 +537,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                     </div>
 
                     {/* AI Diagnosis Insights Card */}
-                    {aiDiagnosisMap[log.id] && (
+                    {aiDiagnosisMap[key] && (
                       <div className="mt-3 p-4 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-purple-50/40 to-white dark:from-slate-800/95 dark:via-purple-950/25 dark:to-slate-900 border border-indigo-200 dark:border-indigo-800/60 shadow-xs space-y-2.5 animate-in fade-in duration-200">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
@@ -554,7 +545,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                             <span>CHẨN ĐOÁN TRÍ TUỆ NHÂN TẠO (AI DIAGNOSTICS)</span>
                           </div>
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                            {aiDiagnosisMap[log.id].model}
+                            {aiDiagnosisMap[key].model}
                           </span>
                         </div>
 
@@ -564,18 +555,18 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                               <span>🔍 Nguyên nhân gốc rễ (Root Cause):</span>
                             </div>
                             <p className="text-slate-700 dark:text-slate-200 leading-relaxed font-sans break-words">
-                              {aiDiagnosisMap[log.id].rootCause}
+                              {aiDiagnosisMap[key].rootCause}
                             </p>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                             <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 break-words">
                               <span className="font-bold">⚡ Tác động: </span>
-                              <span>{aiDiagnosisMap[log.id].impact}</span>
+                              <span>{aiDiagnosisMap[key].impact}</span>
                             </div>
                             <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-800 dark:text-indigo-300 break-words">
                               <span className="font-bold">📦 Thành phần: </span>
-                              <span>{aiDiagnosisMap[log.id].affectedComponent}</span>
+                              <span>{aiDiagnosisMap[key].affectedComponent}</span>
                             </div>
                           </div>
 
@@ -584,13 +575,13 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                               <span>🛠️ Giải pháp kỹ thuật & Đoạn code đã sửa:</span>
                             </div>
                             <p className="leading-relaxed break-words font-sans">
-                              {aiDiagnosisMap[log.id].solution}
+                              {aiDiagnosisMap[key].solution}
                             </p>
                           </div>
 
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 pt-0.5 break-words">
                             <Wand2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                            <span><b>Hành động gợi ý cho Admin:</b> {aiDiagnosisMap[log.id].suggestedAction}</span>
+                            <span><b>Hành động gợi ý cho Admin:</b> {aiDiagnosisMap[key].suggestedAction}</span>
                           </div>
                         </div>
                       </div>
@@ -641,7 +632,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                           e.stopPropagation();
                           handleToggleResolve(log);
                         }}
-                        disabled={actionLoadingId === log.id}
+                        disabled={isBatchResolving || actionLoadingId !== null}
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
                           isResolved
                             ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -660,7 +651,7 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                           e.stopPropagation();
                           handleDelete(log);
                         }}
-                        disabled={actionLoadingId === log.id}
+                        disabled={isBatchResolving || actionLoadingId !== null}
                         className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
                         title="Xóa vĩnh viễn bản ghi lỗi này"
                       >
@@ -696,11 +687,11 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
                         <motion.button
                           whileHover={{ scale: 1.05 }}
                           whileTap={{ scale: 0.95 }}
-                          onClick={() => handleCopyTrace(log.id, log.stackTrace)}
+                          onClick={() => handleCopyTrace(key, log.stackTrace)}
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs transition shrink-0"
                         >
                           <Copy className="w-3.5 h-3.5" />
-                          <span>{copiedId === log.id ? 'Đã sao chép!' : 'Sao chép Trace'}</span>
+                          <span>{copiedId === key ? 'Đã sao chép!' : 'Sao chép Trace'}</span>
                         </motion.button>
                       </div>
                       <div className="w-full max-w-full overflow-x-auto rounded-xl bg-slate-950 p-4 border border-slate-800 font-mono text-[11px] text-rose-300 dark:text-rose-200 leading-relaxed shadow-inner max-h-64 scrollbar-thin">

@@ -24,7 +24,7 @@ import { RealCustomerUser } from '../../types/admin';
 import { maskPhone, maskEmail, maskToken } from '../../utils/masking';
 
 interface CustomerDetailModalProps {
-  customer: RealCustomerUser | null;
+  customer: RealCustomerUser;
   onClose: () => void;
   onRequestDelete?: (customer: RealCustomerUser) => void;
 }
@@ -34,16 +34,18 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
   onClose,
   onRequestDelete
 }) => {
-  if (!customer) return null;
-
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'sessions' | 'devices' | 'crashes' | 'raw_db'>('profile');
-  const [copiedJson, setCopiedJson] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('Sao chép JSON');
   const [isMasked, setIsMasked] = useState(true);
 
-  const handleCopyJson = () => {
-    navigator.clipboard.writeText(JSON.stringify(customer.rawDoc, null, 2));
-    setCopiedJson(true);
-    setTimeout(() => setCopiedJson(false), 2000);
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(customer.rawDoc, null, 2));
+      setCopyStatus('Đã sao chép!');
+    } catch {
+      setCopyStatus('Không thể sao chép');
+    }
+    setTimeout(() => setCopyStatus('Sao chép JSON'), 2000);
   };
 
   return (
@@ -262,7 +264,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
                                 {sess.isActive ? 'ĐANG HOẠT ĐỘNG' : 'OFFLINE'}
                               </span>
                               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-300 dark:border-emerald-800">
-                                v{sess.appVersion || '1.8.0'} (+{sess.buildNumber || 185})
+                                {sess.appVersion ? `v${sess.appVersion}` : 'Chưa rõ phiên bản'}{sess.buildNumber != null && ` (+${sess.buildNumber})`}
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
@@ -405,7 +407,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
                       className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      <span>{copiedJson ? 'Đã sao chép!' : 'Sao chép JSON'}</span>
+                      <span>{copyStatus}</span>
                     </motion.button>
                   </div>
 

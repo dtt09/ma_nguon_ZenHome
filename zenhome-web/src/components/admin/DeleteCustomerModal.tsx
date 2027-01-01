@@ -3,7 +3,6 @@ import {
   X, 
   Server, 
   Send, 
-  CheckCircle2, 
   AlertTriangle, 
   AlertCircle,
   Cpu, 
@@ -19,28 +18,26 @@ import { RealCustomerUser } from '../../types/admin';
 import { sendDeleteRequestToBackupServer, getBackupServerBaseUrl } from '../../services/backupServerService';
 
 interface DeleteCustomerModalProps {
-  customer: RealCustomerUser | null;
+  customer: RealCustomerUser;
   onClose: () => void;
-  onCustomerDeleted: (customerId: string, auditLog: string) => void;
+  onRequestAccepted: (customerId: string, transactionId: string) => void;
 }
 
 export const DeleteCustomerModal: React.FC<DeleteCustomerModalProps> = ({
   customer,
   onClose,
-  onCustomerDeleted
+  onRequestAccepted
 }) => {
-  if (!customer) return null;
-
   const [confirmInput, setConfirmInput] = useState('');
   const [isSendingCommand, setIsSendingCommand] = useState(false);
-  const [commandSent, setCommandSent] = useState(false);
   const [serverLog, setServerLog] = useState<string[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const isConfirmed = 
+  const isConfirmed = Boolean(confirmInput.trim()) && (
     confirmInput.trim().toLowerCase() === customer.displayName.trim().toLowerCase() ||
     confirmInput.trim().toLowerCase() === customer.id.trim().toLowerCase() ||
-    confirmInput.trim().toUpperCase() === 'XÓA';
+    confirmInput.trim().toUpperCase() === 'XÓA'
+  );
 
   const handleSendCommandToServer = async () => {
     if (!isConfirmed || isSendingCommand) return;
@@ -60,32 +57,17 @@ export const DeleteCustomerModal: React.FC<DeleteCustomerModalProps> = ({
         targetUid: customer.uid,
         macAddress: customer.macAddress,
         reason: 'Quản trị viên yêu cầu xóa tài khoản',
-        requester: 'Admin (dtthuat009@gmail.com)'
       });
-
-      setServerLog(prev => [
-        ...prev,
-        `[${new Date().toLocaleTimeString('vi-VN')}] [HTTP 200 OK] Server Backup đã tiếp nhận! Mã giao dịch: ${result.transactionId}`,
-        `[${new Date().toLocaleTimeString('vi-VN')}] Worker startListeningToDeleteRequests() đang tự động:`,
-        `   • Gửi Hardware Reset qua MQTT tới ESP32 (${customer.macAddress})`,
-        `   • Xóa Auth User bằng Firebase Admin SDK`,
-        `   • Batch delete các collection con và document /users/${customer.id}`,
-      ]);
-
-      setCommandSent(true);
-      setIsSendingCommand(false);
-
-      const auditDetail = `Đã gửi lệnh xóa tài khoản ${customer.displayName} (${customer.id}) lên Server Backup ZenHome (Mã GD: ${result.transactionId}). Hệ thống máy chủ đang tự động dọn dẹp.`;
-
-      setTimeout(() => {
-        onCustomerDeleted(customer.id, auditDetail);
-      }, 1800);
+      if (result.success !== true || !result.transactionId) {
+        throw new Error('Máy chủ chưa xác nhận yêu cầu xóa.');
+      }
+      onRequestAccepted(customer.id, result.transactionId);
     } catch (err: any) {
       setIsSendingCommand(false);
-      setServerError(`Không thể gửi lệnh lên Server Backup: ${err.message}. Vui lòng kiểm tra tab "Server Backup" để đảm bảo kết nối.`);
+      setServerError(`Không thể xác nhận yêu cầu xóa. ${err.message}. Vui lòng kiểm tra tab "Server Backup" để đảm bảo kết nối.`);
       setServerLog(prev => [
         ...prev,
-        `[${new Date().toLocaleTimeString('vi-VN')}] [LỖI KẾT NỐI] ${err.message}`,
+        `[${new Date().toLocaleTimeString('vi-VN')}] [LỖI] ${err.message}`,
       ]);
     }
   };
@@ -200,7 +182,7 @@ export const DeleteCustomerModal: React.FC<DeleteCustomerModalProps> = ({
           )}
 
           {/* Confirmation Input Guard if not sent */}
-          {!commandSent && !isSendingCommand && (
+          {!isSendingCommand && (
             <div className="p-4 rounded-2xl bg-rose-50/50  border border-rose-200  space-y-2">
               <label className="block text-xs font-bold text-rose-900 ">
                 Để kích hoạt lệnh gửi lên Server Backup, vui lòng nhập "<span className="text-rose-600  select-all font-mono">{customer.displayName}</span>" hoặc "<span className="text-rose-600  select-all font-mono">XÓA</span>":
@@ -215,51 +197,43 @@ export const DeleteCustomerModal: React.FC<DeleteCustomerModalProps> = ({
             </div>
           )}
 
-          {commandSent && (
-            <div className="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold animate-in fade-in flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>Đã gửi lệnh lên Server Backup thành công! Hệ thống máy chủ đang tự động thực hiện quy trình xóa.</span>
-            </div>
-          )}
 
         </div>
 
         {/* Modal Footer */}
-        {!commandSent && (
-          <div className="p-5 border-t border-slate-100 dark:border-slate-800  flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSendingCommand}
-              className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 dark:text-slate-200  rounded-xl transition-colors"
-            >
-              Hủy bỏ
-            </button>
+        <div className="p-5 border-t border-slate-100 dark:border-slate-800  flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSendingCommand}
+            className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 dark:text-slate-200  rounded-xl transition-colors"
+          >
+            Hủy bỏ
+          </button>
 
-            <button
-              type="button"
-              onClick={handleSendCommandToServer}
-              disabled={!isConfirmed || isSendingCommand}
-              className={`px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
-                isConfirmed && !isSendingCommand
-                  ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/30'
-                  : 'bg-slate-200 dark:bg-slate-800  text-slate-500 dark:text-slate-400 cursor-not-allowed'
-              }`}
-            >
-              {isSendingCommand ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Đang gửi lệnh tới Server...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  <span>Gửi lệnh Xóa lên Server Backup</span>
-                </>
-              )}
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handleSendCommandToServer}
+            disabled={!isConfirmed || isSendingCommand}
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${
+              isConfirmed && !isSendingCommand
+                ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/30'
+                : 'bg-slate-200 dark:bg-slate-800  text-slate-500 dark:text-slate-400 cursor-not-allowed'
+            }`}
+          >
+            {isSendingCommand ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Đang gửi lệnh tới Server...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Gửi lệnh Xóa lên Server Backup</span>
+              </>
+            )}
+          </button>
+        </div>
 
       </div>
     </div>

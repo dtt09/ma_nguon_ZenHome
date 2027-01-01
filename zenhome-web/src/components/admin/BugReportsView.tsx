@@ -31,6 +31,7 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'investigating' | 'resolved'>('all');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   const getCategoryBadge = (category: string) => {
@@ -106,27 +107,35 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
   const investigatingCount = reports.filter(r => r.status === 'investigating').length;
   const resolvedCount = reports.filter(r => r.status === 'resolved').length;
 
-  const handleStatusChange = async (id: string, newStatus: 'open' | 'investigating' | 'resolved') => {
+  const runAction = async (id: string, action: () => Promise<void>) => {
+    if (actionLoadingId !== null) return;
     setActionLoadingId(id);
+    setActionError(null);
     try {
-      await onUpdateStatus(id, newStatus);
+      await action();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Không thể cập nhật báo cáo. Vui lòng thử lại.');
     } finally {
       setActionLoadingId(null);
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa báo cáo lỗi này?')) return;
-    setActionLoadingId(id);
-    try {
-      await onDeleteReport(id);
-    } finally {
-      setActionLoadingId(null);
+  const handleStatusChange = (id: string, status: RealBugReport['status']) =>
+    runAction(id, () => onUpdateStatus(id, status));
+
+  const handleDelete = (id: string) => {
+    if (window.confirm('Bạn có chắc chắn muốn xóa báo cáo lỗi này?')) {
+      return runAction(id, () => onDeleteReport(id));
     }
   };
 
   return (
     <div className="space-y-4">
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+          {actionError}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -217,7 +226,6 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
           filtered.map((item) => {
             const cat = getCategoryBadge(item.category);
             const status = getStatusBadge(item.status);
-            const isLoading = actionLoadingId === item.id;
 
             return (
               <div
@@ -280,7 +288,7 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
                   <div className="flex items-center gap-2">
                     {item.status !== 'investigating' && (
                       <button
-                        disabled={isLoading}
+                        disabled={actionLoadingId !== null}
                         onClick={() => handleStatusChange(item.id, 'investigating')}
                         className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 transition-colors"
                       >
@@ -290,7 +298,7 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
 
                     {item.status !== 'resolved' && (
                       <button
-                        disabled={isLoading}
+                        disabled={actionLoadingId !== null}
                         onClick={() => handleStatusChange(item.id, 'resolved')}
                         className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 transition-colors"
                       >
@@ -300,7 +308,7 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
 
                     {item.status !== 'open' && (
                       <button
-                        disabled={isLoading}
+                        disabled={actionLoadingId !== null}
                         onClick={() => handleStatusChange(item.id, 'open')}
                         className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 transition-colors"
                       >
@@ -309,7 +317,7 @@ export const BugReportsView: React.FC<BugReportsViewProps> = ({
                     )}
 
                     <button
-                      disabled={isLoading}
+                      disabled={actionLoadingId !== null}
                       onClick={() => handleDelete(item.id)}
                       className="p-1 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                       title="Xóa báo cáo"

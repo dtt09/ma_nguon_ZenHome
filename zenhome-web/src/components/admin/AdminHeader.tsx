@@ -50,6 +50,14 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 }) => {
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const [localQuery, setLocalQuery] = React.useState(searchQuery);
+  const [suggestionsOpen, setSuggestionsOpen] = React.useState(false);
+
+  const submitSearch = () => {
+    const query = localQuery.trim();
+    setLocalQuery(query);
+    setSuggestionsOpen(false);
+    onSearchChange(query);
+  };
 
   React.useEffect(() => {
     setLocalQuery(searchQuery);
@@ -67,8 +75,8 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   }, []);
 
   const searchResults = React.useMemo(() => {
-    if (activeTab === 'customers' || !localQuery.trim()) return [];
-    const q = localQuery.toLowerCase();
+    if (!suggestionsOpen || activeTab === 'customers' || !localQuery.trim()) return [];
+    const q = localQuery.trim().toLowerCase();
     return customers.filter(c => 
       (c.displayName || '').toLowerCase().includes(q) ||
       (c.email || '').toLowerCase().includes(q) ||
@@ -76,22 +84,34 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       (c.macAddress || '').toLowerCase().includes(q) ||
       (c.id || '').toLowerCase().includes(q)
     ).slice(0, 5); // Giới hạn 5 kết quả
-  }, [localQuery, customers, activeTab]);
+  }, [localQuery, customers, activeTab, suggestionsOpen]);
 
   return (
     <header className="h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 sm:gap-4 transition-colors relative z-40">
       
       {/* Search Bar with Autocomplete Dropdown */}
-      <div className="flex-1 max-w-xs sm:max-w-sm md:max-w-md relative transition-all duration-300 focus-within:max-w-xl group min-w-0">
+      <div
+        className="flex-1 max-w-xs sm:max-w-sm md:max-w-md relative transition-all duration-300 focus-within:max-w-xl group min-w-0"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false);
+        }}
+      >
         <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 group-focus-within:text-indigo-600 dark:group-focus-within:text-indigo-400 transition-colors pointer-events-none" />
         <input
+          aria-label="Tìm khách hàng"
           ref={searchInputRef}
           type="text"
           value={localQuery}
-          onChange={(e) => setLocalQuery(e.target.value)}
+          onFocus={() => setSuggestionsOpen(true)}
+          onChange={(e) => {
+            setLocalQuery(e.target.value);
+            setSuggestionsOpen(true);
+            if (!e.target.value) onSearchChange('');
+          }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') {
-              onSearchChange(localQuery);
+              submitSearch();
             } else if (e.key === 'Escape') {
               setLocalQuery('');
               onSearchChange('');
@@ -128,8 +148,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
         {/* Global Search Dropdown Results with Animate UI Spring Entrance */}
         <AnimatePresence>
-          {activeTab !== 'customers' && localQuery.trim() !== '' && (
+          {suggestionsOpen && activeTab !== 'customers' && localQuery.trim() !== '' && (
             <motion.div 
+              onMouseDown={(event) => event.preventDefault()}
               initial={{ opacity: 0, y: -6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -146,6 +167,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                     key={c.id}
                     onClick={() => {
                       onSelectCustomer(c);
+                      setSuggestionsOpen(false);
                       setLocalQuery('');
                       onSearchChange('');
                     }}
@@ -167,9 +189,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
               
               {searchResults.length > 0 && (
                 <button
-                  onClick={() => {
-                    onSearchChange(localQuery);
-                  }}
+                  onClick={submitSearch}
                   className="w-full p-2.5 text-xs text-center font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
                 >
                   Nhấn Enter để mở danh sách chi tiết

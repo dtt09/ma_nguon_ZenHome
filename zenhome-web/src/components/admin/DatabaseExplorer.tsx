@@ -18,6 +18,42 @@ interface DatabaseExplorerProps {
   documents: RealDatabaseDoc[];
 }
 
+function CopyJsonButton({ doc }: { doc?: RealDatabaseDoc }) {
+  const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'error'>('idle');
+
+  useEffect(() => {
+    if (status !== 'copied' && status !== 'error') return;
+    const timeout = window.setTimeout(() => setStatus('idle'), 2500);
+    return () => window.clearTimeout(timeout);
+  }, [status]);
+
+  const handleCopy = async () => {
+    if (!doc || status === 'pending') return;
+    setStatus('pending');
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(doc.data, null, 2));
+      setStatus('copied');
+    } catch {
+      setStatus('error');
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      disabled={!doc || status === 'pending'}
+      className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+      title="Sao chép JSON"
+    >
+      {status === 'copied' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+      <span aria-live="polite">
+        {status === 'copied' ? 'Đã chép' : status === 'error' ? 'Không thể sao chép' : status === 'pending' ? 'Đang chép…' : 'Sao chép'}
+      </span>
+    </button>
+  );
+}
+
 export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
   documents
 }) => {
@@ -25,7 +61,6 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
   const [selectedCollection, setSelectedCollection] = useState<string>(collectionNames[0] || 'users');
   const [selectedDocPath, setSelectedDocPath] = useState<string>('');
   const [searchDoc, setSearchDoc] = useState('');
-  const [copied, setCopied] = useState(false);
 
   // Sync selected collection when collections change
   useEffect(() => {
@@ -34,27 +69,11 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
     }
   }, [collectionNames, selectedCollection]);
 
-  // Sync selected doc path when collection changes
-  useEffect(() => {
-    const firstInCol = documents.find(d => d.collection === selectedCollection);
-    if (firstInCol && (!selectedDocPath || !documents.some(d => d.path === selectedDocPath))) {
-      setSelectedDocPath(firstInCol.path);
-    }
-  }, [selectedCollection, documents, selectedDocPath]);
-
-  const docsInCollection = documents.filter(d => 
-    d.collection === selectedCollection &&
-    (searchDoc === '' || d.id.toLowerCase().includes(searchDoc.toLowerCase()))
+  const query = searchDoc.trim().toLowerCase();
+  const docsInCollection = documents.filter(d =>
+    d.collection === selectedCollection && d.id.toLowerCase().includes(query)
   );
-
-  const activeDoc = documents.find(d => d.path === selectedDocPath) || docsInCollection[0];
-
-  const handleCopyJson = () => {
-    if (!activeDoc) return;
-    navigator.clipboard.writeText(JSON.stringify(activeDoc.data, null, 2));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const activeDoc = docsInCollection.find(d => d.path === selectedDocPath) ?? docsInCollection[0];
 
   return (
     <div className="space-y-4">
@@ -98,8 +117,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
                     key={col}
                     onClick={() => {
                       setSelectedCollection(col);
-                      const firstInCol = documents.find(d => d.collection === col);
-                      if (firstInCol) setSelectedDocPath(firstInCol.path);
+                      setSelectedDocPath('');
+                      setSearchDoc('');
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                       isSelected
@@ -140,6 +159,7 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Lọc Document ID"
               value={searchDoc}
               onChange={(e) => setSearchDoc(e.target.value)}
               placeholder="Lọc Document ID..."
@@ -192,18 +212,11 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
                   Document Path
                 </div>
                 <div className="text-xs font-mono font-bold text-indigo-700 dark:text-indigo-400 truncate">
-                  /{activeDoc?.path || 'chưa chọn document'}
+                  {activeDoc ? `/${activeDoc.path}` : 'Chưa chọn tài liệu'}
                 </div>
               </div>
 
-              <button
-                onClick={handleCopyJson}
-                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0"
-                title="Sao chép JSON"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Đã chép' : 'Copy'}</span>
-              </button>
+              <CopyJsonButton key={activeDoc?.path} doc={activeDoc} />
             </div>
 
             <div className="w-full max-w-full rounded-xl bg-slate-50 dark:bg-slate-950 p-4 font-mono text-xs text-indigo-600 dark:text-indigo-300 overflow-x-auto max-h-[420px] border border-slate-200 dark:border-slate-800 scrollbar-thin">
@@ -212,8 +225,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
           </div>
 
           <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between font-mono gap-2">
-            <span className="truncate">Cập nhật: {activeDoc?.updatedAt}</span>
-            <span className="shrink-0">{activeDoc?.sizeBytes} bytes</span>
+            <span className="truncate">Cập nhật: {activeDoc?.updatedAt ?? '—'}</span>
+            <span className="shrink-0">{activeDoc ? `${activeDoc.sizeBytes} bytes` : '—'}</span>
           </div>
         </div>
 

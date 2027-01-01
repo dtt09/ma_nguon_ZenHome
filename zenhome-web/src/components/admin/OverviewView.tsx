@@ -192,10 +192,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </div>
           </div>
           <div className="text-3xl sm:text-4xl font-extrabold font-mono text-indigo-600 dark:text-indigo-400 tracking-tight">
-            {stats.latestAppVersion || 'v1.8.0'}
+            {stats.latestAppVersion || '—'}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono flex items-center justify-between">
-            <span>Build {stats.latestBuildNumber || 185}</span>
+            <span>Build {stats.latestBuildNumber ?? '—'}</span>
             <span className="text-indigo-600 dark:text-indigo-400 underline underline-offset-2 font-semibold">Cài đặt ↗</span>
           </div>
         </motion.div>
@@ -319,7 +319,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         {c.devices.length} rơ-le
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                        {c.sessions.length} thiết bị ({c.sessions[0]?.appVersion ? `v${c.sessions[0].appVersion}` : (stats.latestAppVersion || 'v1.8.0')})
+                        {c.sessions.length} thiết bị ({c.sessions[0]?.appVersion ? `v${c.sessions[0].appVersion}` : 'chưa rõ phiên bản'})
                       </div>
                     </div>
 

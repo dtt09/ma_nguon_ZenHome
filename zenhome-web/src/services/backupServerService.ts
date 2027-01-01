@@ -362,18 +362,42 @@ export async function fetchBackupRecords(): Promise<BackupRecord[]> {
   }
 }
 
-export async function fetchAppVersionInfo(): Promise<any> {
-  try {
-    const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.data || null;
-  } catch (e) {
-    return null;
-  }
+export interface AppVersionForm {
+  latestVersion: string;
+  latestBuildNumber: number;
+  releaseNotesVi: string;
+  downloadUrl: string;
+  directApkUrl: string;
+  isForceUpdate: boolean;
+  publishedAt: string;
+  revision: string;
 }
 
-export async function updateAppVersionInfo(payload: any): Promise<{ success: boolean; message: string; data?: any }> {
+export async function fetchAppVersionInfo(signal?: AbortSignal): Promise<AppVersionForm> {
+  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, { signal, cache: 'no-store' });
+  if (!res.ok) throw new Error(`Không thể tải phiên bản hiện tại (HTTP ${res.status}).`);
+  const { success, data, revision } = await res.json();
+  const build = Number(data?.latestBuildNumber);
+  if (success !== true || typeof revision !== 'string' || !revision ||
+      typeof data?.latestVersion !== 'string' || !data.latestVersion.trim() ||
+      !Number.isSafeInteger(build) || build <= 0) {
+    throw new Error('Dữ liệu phiên bản không hợp lệ. Hãy kiểm tra phiên bản máy chủ.');
+  }
+  return {
+    latestVersion: data.latestVersion,
+    latestBuildNumber: build,
+    releaseNotesVi: data.releaseNotesVi ?? '',
+    downloadUrl: data.downloadUrl ?? '',
+    directApkUrl: data.directApkUrl ?? '',
+    isForceUpdate: data.isForceUpdate === true,
+    publishedAt: revision === 'new' ? '' : data.publishedAt ?? '',
+    revision,
+  };
+}
+
+export async function updateAppVersionInfo(form: AppVersionForm): Promise<void> {
+  const { latestVersion, latestBuildNumber, releaseNotesVi, downloadUrl, directApkUrl, isForceUpdate, revision } = form;
+  const payload = { latestVersion, latestBuildNumber, releaseNotesVi, downloadUrl, directApkUrl, isForceUpdate, revision };
   const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, {
     method: 'POST',
     headers: {
@@ -383,12 +407,10 @@ export async function updateAppVersionInfo(payload: any): Promise<{ success: boo
     body: JSON.stringify(payload),
   });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Lỗi cập nhật phiên bản (HTTP ${res.status}): ${errText}`);
+  const result = await res.json().catch(() => null);
+  if (!res.ok || result?.success !== true) {
+    throw new Error(result?.message || `Không xác nhận được việc lưu phiên bản (HTTP ${res.status}).`);
   }
-
-  return await res.json();
 }
 
 export async function downloadBackupFile(backupId: string): Promise<void> {

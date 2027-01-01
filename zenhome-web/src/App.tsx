@@ -20,7 +20,7 @@ import { AdminLoginView } from './components/admin/AdminLoginView';
 import { getTabFromPath, getPathForTab, navigateToTab } from './utils/routes';
 import { getAdminSecret, DEFAULT_SERVER_URL } from './services/backupServerService';
 import { useSystemAlerts } from './hooks/useSystemAlerts';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, Info, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export const App: React.FC = () => {
@@ -30,19 +30,20 @@ export const App: React.FC = () => {
   });
 
   // ZH-HIGH-16 & ZH-MED-19: Thu hồi phiên ở phía máy chủ và đồng bộ đa tab tức thì
-  const handleLogout = async (notifySiblings = true) => {
+  const [notice, setNotice] = useState('');
+  const handleLogout = () => {
     const adminKey = getAdminSecret();
     if (adminKey) {
-      try {
-        await fetch(`${DEFAULT_SERVER_URL}/api/v1/auth/logout`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${adminKey}`,
-            'x-api-key': adminKey,
-          },
-        }).catch(() => {});
-      } catch (_) {}
+      // Lock the UI immediately, even while the server is unreachable.
+      void fetch(`${DEFAULT_SERVER_URL}/api/v1/auth/logout`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminKey}`,
+          'x-api-key': adminKey,
+        },
+      }).catch(() => {});
     }
     sessionStorage.removeItem('zenhome_admin_key');
     sessionStorage.removeItem('zenhome_auth_method');
@@ -56,7 +57,7 @@ export const App: React.FC = () => {
     } catch (_) {}
 
     // ZH-MED-19: Bắn tín hiệu qua BroadcastChannel cho các tab cùng origin
-    if (notifySiblings && typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       try {
         const bc = new BroadcastChannel('zenhome_auth_channel');
         bc.postMessage({ type: 'LOGOUT', timestamp: Date.now() });
@@ -79,7 +80,7 @@ export const App: React.FC = () => {
             sessionStorage.removeItem('zenhome_auth_method');
             sessionStorage.removeItem('zenhome_passkey_name');
             setIsAuthenticated(false);
-            showToast('🔒 Phiên quản trị đã kết thúc từ một tab khác.');
+            setNotice('🔒 Phiên quản trị đã kết thúc từ một tab khác.');
           }
         };
       } catch (_) {}
@@ -91,7 +92,7 @@ export const App: React.FC = () => {
         sessionStorage.removeItem('zenhome_auth_method');
         sessionStorage.removeItem('zenhome_passkey_name');
         setIsAuthenticated(false);
-        showToast('🔒 Phiên quản trị đã kết thúc từ một tab khác.');
+        setNotice('🔒 Phiên quản trị đã kết thúc từ một tab khác.');
       }
     };
 
@@ -112,7 +113,7 @@ export const App: React.FC = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         handleLogout();
-        showToast('🔒 Bảng điều khiển đã tự động khóa do không hoạt động trong 15 phút.');
+        setNotice('🔒 Bảng điều khiển đã tự động khóa do không hoạt động trong 15 phút.');
       }, INACTIVITY_TIMEOUT);
     };
     const events = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
@@ -124,6 +125,23 @@ export const App: React.FC = () => {
     };
   }, [isAuthenticated]);
 
+  if (!isAuthenticated) {
+    return (
+      <>
+        <AdminLoginView onLoginSuccess={() => {
+          setNotice('');
+          setIsAuthenticated(true);
+        }} />
+        {notice && <p role="status" className="fixed bottom-4 inset-x-4 text-center text-sm text-white">{notice}</p>}
+      </>
+    );
+  }
+
+  return <AdminDashboard handleLogout={handleLogout} />;
+};
+
+// Keep data, subscriptions, open dialogs and pending UI callbacks local to this login.
+const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
   // Theme
   const [isDark, setIsDark] = useState<boolean>(() => {
     const saved = localStorage.getItem('zenhome_admin_theme');
@@ -135,8 +153,6 @@ export const App: React.FC = () => {
     return getTabFromPath(window.location.pathname, window.location.hash);
   });
 
-  // Search query
-  
   // Đồng bộ hóa URL Browser và Tab hiển thị (HTML5 History API)
   const handleTabSelect = (tab: AdminTab) => {
     setActiveTab(tab);
@@ -180,11 +196,12 @@ export const App: React.FC = () => {
   // Passkey FIDO2 Management Modal
   const [showPasskeyModal, setShowPasskeyModal] = useState<boolean>(false);
 
+  const toastTimer = React.useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3200);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMessage(null), 3200);
   };
 
   // Real-time Firebase data hook with Continuous Updates
@@ -210,8 +227,8 @@ export const App: React.FC = () => {
     toggleCrashResolved,
     deleteCrashLog,
     sendTestCrash,
-    markCustomerDeleted
-  } = useFirebaseRealtimeData(isAuthenticated);
+    batchResolve,
+  } = useFirebaseRealtimeData();
 
   // Sync theme
   useEffect(() => {
@@ -236,14 +253,12 @@ export const App: React.FC = () => {
     }
   }, [customers]);
 
-  // Handle Deletion Finished
-  const handleCustomerDeleted = (customerId: string, auditLog: string) => {
-    markCustomerDeleted(customerId);
+  const handleDeleteRequest = (customerId: string, transactionId: string) => {
     setCustomerToDelete(null);
-    if (selectedCustomer?.id === customerId) {
-      setSelectedCustomer(null);
-    }
-    showToast(`Đã hoàn tất quy trình xóa tài khoản ${customerId}! ${auditLog}`);
+    if (selectedCustomer?.id === customerId) setSelectedCustomer(null);
+    // Acceptance only queues work. Leave all rows visible until the server confirms removal.
+    showToast(`Máy chủ đã nhận yêu cầu xóa ${customerId} (mã ${transactionId}). Đang chờ xử lý.`);
+    void triggerManualSync();
   };
 
   // P3: Real-Time Hardware Anomaly Ingestion & WebSocket Alert Stream
@@ -253,19 +268,7 @@ export const App: React.FC = () => {
     isSocketConnected,
     dismissAlert,
     clearAllAlerts,
-  } = useSystemAlerts(isAuthenticated);
-
-  // Cổng bảo vệ xác thực: Nếu chưa đăng nhập, hiển thị màn hình Đăng nhập
-  if (!isAuthenticated) {
-    return (
-      <AdminLoginView 
-        onLoginSuccess={() => {
-          setIsAuthenticated(true);
-          showToast('Xác thực Quản trị viên thành công! Chào mừng quay trở lại.');
-        }} 
-      />
-    );
-  }
+  } = useSystemAlerts();
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased font-sans transition-colors">
@@ -290,6 +293,7 @@ export const App: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={(q) => {
             setSearchQuery(q);
+            if (q && activeTab !== 'customers') handleTabSelect('customers');
           }}
           isDark={isDark}
           onToggleTheme={() => setIsDark(!isDark)}
@@ -364,7 +368,7 @@ export const App: React.FC = () => {
                 onSelectCustomer={(c) => setSelectedCustomer(c)}
                 onDeleteCustomer={(c) => setCustomerToDelete(c)}
                 searchQuery={searchQuery}
-                isLoading={isLoading}
+                isLoading={isLoading && syncCount === 0}
               />
             )}
 
@@ -386,6 +390,7 @@ export const App: React.FC = () => {
                 onToggleResolved={toggleCrashResolved}
                 onDeleteCrash={deleteCrashLog}
                 onSendTestCrash={sendTestCrash}
+                onBatchResolve={batchResolve}
                 onShowToast={showToast}
               />
             )}
@@ -420,27 +425,35 @@ export const App: React.FC = () => {
       </div>
 
       {/* Real Customer Detail Drawer Modal */}
-      <CustomerDetailModal
-        customer={selectedCustomer}
-        onClose={() => setSelectedCustomer(null)}
-        onRequestDelete={(c) => {
-          setSelectedCustomer(null);
-          setCustomerToDelete(c);
-        }}
-      />
+      {selectedCustomer && (
+        <CustomerDetailModal
+          key={selectedCustomer.id}
+          customer={selectedCustomer}
+          onClose={() => setSelectedCustomer(null)}
+          onRequestDelete={(c) => {
+            setSelectedCustomer(null);
+            setCustomerToDelete(c);
+          }}
+        />
+      )}
 
-      {/* Delete Customer GDPR Modal */}
-      <DeleteCustomerModal
-        customer={customerToDelete}
-        onClose={() => setCustomerToDelete(null)}
-        onCustomerDeleted={handleCustomerDeleted}
-      />
+      {customerToDelete && (
+        <DeleteCustomerModal
+          key={customerToDelete.id}
+          customer={customerToDelete}
+          onClose={() => setCustomerToDelete(null)}
+          onRequestAccepted={handleDeleteRequest}
+        />
+      )}
 
       {/* App Version OTA Publisher Modal */}
       <AppVersionModal
         isOpen={showVersionModal}
         onClose={() => setShowVersionModal(false)}
-        onSuccessNotification={(msg) => showToast(msg)}
+        onSuccessNotification={(msg) => {
+          showToast(msg);
+          void triggerManualSync();
+        }}
       />
 
       {/* ESP32 Firmware OTA Publisher Modal */}
@@ -468,8 +481,8 @@ export const App: React.FC = () => {
             transition={{ type: "spring", stiffness: 450, damping: 30 }}
             className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-2xl text-xs sm:text-sm font-semibold max-w-md"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span className="flex-1">{toastMessage}</span>
+            <Info className="w-4 h-4 text-indigo-500 shrink-0" />
+            <span role="status" className="flex-1">{toastMessage}</span>
             <button onClick={() => setToastMessage(null)} className="ml-1 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
               <X className="w-3.5 h-3.5" />
             </button>

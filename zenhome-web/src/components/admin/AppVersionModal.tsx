@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Layers
 } from 'lucide-react';
-import { fetchAppVersionInfo, updateAppVersionInfo } from '../../services/backupServerService';
+import { fetchAppVersionInfo, updateAppVersionInfo, type AppVersionForm } from '../../services/backupServerService';
 
 interface AppVersionModalProps {
   isOpen: boolean;
@@ -19,89 +19,42 @@ interface AppVersionModalProps {
   onSuccessNotification?: (msg: string) => void;
 }
 
-export const AppVersionModal: React.FC<AppVersionModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccessNotification
-}) => {
-  const [loading, setLoading] = useState(false);
+export const AppVersionModal: React.FC<AppVersionModalProps> = (props) =>
+  props.isOpen ? <AppVersionEditor {...props} /> : null;
+
+const AppVersionEditor: React.FC<AppVersionModalProps> = ({ onClose, onSuccessNotification }) => {
+  const [attempt, setAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [formData, setFormData] = useState({
-    latestVersion: '1.8.13',
-    latestBuildNumber: 200,
-    minVersion: '1.3.0',
-    minBuildNumber: 10,
-    titleVi: 'Bản Cập Nhật ZenHome Mới',
-    titleEn: 'New ZenHome Update',
-    releaseNotesVi: '• Đồng bộ dữ liệu Cloud Firestore thời gian thực 100%\n• Tăng tốc đăng nhập mượt mà, loại bỏ độ trễ sau khi hoàn tất\n• Tích hợp cơ chế kiểm tra và cập nhật phiên bản OTA\n• Nâng cấp giao diện RESTful API & Swagger UI Dark Mode',
-    releaseNotesEn: '• 100% Realtime Firestore synchronization\n• Superfast login flow without delay\n• In-app OTA version update checker\n• Revamped RESTful API & Swagger UI',
-    downloadUrl: 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest',
-    directApkUrl: typeof window !== 'undefined'
-      ? `${window.location.origin}/public/downloads/zenhome-app-release.apk`
-      : '/public/downloads/zenhome-app-release.apk',
-    isForceUpdate: false,
-    publishedAt: '',
-  });
-
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchAppVersionInfo();
-      if (data) {
-        setFormData({
-          latestVersion: data.latestVersion || '1.8.13',
-          latestBuildNumber: Number(data.latestBuildNumber) || 200,
-          minVersion: data.minVersion || '1.3.0',
-          minBuildNumber: Number(data.minBuildNumber) || 10,
-          titleVi: data.titleVi || 'Bản Cập Nhật ZenHome Mới',
-          titleEn: data.titleEn || 'New ZenHome Update',
-          releaseNotesVi: data.releaseNotesVi || '',
-          releaseNotesEn: data.releaseNotesEn || '',
-          downloadUrl: data.downloadUrl || 'https://github.com/dtt09/ma_nguon_ZenHome/releases/latest',
-          directApkUrl: data.directApkUrl || '/public/downloads/zenhome-app-release.apk',
-          isForceUpdate: Boolean(data.isForceUpdate),
-          publishedAt: data.publishedAt || '',
-        });
-      }
-    } catch (err: any) {
-      setError(err.message || 'Không thể tải thông tin phiên bản hiện tại.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [formData, setFormData] = useState<AppVersionForm | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      loadData();
-    }
-  }, [isOpen]);
+    const controller = new AbortController();
+    setFormData(null);
+    setError(null);
+    fetchAppVersionInfo(controller.signal).then(data => {
+      if (!controller.signal.aborted) setFormData(data);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err.message || 'Không thể tải thông tin phiên bản hiện tại.');
+    });
+    return () => controller.abort();
+  }, [attempt]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData || submitting) return;
     setSubmitting(true);
     setError(null);
-
     try {
-      const res = await updateAppVersionInfo(formData);
-      if (res.success) {
-        if (onSuccessNotification) {
-          onSuccessNotification(`Đã phát hành bản cập nhật v${formData.latestVersion} (Build ${formData.latestBuildNumber}) thành công!`);
-        }
-        onClose();
-      } else {
-        setError(res.message || 'Đẩy phiên bản thất bại.');
-      }
+      await updateAppVersionInfo(formData);
+      onSuccessNotification?.(`Đã lưu bản cập nhật v${formData.latestVersion} (Build ${formData.latestBuildNumber}).`);
+      onClose();
     } catch (err: any) {
-      setError(err.message || 'Lỗi khi kết nối đến máy chủ.');
+      setError(err.message || 'Không xác nhận được việc lưu phiên bản. Hãy tải lại để kiểm tra.');
     } finally {
       setSubmitting(false);
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -119,16 +72,18 @@ export const AppVersionModal: React.FC<AppVersionModalProps> = ({
               <h3 className="font-extrabold text-lg flex items-center gap-2">
                 Phát Hành Cập Nhật Ứng Dụng (App OTA)
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-400/30">
-                  v{formData.latestVersion}
+                  {formData ? `v${formData.latestVersion}` : '—'}
                 </span>
               </h3>
               <p className="text-xs text-indigo-200/80">
-                Tự động gửi thông báo cập nhật tới mọi thiết bị di động đã cài App ZenHome
+                Máy chủ sẽ gửi thông báo sau khi lưu phiên bản.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            disabled={submitting}
+            aria-label="Đóng"
             className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -138,19 +93,24 @@ export const AppVersionModal: React.FC<AppVersionModalProps> = ({
         {/* Content Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 custom-scrollbar">
           {error && (
-            <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2.5">
+            <div role="alert" className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
+              <button type="button" className="ml-auto shrink-0 underline" onClick={() => setAttempt(value => value + 1)}>Tải lại</button>
             </div>
           )}
+          {!formData && !error && <p role="status" className="text-sm">Đang tải phiên bản hiện tại…</p>}
+          {formData && (
+          <fieldset disabled={submitting} className="space-y-5 min-w-0">
 
           {/* Quick Notice */}
           <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/40 text-xs text-indigo-900 dark:text-indigo-200 space-y-1">
             <div className="font-bold flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300">
-              <Sparkles className="w-4 h-4" /> Cơ chế hoạt động:
+              <Sparkles className="w-4 h-4" /> {formData.revision === 'new' ? 'Chưa có bản phát hành' : 'Trước khi phát hành'}
             </div>
             <p>
-              Khi bạn bấm <strong>"Phát Hành Bản Cập Nhật"</strong>, thông tin sẽ được ghi vào <strong>Cloud Firestore</strong> và bộ nhớ đệm API. App di động khi mở lên sẽ so sánh Build Number, nếu máy người dùng nhỏ hơn Build Number mới sẽ hiện ngay popup thông báo nâng cấp.
+              {formData.revision === 'new' && 'Các giá trị ban đầu là mẫu. '}
+              Hãy kiểm tra mã build và đường dẫn tải xuống. Sau khi lưu, máy chủ sẽ bắt đầu gửi thông báo cập nhật.
             </p>
           </div>
 
@@ -177,6 +137,8 @@ export const AppVersionModal: React.FC<AppVersionModalProps> = ({
               </label>
               <input
                 type="number"
+                min={1}
+                step={1}
                 value={formData.latestBuildNumber}
                 onChange={(e) => setFormData({ ...formData, latestBuildNumber: Number(e.target.value) })}
                 placeholder="Ví dụ: 140"
@@ -274,7 +236,7 @@ export const AppVersionModal: React.FC<AppVersionModalProps> = ({
 
               <button
                 type="submit"
-                disabled={submitting || loading}
+                disabled={submitting}
                 className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-lg shadow-indigo-600/30 flex items-center gap-2 transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
@@ -291,6 +253,8 @@ export const AppVersionModal: React.FC<AppVersionModalProps> = ({
               </button>
             </div>
           </div>
+          </fieldset>
+          )}
         </form>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { formatFirestoreTimestamp } from '../services/firebaseService';
+import { writeDashboard } from '../services/dashboardActions';
 import { getAdminSecret } from '../services/backupServerService';
 import { 
   RealCustomerUser, 
@@ -22,14 +23,12 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     totalCrashes: 0,
     totalReports: 0,
     onlineEspCount: 0,
-    latestAppVersion: 'v1.8.13',
-    latestBuildNumber: 200,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
-  const [pingMs, setPingMs] = useState<number>(24);
+  const [pingMs, setPingMs] = useState<number>(0);
   const [syncCount, setSyncCount] = useState<number>(0);
   const [isLiveStreaming, setIsLiveStreaming] = useState<boolean>(true);
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<number>(30); // 30s safe heartbeat interval
@@ -43,6 +42,7 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
       isMountedRef.current = false;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
     };
   }, []);
@@ -56,10 +56,10 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
       return;
     }
 
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    // A polling tick must not keep cancelling slow reads. Manual refresh supersedes them.
+    if (!isForced && abortControllerRef.current) return;
+    abortControllerRef.current?.abort();
+    setIsLoading(true);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -111,27 +111,30 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
             updatedAt: formatFirestoreTimestamp(d.updatedAt),
           }));
 
-          if (!isMountedRef.current) return;
+          if (!isMountedRef.current || controller.signal.aborted) return;
           setCustomers(sanitizedCustomers);
           setCrashLogs(sanitizedCrashLogs);
           setBugReports(sanitizedBugReports);
           setDatabaseDocs(sanitizedDatabaseDocs);
           if (json.stats) setStats(json.stats);
 
-          setPingMs(Math.max(12, Date.now() - startTime));
+          setPingMs(Date.now() - startTime);
           setSecondsAgo(0);
           setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
           setSyncCount(prev => prev + 1);
-          setIsLoading(false);
           setError(null);
           return;
         }
       }
       throw new Error('Máy chủ từ chối yêu cầu đồng bộ (' + res.status + ').');
     } catch (err: any) {
-      if (err.name === 'AbortError' || !isMountedRef.current) return;
+      if (controller.signal.aborted || !isMountedRef.current) return;
       setError(err.message || 'Không thể kết nối đến máy chủ quản trị.');
-      setIsLoading(false);
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        if (isMountedRef.current) setIsLoading(false);
+      }
     }
   }, [enabled]);
 
@@ -176,21 +179,26 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     return () => clearInterval(ticker);
   }, []);
 
-  const mutate = async (path: string, method: string, body?: object) => {
-    const res = await fetch('/api/v1/system/' + path, { method,
-      headers: { Authorization: 'Bearer ' + getAdminSecret(), 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body) });
-    if (!res.ok) throw new Error('Thao tác quản trị thất bại (' + res.status + ').');
-    await performFullSync(true);
-  };
+  const mutate = (path: string, method: 'PATCH' | 'POST' | 'DELETE', body?: object) =>
+    writeDashboard(getAdminSecret(), () => performFullSync(true), path, method, body);
 
-  const updateReportStatus = (id: string, status: 'open' | 'investigating' | 'resolved') =>
-    mutate('bug-reports/' + encodeURIComponent(id), 'PATCH', { status });
-  const deleteReport = (id: string) => mutate('bug-reports/' + encodeURIComponent(id), 'DELETE');
-  const toggleCrashResolved = (id: string, current: boolean, path?: string) =>
-    mutate('crash-logs/' + encodeURIComponent(id) + '/resolve', 'PATCH', { isResolved: !current, path });
-  const deleteCrashLog = (id: string, path?: string) => mutate('crash-logs/' + encodeURIComponent(id), 'DELETE', { path });
-  const sendTestCrash = () => mutate('crash-logs/test', 'POST');
+  const updateReportStatus = async (id: string, status: RealBugReport['status']) => {
+    await mutate('bug-reports/' + encodeURIComponent(id), 'PATCH', { status });
+  };
+  const deleteReport = async (id: string) => {
+    await mutate('bug-reports/' + encodeURIComponent(id), 'DELETE');
+  };
+  const toggleCrashResolved = async (id: string, current: boolean, path?: string) => {
+    await mutate('crash-logs/' + encodeURIComponent(id) + '/resolve', 'PATCH', { isResolved: !current, path });
+  };
+  const deleteCrashLog = async (id: string, path?: string) => {
+    await mutate('crash-logs/' + encodeURIComponent(id), 'DELETE', { path });
+  };
+  const sendTestCrash = async () => { await mutate('crash-logs/test', 'POST'); };
+  const batchResolve = async (filterType: 'socket' | 'all') => {
+    const data = await mutate('batch-resolve-crashes', 'POST', { action: 'resolve', filterType });
+    return data.message || 'Đã cập nhật trạng thái sự cố.';
+  };
 
   return {
     customers,
@@ -214,9 +222,6 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     toggleCrashResolved,
     deleteCrashLog,
     sendTestCrash,
-    markCustomerDeleted: (userId: string) => {
-      setCustomers(prev => prev.filter(c => c.id !== userId));
-      setDatabaseDocs(prev => prev.filter(d => !d.path.startsWith(`users/${userId}`)));
-    },
+    batchResolve,
   };
 }

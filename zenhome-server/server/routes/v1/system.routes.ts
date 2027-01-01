@@ -4,8 +4,11 @@ import { cleanJunkAccounts, sendCommandWithRetry } from '../../zenhomeWorker';
 import { getCurrentServerConfig, syncServerConfigToFirestore } from '../../core/networkSync';
 import { db, FieldValue } from '../../core/firebase';
 import { sendAppVersionUpdateFCM } from '../../core/notifications';
+import { AppVersionError, appVersionRevision, saveAppVersion } from '../../core/appVersion';
 import { requireAdminAuth, requireAuth, authenticateToken, requireRole } from '../../middlewares/auth';
 import { diagnoseCrashWithAi } from '../../core/aiDiagnostics';
+import { createDashboardCache } from '../../core/dashboardCache';
+import { applyCrashBatch } from '../../core/crashBatch';
 
 export const systemRouter = Router();
 
@@ -194,7 +197,7 @@ systemRouter.post('/action', requireAdminAuth, async (req: Request, res: Respons
 // ==========================================
 // QUẢN LÝ CẬP NHẬT PHIÊN BẢN ỨNG DỤNG DI ĐỘNG (APP VERSION OTA)
 // ==========================================
-let appVersionData = {
+const appVersionData = {
   latestVersion: "1.9.0",
   latestBuildNumber: 210,
   minVersion: "1.8.0",
@@ -213,19 +216,14 @@ let appVersionData = {
  * @route   GET /api/v1/system/app-version
  * @desc    Lấy thông tin phiên bản ứng dụng di động mới nhất
  */
-systemRouter.get('/app-version', async (req: Request, res: Response) => {
+systemRouter.get('/app-version', async (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
   try {
-    if (db) {
-      const snap = await db.collection('system_config').doc('app_version').get();
-      if (snap.exists && snap.data()) {
-        return res.json({ success: true, data: snap.data() });
-      }
-    }
-  } catch (e) {
-    // fallback to in-memory appVersionData
+    const snap = await db.collection('system_config').doc('app_version').get();
+    return res.json({ success: true, data: snap.data() ?? appVersionData, revision: appVersionRevision(snap) });
+  } catch {
+    return res.status(503).json({ success: false, message: 'Không thể đọc phiên bản hiện tại từ Firestore.' });
   }
-
-  res.json({ success: true, data: appVersionData });
 });
 
 /**
@@ -233,52 +231,21 @@ systemRouter.get('/app-version', async (req: Request, res: Response) => {
  * @desc    Cập nhật và phát hành phiên bản mới từ Web Admin (Yêu cầu Admin Auth)
  */
 systemRouter.post('/app-version', requireAdminAuth, async (req: Request, res: Response) => {
-  const { 
-    latestVersion, 
-    latestBuildNumber, 
-    minVersion, 
-    minBuildNumber, 
-    titleVi, 
-    titleEn, 
-    releaseNotesVi, 
-    releaseNotesEn, 
-    downloadUrl, 
-    directApkUrl, 
-    isForceUpdate 
-  } = req.body;
-
-  if (latestVersion) appVersionData.latestVersion = latestVersion;
-  if (latestBuildNumber) appVersionData.latestBuildNumber = Number(latestBuildNumber);
-  if (minVersion) appVersionData.minVersion = minVersion;
-  if (minBuildNumber) appVersionData.minBuildNumber = Number(minBuildNumber);
-  if (titleVi) appVersionData.titleVi = titleVi;
-  if (titleEn) appVersionData.titleEn = titleEn;
-  if (releaseNotesVi) appVersionData.releaseNotesVi = releaseNotesVi;
-  if (releaseNotesEn) appVersionData.releaseNotesEn = releaseNotesEn;
-  if (downloadUrl) appVersionData.downloadUrl = downloadUrl;
-  if (directApkUrl !== undefined) appVersionData.directApkUrl = directApkUrl;
-  if (isForceUpdate !== undefined) appVersionData.isForceUpdate = Boolean(isForceUpdate);
-  appVersionData.publishedAt = new Date().toISOString();
-
+  let saved;
   try {
-    if (db) {
-      await db.collection('system_config').doc('app_version').set(appVersionData, { merge: true });
+    saved = await saveAppVersion(db, appVersionData, req.body);
+  } catch (error) {
+    if (error instanceof AppVersionError) {
+      return res.status(error.status).json({ success: false, message: error.message });
     }
-    invalidateDashboardCache();
-
-    if (sendAppVersionUpdateFCM) {
-      // Gửi ngầm thông báo FCM đa ngôn ngữ để không chặn response
-      sendAppVersionUpdateFCM(appVersionData).catch((err: any) => {
-        console.error('[FCM ERROR]', err);
-      });
-    }
-
-  } catch (e) {
-    // ignored
+    return res.status(503).json({ success: false, message: 'Không xác nhận được việc lưu phiên bản. Hãy tải lại để kiểm tra.' });
   }
 
-  addLog('[SYSTEM]', `Đã phát hành bản cập nhật v${appVersionData.latestVersion} (Build ${appVersionData.latestBuildNumber}) & kích hoạt FCM đa ngôn ngữ (VIE/ENG)`, 'info');
-  res.json({ success: true, message: 'Đã cập nhật thông tin phiên bản ứng dụng và gửi thông báo FCM (VIE/ENG) thành công.', data: appVersionData });
+  // Firestore may retry the transaction. Notify only after a successful commit.
+  invalidateDashboardCache();
+  void sendAppVersionUpdateFCM(saved).catch(error => console.error('[FCM ERROR]', error));
+  addLog('[SYSTEM]', `Đã lưu bản cập nhật v${saved.latestVersion} (Build ${saved.latestBuildNumber}).`, 'info');
+  return res.json({ success: true, message: 'Đã lưu phiên bản. Thông báo được xử lý riêng.', data: saved });
 });
 
 // ==========================================
@@ -377,6 +344,7 @@ systemRouter.post('/crash-logs', async (req: Request, res: Response) => {
       }
     }
 
+    invalidateDashboardCache();
     addLog('[CRASH-REPORT]', `⚡ Ghi nhận sự cố [${severity.toUpperCase()}]: ${errorTitle} (${deviceModel} - ${userName})`, 'error');
     res.json({ success: true, message: 'Đã lưu bản ghi sự cố thành công.', id: docId });
   } catch (e: any) {
@@ -405,17 +373,17 @@ systemRouter.patch('/crash-logs/:id/resolve', requireAdminAuth, async (req: Requ
       return res.status(400).json({ success: false, error: 'Mã định danh sự cố không hợp lệ.' });
     }
 
-    if (db) {
-      // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ update trong collection crash_logs
-      const ref = crashRef(id, req.body?.path);
-      if (!ref) return res.sendStatus(400);
-      await ref.update({
-        isResolved: Boolean(isResolved),
-        resolvedAt: new Date().toISOString(),
-        resolvedBy: req.user?.uid || 'admin',
-      });
-    }
+    if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+    // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ update trong collection crash_logs
+    const ref = crashRef(id, req.body?.path);
+    if (!ref) return res.sendStatus(400);
+    await ref.update({
+      isResolved: Boolean(isResolved),
+      resolvedAt: isResolved ? new Date().toISOString() : null,
+      resolvedBy: isResolved ? req.user?.uid || 'admin' : null,
+    });
 
+    invalidateDashboardCache();
     addLog('[CRASH-RESOLVE]', `Đã cập nhật trạng thái lỗi ${id} -> ${isResolved ? 'ĐÃ KHẮC PHỤC' : 'CHƯA XỬ LÝ'}`, 'info');
     res.json({ success: true, id, isResolved: Boolean(isResolved) });
   } catch (e: any) {
@@ -434,13 +402,13 @@ systemRouter.delete('/crash-logs/:id', requireAdminAuth, async (req: Request, re
       return res.status(400).json({ success: false, error: 'Mã định danh sự cố không hợp lệ.' });
     }
 
-    if (db) {
-      // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ xóa trong collection crash_logs
-      const ref = crashRef(id, req.body?.path);
-      if (!ref) return res.sendStatus(400);
-      await ref.delete();
-    }
+    if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+    // ZH-CRIT-01: Tuyệt đối không cho phép truyền customPath tùy tiện, chỉ xóa trong collection crash_logs
+    const ref = crashRef(id, req.body?.path);
+    if (!ref) return res.sendStatus(400);
+    await ref.delete();
 
+    invalidateDashboardCache();
     addLog('[CRASH-DELETE]', `Đã xóa bản ghi lỗi ${id}`, 'info');
     res.json({ success: true, message: `Đã xóa bản ghi ${id} thành công.` });
   } catch (e: any) {
@@ -472,11 +440,9 @@ systemRouter.post('/crash-logs/test', authenticateToken, requireRole(['admin']),
       timestamp: FieldValue ? FieldValue.serverTimestamp() : new Date(),
     };
 
-    let docId = `test_${Date.now()}`;
-    if (db) {
-      const ref = await db.collection('crash_logs').add(testCrash);
-      docId = ref.id;
-    }
+    if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+    const { id: docId } = await db.collection('crash_logs').add(testCrash);
+    invalidateDashboardCache();
 
     addLog('[CRASH-TEST]', '🧪 Đã kích hoạt bản ghi lỗi thử nghiệm thành công.', 'warn');
     res.json({ success: true, message: 'Đã tạo bản ghi kiểm thử Crashlytics thành công!', id: docId, data: testCrash });
@@ -510,17 +476,10 @@ function sanitizeTimestamp(val: any): string {
   return String(val);
 }
 
-// In-memory cache for dashboard-sync to protect Firestore quota and eliminate polling conflicts
-interface DashboardSyncCache {
-  data: any;
-  cachedAt: number;
-}
-let dashboardSyncCache: DashboardSyncCache | null = null;
-const SYNC_CACHE_TTL_MS = 4000; // 4 seconds TTL for background poll protection
-let activeSyncPromise: Promise<any> | null = null;
+const dashboardCache = createDashboardCache(fetchFullDashboardData, 4000);
 
 export function invalidateDashboardCache(): void {
-  dashboardSyncCache = null;
+  dashboardCache.invalidate();
 }
 
 /**
@@ -580,8 +539,8 @@ async function fetchFullDashboardData(): Promise<any> {
             lastLogin: sanitizeTimestamp(sData.lastLogin),
             firstSeen: sanitizeTimestamp(sData.firstSeen),
             lastAccess: sanitizeTimestamp(sData.lastAccess),
-            appVersion: sData.appVersion || '1.7.14',
-            buildNumber: sData.buildNumber || 184,
+            appVersion: sData.appVersion || undefined,
+            buildNumber: sData.buildNumber || undefined,
             raw: sData,
           });
         });
@@ -701,15 +660,18 @@ async function fetchFullDashboardData(): Promise<any> {
     } catch (_) {}
   }
 
-  let latestAppVersion = appVersionData.latestVersion;
-  let latestBuildNumber = appVersionData.latestBuildNumber;
+  let latestAppVersion: string | undefined;
+  let latestBuildNumber: number | undefined;
   try {
     if (db) {
       const verSnap = await db.collection('system_config').doc('app_version').get();
       if (verSnap.exists && verSnap.data()) {
         const vData = verSnap.data()!;
-        latestAppVersion = vData.latestVersion || latestAppVersion;
-        latestBuildNumber = Number(vData.latestBuildNumber) || latestBuildNumber;
+        if (typeof vData.latestVersion === 'string' && vData.latestVersion.trim()) {
+          latestAppVersion = 'v' + vData.latestVersion.trim().replace(/^v/i, '');
+        }
+        const build = Number(vData.latestBuildNumber);
+        if (Number.isSafeInteger(build) && build > 0) latestBuildNumber = build;
       }
     }
   } catch (_) {}
@@ -722,8 +684,8 @@ async function fetchFullDashboardData(): Promise<any> {
     totalCrashes: allCrashes.length,
     totalReports: allReports.length,
     onlineEspCount: fetchedCustomers.filter(c => c.macAddress && c.macAddress !== 'Chưa liên kết').length,
-    latestAppVersion: `v${latestAppVersion}`,
-    latestBuildNumber: latestBuildNumber,
+    latestAppVersion,
+    latestBuildNumber,
   };
 
   return {
@@ -745,34 +707,11 @@ systemRouter.get('/dashboard-sync', requireAdminAuth, async (req: Request, res: 
   const startTime = Date.now();
   const isForced = req.query.force === 'true' || req.headers['cache-control'] === 'no-cache';
 
-  // 1. Phục vụ ngay từ bộ đệm RAM nếu còn trong thời hạn TTL (tiết kiệm 100% quota Firestore & CPU)
-  if (!isForced && dashboardSyncCache && (Date.now() - dashboardSyncCache.cachedAt < SYNC_CACHE_TTL_MS)) {
-    return res.json({
-      ...dashboardSyncCache.data,
-      cached: true,
-      elapsedMs: Date.now() - startTime,
-    });
-  }
-
   try {
-    // 2. Cơ chế khử trùng lặp: Nếu đang có một yêu cầu đọc Firestore đang chạy, tái sử dụng cùng Promise
-    if (!activeSyncPromise) {
-      activeSyncPromise = fetchFullDashboardData().finally(() => {
-        activeSyncPromise = null;
-      });
-    }
-
-    const result = await activeSyncPromise;
-
-    // Cập nhật bộ đệm
-    dashboardSyncCache = {
-      data: result,
-      cachedAt: Date.now(),
-    };
-
+    const { data, cached } = await dashboardCache.read(isForced);
     res.json({
-      ...result,
-      cached: false,
+      ...data,
+      cached,
       elapsedMs: Date.now() - startTime,
     });
   } catch (err: any) {
@@ -788,9 +727,8 @@ systemRouter.patch('/bug-reports/:id', requireAdminAuth, async (req: Request, re
   try {
     const id = req.params.id as string;
     const { status = 'resolved' } = req.body;
-    if (db) {
-      await db.collection('bug_reports').doc(id).update({ status });
-    }
+    if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+    await db.collection('bug_reports').doc(id).update({ status });
     invalidateDashboardCache();
     res.json({ success: true, id, status });
   } catch (e: any) {
@@ -805,9 +743,8 @@ systemRouter.patch('/bug-reports/:id', requireAdminAuth, async (req: Request, re
 systemRouter.delete('/bug-reports/:id', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = req.params.id as string;
-    if (db) {
-      await db.collection('bug_reports').doc(id).delete();
-    }
+    if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+    await db.collection('bug_reports').doc(id).delete();
     invalidateDashboardCache();
     res.json({ success: true, message: `Đã xóa báo cáo sự cố ${id}` });
   } catch (e: any) {
@@ -843,75 +780,24 @@ systemRouter.post('/ai-diagnose', requireAdminAuth, async (req: Request, res: Re
  * @desc    Đánh dấu đã giải quyết hoặc xóa hàng loạt các lỗi đã được vá trong bản build mới
  */
 systemRouter.post('/batch-resolve-crashes', requireAdminAuth, async (req: Request, res: Response) => {
+  const { action = 'resolve', filterType } = req.body ?? {};
+  if (!['resolve', 'delete'].includes(action) || !['all', 'socket', 'mqtt'].includes(filterType)) {
+    return res.status(400).json({ success: false, error: 'Thao tác hoặc bộ lọc không hợp lệ.' });
+  }
+  if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
+
+  let modifiedCount = 0;
   try {
-    const { action = 'resolve', filterType = 'all' } = req.body;
-    let modifiedCount = 0;
-
-    if (db) {
-      // 1. Top-level crash_logs
-      const snap = await db.collection('crash_logs').get();
-      const batch = db.batch();
-      
-      for (const doc of snap.docs) {
-        const data = doc.data();
-        const title = (data.errorTitle || '').toLowerCase();
-        const msg = (data.errorMessage || '').toLowerCase();
-
-        let shouldTouch = filterType === 'all';
-        if (filterType === 'socket') {
-          shouldTouch = title.includes('socket') || msg.includes('socket') || msg.includes('network');
-        } else if (filterType === 'mqtt') {
-          shouldTouch = title.includes('mqtt') || msg.includes('mqtt');
-        }
-
-        if (shouldTouch) {
-          if (action === 'delete') {
-            batch.delete(doc.ref);
-          } else {
-            batch.update(doc.ref, { isResolved: true, resolvedAt: new Date().toISOString() });
-          }
-          modifiedCount++;
-        }
-      }
-
-      await batch.commit();
-
-      // 2. User subcollections
-      const userSnap = await db.collection('users').get();
-      for (const u of userSnap.docs) {
-        const uCrashes = await u.ref.collection('crash_logs').get();
-        if (uCrashes.docs.length > 0) {
-          const uBatch = db.batch();
-          for (const cDoc of uCrashes.docs) {
-            const data = cDoc.data();
-            const title = (data.errorTitle || '').toLowerCase();
-            const msg = (data.errorMessage || '').toLowerCase();
-
-            let shouldTouch = filterType === 'all';
-            if (filterType === 'socket') {
-              shouldTouch = title.includes('socket') || msg.includes('socket');
-            } else if (filterType === 'mqtt') {
-              shouldTouch = title.includes('mqtt') || msg.includes('mqtt');
-            }
-
-            if (shouldTouch) {
-              if (action === 'delete') {
-                uBatch.delete(cDoc.ref);
-              } else {
-                uBatch.update(cDoc.ref, { isResolved: true, resolvedAt: new Date().toISOString() });
-              }
-              modifiedCount++;
-            }
-          }
-          await uBatch.commit();
-        }
-      }
-    }
-
-    invalidateDashboardCache();
+    await applyCrashBatch(db, action, filterType, count => {
+      modifiedCount += count;
+      invalidateDashboardCache();
+    });
     addLog('[AI-CLEANUP]', `Đã ${action === 'delete' ? 'xóa' : 'đánh dấu khắc phục'} hàng loạt ${modifiedCount} bản ghi sự cố theo bộ lọc [${filterType}]`, 'info');
-    res.json({ success: true, modifiedCount, message: `Đã xử lý ${modifiedCount} bản ghi sự cố thành công.` });
-  } catch (e: any) {
-    res.status(500).json({ success: false, error: e.message });
+    res.json({ success: true, modifiedCount, message: `Đã xử lý ${modifiedCount} bản ghi sự cố.` });
+  } catch {
+    res.status(500).json({
+      success: false, modifiedCount,
+      error: `Xử lý chưa hoàn tất. Đã xác nhận ${modifiedCount} bản ghi. Vui lòng kiểm tra lại danh sách.`,
+    });
   }
 });
