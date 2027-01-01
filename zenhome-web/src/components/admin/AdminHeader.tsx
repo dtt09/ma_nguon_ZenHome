@@ -212,7 +212,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           title="Bấm để xem chi tiết kết nối Server Backup Node.js"
         >
           <Server className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-          <span>Server Backup: Đã kết nối</span>
+          <span>Trạng thái máy chủ</span>
         </motion.button>
 
         {/* Continuous Stream Live Ticker */}
@@ -240,7 +240,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             </span>
             <span className="text-slate-400 dark:text-slate-600">|</span>
             <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-              {secondsAgo === 0 ? 'Vừa đồng bộ' : `${secondsAgo}s`}
+              {syncCount === 0 ? 'Đang chờ' : secondsAgo === 0 ? 'Vừa đồng bộ' : `${secondsAgo}s`}
             </span>
             <span className="text-slate-400 dark:text-slate-600 hidden sm:inline">|</span>
             <span className="text-[10px] font-mono px-1 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 hidden sm:inline">
@@ -248,7 +248,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             </span>
             <span className="text-slate-400 dark:text-slate-600 hidden md:inline">|</span>
             <span className="text-[11px] font-mono font-semibold text-indigo-700 dark:text-indigo-400 hidden md:inline">
-              {pingMs}ms
+              {syncCount ? pingMs + ' ms' : '—'}
             </span>
           </div>
         </motion.div>
@@ -283,6 +283,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         {/* Manual Instant Sync Button with Animate UI Feedback */}
         <motion.button
           onClick={onTriggerManualSync}
+          disabled={isSyncing}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.96 }}
           className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors shrink-0 shadow-xs"

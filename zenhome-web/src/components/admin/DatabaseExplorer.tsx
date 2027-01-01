@@ -83,17 +83,16 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
             <Database className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            <span>Cơ sở dữ liệu đám mây (Cloud Firestore Thực tế)</span>
+            <span>Dữ liệu Firestore</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Duyệt cây Collections và Documents thực tế đọc trực tiếp từ project <code>smarthome-98dd7</code>.
+            Các hồ sơ, phiên đăng nhập và báo cáo có trong lần đồng bộ gần nhất.
           </p>
         </div>
 
         {/* Live sync badge */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-          <span>Cập nhật liên tục: {documents.length} Document trực tiếp</span>
+          <span>{documents.length} tài liệu</span>
         </div>
       </div>
 
@@ -139,8 +138,8 @@ export const DatabaseExplorer: React.FC<DatabaseExplorerProps> = ({
 
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
             <div className="flex justify-between">
-              <span>Firebase Project:</span>
-              <strong className="text-indigo-600 dark:text-indigo-400 font-mono">smarthome-98dd7</strong>
+              <span>Nguồn</span>
+              <strong className="text-indigo-600 dark:text-indigo-400 font-mono">Firestore qua API</strong>
             </div>
             <div className="flex justify-between">
               <span>Cơ chế Real-time:</span>

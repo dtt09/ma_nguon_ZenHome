@@ -7,7 +7,7 @@ import { sendAppVersionUpdateFCM } from '../../core/notifications';
 import { AppVersionError, appVersionRevision, saveAppVersion } from '../../core/appVersion';
 import { requireAdminAuth, requireAuth, authenticateToken, requireRole } from '../../middlewares/auth';
 import { diagnoseCrashWithAi } from '../../core/aiDiagnostics';
-import { createDashboardCache } from '../../core/dashboardCache';
+import { createDashboardReader, dashboardDevices, type DashboardReadIssue } from '../../core/dashboardReads';
 import { applyCrashBatch } from '../../core/crashBatch';
 
 export const systemRouter = Router();
@@ -476,16 +476,17 @@ function sanitizeTimestamp(val: any): string {
   return String(val);
 }
 
-const dashboardCache = createDashboardCache(fetchFullDashboardData, 4000);
+const dashboardReader = createDashboardReader(fetchFullDashboardData);
 
 export function invalidateDashboardCache(): void {
-  dashboardCache.invalidate();
+  dashboardReader.invalidate();
 }
 
 /**
  * Hàm thực thi đồng bộ dữ liệu toàn diện từ Cloud Firestore
  */
-async function fetchFullDashboardData(): Promise<any> {
+async function fetchFullDashboardData() {
+  const readIssues = new Set<DashboardReadIssue>();
   const fetchedCustomers: any[] = [];
   const rawDocsList: any[] = [];
   let totalSessionsCount = 0;
@@ -544,7 +545,7 @@ async function fetchFullDashboardData(): Promise<any> {
             raw: sData,
           });
         });
-      } catch (_) {}
+      } catch { readIssues.add('sessions'); }
 
       // Crash logs subcollection
       try {
@@ -570,19 +571,10 @@ async function fetchFullDashboardData(): Promise<any> {
             raw: cData,
           });
         });
-      } catch (_) {}
+      } catch { readIssues.add('crash_logs'); }
 
-      const rawDevicesList = Array.isArray(uData.devices) ? uData.devices : [];
-      totalDevicesCount += rawDevicesList.length;
-      const parsedDevices = rawDevicesList.map((d: any, idx: number) => ({
-        id: d.id || `dev_${idx}`,
-        name: d.name || `Kênh ${idx + 1}`,
-        pin: typeof d.pin === 'number' ? d.pin : idx,
-        type: d.type || 'relay',
-        isOn: d.isOn ?? false,
-        room: d.room || 'Phòng chính',
-        powerWatts: d.powerWatts || 45,
-      }));
+      const parsedDevices = dashboardDevices(uData.devices, readIssues, 45);
+      totalDevicesCount += parsedDevices.length;
 
       fetchedCustomers.push({
         id: userId,
@@ -626,7 +618,7 @@ async function fetchFullDashboardData(): Promise<any> {
           });
         }
       });
-    } catch (_) {}
+    } catch { readIssues.add('crash_logs'); }
 
     // 3. Top-level bug_reports
     try {
@@ -657,7 +649,9 @@ async function fetchFullDashboardData(): Promise<any> {
           raw: rData,
         });
       });
-    } catch (_) {}
+    } catch { readIssues.add('bug_reports'); }
+  } else {
+    throw new Error('Firestore unavailable');
   }
 
   let latestAppVersion: string | undefined;
@@ -674,7 +668,7 @@ async function fetchFullDashboardData(): Promise<any> {
         if (Number.isSafeInteger(build) && build > 0) latestBuildNumber = build;
       }
     }
-  } catch (_) {}
+  } catch { readIssues.add('app_version'); }
 
   const stats = {
     totalCustomers: new Set(fetchedCustomers.map(home => home.rawDoc.uid).filter(Boolean)).size,
@@ -690,6 +684,7 @@ async function fetchFullDashboardData(): Promise<any> {
 
   return {
     success: true,
+    readIssues: [...readIssues],
     customers: fetchedCustomers,
     crashLogs: allCrashes,
     bugReports: allReports,
@@ -703,21 +698,7 @@ async function fetchFullDashboardData(): Promise<any> {
  * @desc    Đồng bộ dữ liệu quản trị toàn diện (Users, Sessions, Devices, Crash Logs, Bug Reports) cho Web Admin
  *          Được bảo vệ bởi bộ đệm in-memory (4s TTL) và cơ chế khử trùng lặp Request (Deduplication)
  */
-systemRouter.get('/dashboard-sync', requireAdminAuth, async (req: Request, res: Response) => {
-  const startTime = Date.now();
-  const isForced = req.query.force === 'true' || req.headers['cache-control'] === 'no-cache';
-
-  try {
-    const { data, cached } = await dashboardCache.read(isForced);
-    res.json({
-      ...data,
-      cached,
-      elapsedMs: Date.now() - startTime,
-    });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
+systemRouter.get('/dashboard-sync', requireAdminAuth, dashboardReader.sync);
 
 /**
  * @route   PATCH /api/v1/system/bug-reports/:id

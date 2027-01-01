@@ -1,5 +1,9 @@
 /** Share reads within one generation. A write detaches any older in-flight read. */
-export function createDashboardCache<T>(load: () => Promise<T>, ttlMs: number) {
+export function createDashboardCache<T>(
+  load: () => Promise<T>,
+  ttlMs: number,
+  shouldCache: (data: T) => boolean = () => true,
+) {
   let cached: { data: T; cachedAt: number } | undefined;
   let pending: Promise<T> | undefined;
 
@@ -11,8 +15,13 @@ export function createDashboardCache<T>(load: () => Promise<T>, ttlMs: number) {
     const request = pending ??= load();
     try {
       const data = await request;
-      if (pending === request) cached = { data, cachedAt: Date.now() };
+      if (pending === request) {
+        cached = shouldCache(data) ? { data, cachedAt: Date.now() } : undefined;
+      }
       return { data, cached: false };
+    } catch (error) {
+      if (pending === request) cached = undefined;
+      throw error;
     } finally {
       if (pending === request) pending = undefined;
     }

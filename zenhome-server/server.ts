@@ -12,6 +12,7 @@ import { Server } from 'socket.io';
 import { serverLogs, logListeners, addLog, state, systemAlertListeners } from './server/zenhomeState';
 import { initZenHomeWorker, sendCommandWithRetry } from './server/zenhomeWorker';
 import { apiRouter } from './server/routes/api';
+import { mountWebAdmin } from './server/core/webAdminRoutes';
 import { syncServerConfigToFirestore, startNetworkSyncWatcher } from './server/core/networkSync';
 import { client as mqttClient } from './server/core/mqtt';
 import { authenticateCredential, requireAdminAuth } from './server/middlewares/auth';
@@ -161,13 +162,7 @@ app.use('/public', express.static(publicPath));
 const webDistPath = path.resolve(__dirname, '../zenhome-web/dist');
 
 if (fs.existsSync(webDistPath)) {
-  // 1. Phục vụ các tài nguyên tĩnh (js, css, images)
-  app.use(express.static(webDistPath));
-
-  // 2. Mọi route không bắt đầu bằng /api, /public hoặc /render-heartbeat đều trả về index.html (SPA Router)
-  app.get(/^(?!\/api|\/public|\/render-heartbeat).*$/, (req: Request, res: Response) => {
-    res.sendFile(path.join(webDistPath, 'index.html'));
-  });
+  mountWebAdmin(app, webDistPath);
 } else {
   // Nếu chưa có bản build của web, chuyển hướng về Swagger API Docs
   app.get('/', (req: Request, res: Response) => {

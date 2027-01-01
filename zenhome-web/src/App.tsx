@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useFirebaseRealtimeData } from './hooks/useFirebaseRealtimeData';
 import { AdminSidebar, AdminTab } from './components/admin/AdminSidebar';
+import { DataStatus } from './components/admin/DataStatus';
 import { AdminHeader } from './components/admin/AdminHeader';
 import { OverviewView } from './components/admin/OverviewView';
 import { CustomerList } from './components/admin/CustomerList';
@@ -20,7 +21,7 @@ import { AdminLoginView } from './components/admin/AdminLoginView';
 import { getTabFromPath, getPathForTab, navigateToTab } from './utils/routes';
 import { getAdminSecret, DEFAULT_SERVER_URL } from './services/backupServerService';
 import { useSystemAlerts } from './hooks/useSystemAlerts';
-import { AlertCircle, Info, X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export const App: React.FC = () => {
@@ -125,6 +126,14 @@ export const App: React.FC = () => {
     };
   }, [isAuthenticated]);
 
+  const expireSession = React.useCallback(() => {
+    sessionStorage.removeItem('zenhome_admin_key');
+    sessionStorage.removeItem('zenhome_auth_method');
+    sessionStorage.removeItem('zenhome_passkey_name');
+    setNotice('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+    setIsAuthenticated(false);
+  }, []);
+
   if (!isAuthenticated) {
     return (
       <>
@@ -137,11 +146,11 @@ export const App: React.FC = () => {
     );
   }
 
-  return <AdminDashboard handleLogout={handleLogout} />;
+  return <AdminDashboard handleLogout={handleLogout} expireSession={expireSession} />;
 };
 
 // Keep data, subscriptions, open dialogs and pending UI callbacks local to this login.
-const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
+const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => void; expireSession: () => void }) => {
   // Theme
   const [isDark, setIsDark] = useState<boolean>(() => {
     const saved = localStorage.getItem('zenhome_admin_theme');
@@ -212,6 +221,8 @@ const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
     databaseDocs,
     stats,
     isLoading,
+    source,
+    readWarning,
     error,
     lastSyncTime,
     secondsAgo,
@@ -228,7 +239,7 @@ const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
     deleteCrashLog,
     sendTestCrash,
     batchResolve,
-  } = useFirebaseRealtimeData();
+  } = useFirebaseRealtimeData(true, expireSession);
 
   // Sync theme
   useEffect(() => {
@@ -315,24 +326,15 @@ const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
           onOpenPasskeyManager={() => setShowPasskeyModal(true)}
         />
 
-        {/* Global Error Banner if Firebase error occurs */}
-        {error && (
-          <div className="mx-6 mt-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-              <span>{error}</span>
-            </div>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-2.5 py-1 rounded bg-rose-200 dark:bg-rose-900 text-rose-900 dark:text-rose-100 font-semibold"
-            >
-              Tải lại
-            </button>
-          </div>
-        )}
-
         {/* Scrollable Main Views with Animate UI Fluid Transitions */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+          {(activeTab === 'overview' || activeTab === 'database' || error || readWarning) && (
+            <DataStatus
+              source={source} loading={isLoading} error={error} warning={readWarning}
+              lastSync={lastSyncTime} homes={customers.length} devices={stats.totalDevices}
+              documents={databaseDocs.length} onCheck={triggerManualSync}
+            />
+          )}
           <AnimatePresence mode="wait">
             <motion.div 
               key={activeTab} 
@@ -343,7 +345,7 @@ const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
               className="max-w-7xl mx-auto"
             >
             
-            {activeTab === 'overview' && (
+            {activeTab === 'overview' && syncCount > 0 && (
               <OverviewView
                 stats={stats}
                 customers={customers}
@@ -395,7 +397,7 @@ const AdminDashboard = ({ handleLogout }: { handleLogout: () => void }) => {
               />
             )}
 
-            {activeTab === 'database' && (
+            {activeTab === 'database' && syncCount > 0 && (
               <DatabaseExplorer
                 documents={databaseDocs}
               />

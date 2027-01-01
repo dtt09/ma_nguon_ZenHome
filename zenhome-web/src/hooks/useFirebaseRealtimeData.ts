@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+import { DashboardReadError, describeIssues, detectDataSource, readDashboard, type DataSource } from '../services/dashboardRead';
 import { formatFirestoreTimestamp } from '../services/firebaseService';
 import { writeDashboard } from '../services/dashboardActions';
 import { getAdminSecret } from '../services/backupServerService';
@@ -11,7 +12,7 @@ import {
   RealBugReport 
 } from '../types/admin';
 
-export function useFirebaseRealtimeData(enabled: boolean = true) {
+export function useFirebaseRealtimeData(enabled = true, onExpired?: () => void) {
   const [customers, setCustomers] = useState<RealCustomerUser[]>([]);
   const [crashLogs, setCrashLogs] = useState<RealCrashLog[]>([]);
   const [bugReports, setBugReports] = useState<RealBugReport[]>([]);
@@ -25,6 +26,8 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     onlineEspCount: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [source, setSource] = useState<DataSource>('unknown');
+  const [readWarning, setReadWarning] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [secondsAgo, setSecondsAgo] = useState<number>(0);
@@ -47,102 +50,107 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     };
   }, []);
 
-  // Core full-sync function: Reads all users, sessions, crash logs, and bug reports
   const performFullSync = useCallback(async (isForced = false) => {
-    // 0. Khử xung đột: Nếu tính năng chưa bật hoặc chưa đăng nhập, hủy ngay tránh lỗi 401
+    if (!enabled || !isMountedRef.current) return;
     const adminKey = getAdminSecret();
-    if (!enabled || !adminKey || !isMountedRef.current) {
-      if (isMountedRef.current) setIsLoading(false);
+    if (!adminKey) {
+      setIsLoading(false);
+      onExpired?.();
       return;
     }
-
-    // A polling tick must not keep cancelling slow reads. Manual refresh supersedes them.
     if (!isForced && abortControllerRef.current) return;
     abortControllerRef.current?.abort();
-    setIsLoading(true);
-
     const controller = new AbortController();
     abortControllerRef.current = controller;
-
-    const startTime = Date.now();
-
-    // 1. ƯU TIÊN SỐ 1: Đồng bộ qua Backend Unified API (với x-api-key Admin và Bearer Token)
-    // Server sử dụng Firebase Admin SDK (độc quyền service account) nên vượt qua hoàn toàn các hạn chế phân quyền client-side
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'x-api-key': adminKey,
-      'Authorization': `Bearer ${adminKey}`,
-    };
-
-    const url = isForced ? '/api/v1/system/dashboard-sync?force=true' : '/api/v1/system/dashboard-sync';
+    const current = () => isMountedRef.current && abortControllerRef.current === controller && getAdminSecret() === adminKey;
+    const startTime = performance.now();
+    const timer = window.setTimeout(() => controller.abort(), 25000);
+    setIsLoading(true);
 
     try {
-      const res = await fetch(url, { headers, signal: controller.signal });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success) {
-          const sanitizedCustomers = (json.customers || []).map((c: any) => ({
-            ...c,
-            createdAt: formatFirestoreTimestamp(c.createdAt),
-            sessions: (c.sessions || []).map((s: any) => ({
-              ...s,
-              lastLogin: formatFirestoreTimestamp(s.lastLogin),
-              firstSeen: formatFirestoreTimestamp(s.firstSeen),
-              lastAccess: formatFirestoreTimestamp(s.lastAccess),
-            })),
-            crashLogs: (c.crashLogs || []).map((cr: any) => ({
-              ...cr,
-              timestamp: formatFirestoreTimestamp(cr.timestamp),
-            })),
-          }));
+      const json = await readDashboard(adminKey, isForced, controller.signal);
+      if (!current() || controller.signal.aborted) return;
+      const sanitizedCustomers = (json.customers || []).map((c: any) => ({
+        ...c,
+        createdAt: formatFirestoreTimestamp(c.createdAt),
+        sessions: (c.sessions || []).map((s: any) => ({
+          ...s,
+          lastLogin: formatFirestoreTimestamp(s.lastLogin),
+          firstSeen: formatFirestoreTimestamp(s.firstSeen),
+          lastAccess: formatFirestoreTimestamp(s.lastAccess),
+        })),
+        crashLogs: (c.crashLogs || []).map((cr: any) => ({
+          ...cr,
+          timestamp: formatFirestoreTimestamp(cr.timestamp),
+        })),
+      }));
 
-          const sanitizedCrashLogs = (json.crashLogs || []).map((cr: any) => ({
-            ...cr,
-            timestamp: formatFirestoreTimestamp(cr.timestamp),
-          }));
+      const sanitizedCrashLogs = (json.crashLogs || []).map((cr: any) => ({
+        ...cr,
+        timestamp: formatFirestoreTimestamp(cr.timestamp),
+      }));
 
-          const sanitizedBugReports = (json.bugReports || []).map((b: any) => ({
-            ...b,
-            createdAt: formatFirestoreTimestamp(b.createdAt),
-          }));
+      const sanitizedBugReports = (json.bugReports || []).map((b: any) => ({
+        ...b,
+        createdAt: formatFirestoreTimestamp(b.createdAt),
+      }));
 
-          const sanitizedDatabaseDocs = (json.databaseDocs || []).map((d: any) => ({
-            ...d,
-            updatedAt: formatFirestoreTimestamp(d.updatedAt),
-          }));
+      const sanitizedDatabaseDocs = (json.databaseDocs || []).map((d: any) => ({
+        ...d,
+        updatedAt: formatFirestoreTimestamp(d.updatedAt),
+      }));
 
-          if (!isMountedRef.current || controller.signal.aborted) return;
-          setCustomers(sanitizedCustomers);
-          setCrashLogs(sanitizedCrashLogs);
-          setBugReports(sanitizedBugReports);
-          setDatabaseDocs(sanitizedDatabaseDocs);
-          if (json.stats) setStats(json.stats);
-
-          setPingMs(Date.now() - startTime);
-          setSecondsAgo(0);
-          setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
-          setSyncCount(prev => prev + 1);
-          setError(null);
-          return;
-        }
+      setCustomers(sanitizedCustomers);
+      setCrashLogs(sanitizedCrashLogs);
+      setBugReports(sanitizedBugReports);
+      setDatabaseDocs(sanitizedDatabaseDocs);
+      setStats(json.stats);
+      if (json.source === 'emulator' || json.source === 'cloud') setSource(json.source);
+      setReadWarning(describeIssues(json.readIssues));
+      setPingMs(Math.round(performance.now() - startTime));
+      setSecondsAgo(0);
+      setLastSyncTime(new Date().toLocaleTimeString('vi-VN'));
+      setSyncCount(prev => prev + 1);
+      setError(null);
+    } catch (err) {
+      if (!current()) return;
+      if (err instanceof DashboardReadError && err.status === 401 && onExpired) {
+        onExpired();
+        return;
       }
-      throw new Error('Máy chủ từ chối yêu cầu đồng bộ (' + res.status + ').');
-    } catch (err: any) {
-      if (controller.signal.aborted || !isMountedRef.current) return;
-      setError(err.message || 'Không thể kết nối đến máy chủ quản trị.');
+      setError(controller.signal.aborted ? 'Đã chờ 25 giây. Hãy kiểm tra kết nối rồi thử lại.'
+        : err instanceof DashboardReadError ? err.message
+        : 'Không tải được dữ liệu. Hãy kiểm tra kết nối đến máy chủ rồi thử lại.');
     } finally {
+      window.clearTimeout(timer);
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
         if (isMountedRef.current) setIsLoading(false);
       }
     }
-  }, [enabled]);
+  }, [enabled, onExpired]);
+
+  const hasData = syncCount > 0;
+  useEffect(() => {
+    if (!enabled || !hasData || source !== 'unknown') return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3500);
+    void detectDataSource(getAdminSecret(), controller.signal).then(value => {
+      if (!controller.signal.aborted) setSource(value);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [enabled, hasData, source]);
 
   // 1. Initial immediate sync on mount (Chỉ chạy khi đã xác thực admin)
   useEffect(() => {
-    if (enabled && getAdminSecret()) {
-      performFullSync(false);
+    if (enabled) {
+      void performFullSync(false);
     } else {
+      setSource('unknown');
+      setReadWarning('');
       setIsLoading(false);
     }
   }, [enabled, performFullSync]);
@@ -207,6 +215,8 @@ export function useFirebaseRealtimeData(enabled: boolean = true) {
     databaseDocs,
     stats,
     isLoading,
+    source,
+    readWarning,
     error,
     lastSyncTime,
     secondsAgo,
