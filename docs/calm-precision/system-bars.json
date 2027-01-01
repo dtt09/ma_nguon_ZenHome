@@ -1,0 +1,1879 @@
+{
+  "method": "AVD 720 x 1520, density 320. Native PNG. Check foreground colors in the central viewport and dominant RGB along the external edges. Count rows or columns >90% pure black within bottom, left and right bands, up to 120 px (portrait) or 105 px (landscape). On full home images also count pixels with contrast >=3:1 against the dominant edge color within the top 42 px and bottom 40 px for gestures (87 px for 3 buttons). The 3:1 check is reported in contrastNotes when fewer than 25 pixels reach the threshold. Presence is checked separately with at least 25 pixels at 2:1. Pixel counts do not certify legibility. Keyboard hidden except in separate keyboard group.",
+  "devices": [
+    {
+      "api": 26,
+      "android": "8.0",
+      "nav": "buttons",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1855,
+              "overTwo": 2009,
+              "peak": 5.6182
+            },
+            "nav": {
+              "pixels": 1148,
+              "overTwo": 1284,
+              "peak": 6.653
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 2281,
+              "overTwo": 2628,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1435,
+              "overTwo": 1475,
+              "peak": 18.4133
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 290,
+          "teal": 896
+        },
+        {
+          "view": "legacy-sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b99",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 219,
+          "teal": 893
+        },
+        {
+          "view": "legacy-wide-light",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#eeece8",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 291,
+          "teal": 1102
+        },
+        {
+          "view": "legacy-wide-dark",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#0b0f13",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 331,
+          "teal": 1358
+        },
+        {
+          "view": "legacy-wide-right",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#edebe7",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 291,
+          "teal": 1063
+        },
+        {
+          "view": "legacy-wide-right-dark",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#0b0f13",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 328,
+          "teal": 1318
+        },
+        {
+          "view": "legacy-return",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        }
+      ]
+    },
+    {
+      "api": 27,
+      "android": "8.1",
+      "nav": "buttons",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1411,
+              "overTwo": 1582,
+              "peak": 5.6182
+            },
+            "nav": {
+              "pixels": 439,
+              "overTwo": 728,
+              "peak": 3.21
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1757,
+              "overTwo": 2375,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 791,
+              "overTwo": 936,
+              "peak": 6.6631
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 290,
+          "teal": 896
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b99",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 219,
+          "teal": 893
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#eeece8",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 281,
+          "teal": 992
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        }
+      ]
+    },
+    {
+      "api": 28,
+      "android": "9",
+      "nav": "buttons",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1080,
+              "overTwo": 1177,
+              "peak": 5.6182
+            },
+            "nav": {
+              "pixels": 0,
+              "overTwo": 2004,
+              "peak": 2.9963
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1264,
+              "overTwo": 1492,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2046,
+              "overTwo": 2062,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 290,
+          "teal": 896
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b99",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 219,
+          "teal": 893
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#eeece8",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 291,
+          "teal": 1102
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 263,
+          "teal": 876
+        }
+      ]
+    },
+    {
+      "api": 29,
+      "android": "10",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1441,
+              "overTwo": 1604,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2012,
+              "overTwo": 2056,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1794,
+              "overTwo": 1886,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2111,
+              "overTwo": 2125,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1464,
+              "overTwo": 1640,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 572,
+              "overTwo": 572,
+              "peak": 5.6182
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1794,
+              "overTwo": 1886,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 576,
+              "overTwo": 576,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 217,
+          "teal": 496
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 255,
+          "teal": 1103
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 30,
+      "android": "11",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1646,
+              "overTwo": 1855,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2004,
+              "overTwo": 2024,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1954,
+              "overTwo": 1994,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2044,
+              "overTwo": 2057,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1646,
+              "overTwo": 1855,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 572,
+              "overTwo": 572,
+              "peak": 5.6182
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1954,
+              "overTwo": 1994,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 576,
+              "overTwo": 576,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 217,
+          "teal": 496
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 255,
+          "teal": 1103
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 31,
+      "android": "12",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1474,
+              "overTwo": 1646,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2004,
+              "overTwo": 2024,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1769,
+              "overTwo": 1845,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2044,
+              "overTwo": 2057,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1474,
+              "overTwo": 1646,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 572,
+              "overTwo": 572,
+              "peak": 5.6182
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1769,
+              "overTwo": 1845,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 576,
+              "overTwo": 576,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 217,
+          "teal": 496
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 255,
+          "teal": 1103
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 32,
+      "android": "12L",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1494,
+              "overTwo": 1659,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2004,
+              "overTwo": 2024,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1797,
+              "overTwo": 1872,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2044,
+              "overTwo": 2057,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1473,
+              "overTwo": 1641,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 572,
+              "overTwo": 572,
+              "peak": 5.6182
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1774,
+              "overTwo": 1848,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 576,
+              "overTwo": 576,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 217,
+          "teal": 496
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 255,
+          "teal": 1103
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 33,
+      "android": "13",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1641,
+              "overTwo": 1825,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2004,
+              "overTwo": 2024,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1974,
+              "overTwo": 2072,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2044,
+              "overTwo": 2057,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1641,
+              "overTwo": 1825,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 1708,
+              "overTwo": 1716,
+              "peak": 5.6122
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1974,
+              "overTwo": 2072,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1716,
+              "overTwo": 1716,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 215,
+          "teal": 490
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 256,
+          "teal": 1119
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 34,
+      "android": "14",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1674,
+              "overTwo": 1911,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2388,
+              "overTwo": 2458,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 2087,
+              "overTwo": 2193,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2492,
+              "overTwo": 2526,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1729,
+              "overTwo": 1966,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 1708,
+              "overTwo": 1716,
+              "peak": 5.6122
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 2088,
+              "overTwo": 2200,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1716,
+              "overTwo": 1716,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 215,
+          "teal": 490
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 256,
+          "teal": 1119
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "camera",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 259,
+          "teal": 1014
+        },
+        {
+          "view": "camera-wide",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 250,
+          "teal": 1106
+        },
+        {
+          "view": "camera-wide-right",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 252,
+          "teal": 1213
+        }
+      ]
+    },
+    {
+      "api": 35,
+      "android": "15",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1474,
+              "overTwo": 1731,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2355,
+              "overTwo": 2395,
+              "peak": 8.3773
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1893,
+              "overTwo": 1950,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2391,
+              "overTwo": 2410,
+              "peak": 11.3141
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1474,
+              "overTwo": 1731,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 1708,
+              "overTwo": 1716,
+              "peak": 5.6122
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1893,
+              "overTwo": 1950,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1716,
+              "overTwo": 1716,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 215,
+          "teal": 490
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 256,
+          "teal": 1119
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 36,
+      "android": "16",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1505,
+              "overTwo": 1745,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 2319,
+              "overTwo": 2382,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1838,
+              "overTwo": 1890,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2399,
+              "overTwo": 2416,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1427,
+              "overTwo": 1676,
+              "peak": 5.5332
+            },
+            "nav": {
+              "pixels": 1708,
+              "overTwo": 1716,
+              "peak": 5.6122
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 1788,
+              "overTwo": 1834,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1716,
+              "overTwo": 1716,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 215,
+          "teal": 490
+        },
+        {
+          "view": "landscape",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 256,
+          "teal": 1119
+        },
+        {
+          "view": "portrait",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        }
+      ]
+    },
+    {
+      "api": 37,
+      "android": "17",
+      "nav": "buttons+gesture",
+      "captures": [
+        {
+          "view": "buttons-light",
+          "foreground": {
+            "status": {
+              "pixels": 1044,
+              "overTwo": 1152,
+              "peak": 18.7821
+            },
+            "nav": {
+              "pixels": 2319,
+              "overTwo": 2382,
+              "peak": 5.1354
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 241,
+          "teal": 873
+        },
+        {
+          "view": "buttons-dark",
+          "foreground": {
+            "status": {
+              "pixels": 2347,
+              "overTwo": 2436,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 2399,
+              "overTwo": 2416,
+              "peak": 19.2191
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 267,
+          "teal": 878
+        },
+        {
+          "view": "gesture-light",
+          "foreground": {
+            "status": {
+              "pixels": 1044,
+              "overTwo": 1152,
+              "peak": 18.7821
+            },
+            "nav": {
+              "pixels": 1708,
+              "overTwo": 1716,
+              "peak": 5.6122
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "gesture-dark",
+          "foreground": {
+            "status": {
+              "pixels": 2347,
+              "overTwo": 2436,
+              "peak": 19.2191
+            },
+            "nav": {
+              "pixels": 1716,
+              "overTwo": 1716,
+              "peak": 16.2792
+            }
+          },
+          "width": 720,
+          "height": 1520,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 264,
+          "teal": 878
+        },
+        {
+          "view": "gesture-sheet",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#c8d0c8",
+          "top": "#9a9b98",
+          "left": "#c8d0c8",
+          "right": "#c8d0c8",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 215,
+          "teal": 490
+        },
+        {
+          "view": "wide-light",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 256,
+          "teal": 1119
+        },
+        {
+          "view": "wide-dark",
+          "width": 1520,
+          "height": 720,
+          "bottom": "#0b0f14",
+          "top": "#0b0f14",
+          "left": "#0b0f14",
+          "right": "#0b0f14",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 293,
+          "teal": 1368
+        },
+        {
+          "view": "after-rotate",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 235,
+          "teal": 873
+        },
+        {
+          "view": "scroll-before",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 238,
+          "teal": 705
+        },
+        {
+          "view": "scroll-buttons",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 247,
+          "teal": 705
+        },
+        {
+          "view": "scroll-after",
+          "width": 720,
+          "height": 1520,
+          "bottom": "#f4f2ee",
+          "top": "#f4f2ee",
+          "left": "#f4f2ee",
+          "right": "#f4f2ee",
+          "blackRows": 0,
+          "blackRight": 0,
+          "blackLeft": 0,
+          "colors": 238,
+          "teal": 705
+        }
+      ]
+    }
+  ],
+  "keyboard": [
+    {
+      "api": 26,
+      "app": "Sample registration form",
+      "keyboard": "Default AOSP IME",
+      "states": [
+        {
+          "imeVisible": true,
+          "bottom": "#000000",
+          "blackRows": 75
+        },
+        {
+          "imeVisible": false,
+          "bottom": "#f4f2ee",
+          "blackRows": 0
+        }
+      ]
+    },
+    {
+      "api": 37,
+      "app": "Sample registration form",
+      "keyboard": "Default AOSP IME",
+      "states": [
+        {
+          "imeVisible": true,
+          "bottom": "#000000",
+          "blackRows": 88
+        },
+        {
+          "imeVisible": false,
+          "bottom": "#f4f2ee",
+          "blackRows": 0
+        }
+      ]
+    }
+  ],
+  "contrastNotes": [
+    {
+      "api": 28,
+      "name": "buttons-light",
+      "foreground": {
+        "status": {
+          "pixels": 1080,
+          "overTwo": 1177,
+          "peak": 5.6182
+        },
+        "nav": {
+          "pixels": 0,
+          "overTwo": 2004,
+          "peak": 2.9963
+        }
+      }
+    }
+  ]
+}

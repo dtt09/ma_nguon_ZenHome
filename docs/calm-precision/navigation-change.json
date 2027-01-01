@@ -1,0 +1,635 @@
+{
+  "api": 36,
+  "android": "16",
+  "description": "Change navigation mode via Android SystemUI overlays on one API 36 AVD. First sample precedes the command. Following times in ms are capture start times after each shell command, not frame latencies. Baseline includes two Settings controls. Central crop x44..675, y200..1149, grayscale at 3-pixel steps. Difference above five levels counts as a change. Translation search from -80 to +80 physical pixels. This is not a video or a physical device.",
+  "before": {
+    "appRelaunchDrawMs": [
+      3678,
+      2825,
+      2598,
+      3359
+    ],
+    "steps": {
+      "settings": {
+        "frames": 9,
+        "blank": 0,
+        "timeMs": [],
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 1008,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 2009,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 3023,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 4005,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 5009,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 7001,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 9017,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 13016,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          }
+        ]
+      },
+      "settings2": {
+        "frames": 9,
+        "blank": 0,
+        "timeMs": [],
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 1006,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 2009,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 3013,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 4002,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 5005,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 7012,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 9009,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          },
+          {
+            "ms": 13005,
+            "colors": 113,
+            "blackRows": 0,
+            "tealPixels": 0
+          }
+        ]
+      },
+      "zenhome": {
+        "frames": 9,
+        "blank": 2,
+        "timeMs": [
+          2003,
+          3057
+        ],
+        "center": {
+          "meanAbsDelta": 0,
+          "changedPercent": 0,
+          "bestTranslationY": 0,
+          "alignedMeanAbsDelta": 0
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 1012,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 2003,
+            "colors": 1,
+            "blackRows": 112,
+            "tealPixels": 0
+          },
+          {
+            "ms": 3057,
+            "colors": 1,
+            "blackRows": 112,
+            "tealPixels": 0
+          },
+          {
+            "ms": 4000,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 5003,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 7008,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 9009,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 13003,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          }
+        ]
+      },
+      "zenhome2": {
+        "frames": 9,
+        "blank": 2,
+        "timeMs": [
+          2001,
+          3018
+        ],
+        "center": {
+          "meanAbsDelta": 0,
+          "changedPercent": 0,
+          "bestTranslationY": 0,
+          "alignedMeanAbsDelta": 0
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 1012,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 2001,
+            "colors": 1,
+            "blackRows": 112,
+            "tealPixels": 0
+          },
+          {
+            "ms": 3018,
+            "colors": 1,
+            "blackRows": 112,
+            "tealPixels": 0
+          },
+          {
+            "ms": 4013,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 5005,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 7010,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 9028,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 13009,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          }
+        ]
+      }
+    }
+  },
+  "after": {
+    "appRelaunchDrawMs": [],
+    "steps": {
+      "home": {
+        "frames": 12,
+        "blank": 0,
+        "timeMs": [],
+        "center": {
+          "meanAbsDelta": 0,
+          "changedPercent": 0,
+          "bestTranslationY": 0,
+          "alignedMeanAbsDelta": 0
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 418,
+            "colors": 267,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 1217,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 1856,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 2279,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 2715,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 3211,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 3901,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 4712,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 6015,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 8508,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          },
+          {
+            "ms": 12014,
+            "colors": 264,
+            "blackRows": 0,
+            "tealPixels": 878
+          }
+        ]
+      },
+      "scroll": {
+        "frames": 12,
+        "blank": 0,
+        "timeMs": [],
+        "center": {
+          "meanAbsDelta": 0,
+          "changedPercent": 0,
+          "bestTranslationY": 0,
+          "alignedMeanAbsDelta": 0
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 407,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 1285,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 1798,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 2295,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 2877,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 3374,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 3919,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 4701,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 6009,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 8517,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 12014,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          }
+        ]
+      },
+      "again": {
+        "frames": 12,
+        "blank": 0,
+        "timeMs": [],
+        "center": {
+          "meanAbsDelta": 0,
+          "changedPercent": 0,
+          "bestTranslationY": 0,
+          "alignedMeanAbsDelta": 0
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 417,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 1129,
+            "colors": 282,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 1817,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 2439,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 3188,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 3804,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 4421,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 5030,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 6011,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 8505,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          },
+          {
+            "ms": 12011,
+            "colors": 270,
+            "blackRows": 0,
+            "tealPixels": 709
+          }
+        ]
+      },
+      "sheet": {
+        "frames": 12,
+        "blank": 0,
+        "timeMs": [],
+        "center": {
+          "meanAbsDelta": 11.195,
+          "changedPercent": 25.76,
+          "bestTranslationY": -48,
+          "alignedMeanAbsDelta": 4.211
+        },
+        "samples": [
+          {
+            "ms": 0,
+            "colors": 238,
+            "blackRows": 0,
+            "tealPixels": 480
+          },
+          {
+            "ms": 415,
+            "colors": 238,
+            "blackRows": 0,
+            "tealPixels": 480
+          },
+          {
+            "ms": 1007,
+            "colors": 238,
+            "blackRows": 0,
+            "tealPixels": 480
+          },
+          {
+            "ms": 1812,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 2434,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 2997,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 3878,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 4479,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 4954,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 6006,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 8508,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          },
+          {
+            "ms": 12019,
+            "colors": 218,
+            "blackRows": 0,
+            "tealPixels": 793
+          }
+        ]
+      }
+    },
+    "modeChanges": [
+      "Test home 0 to 2",
+      "Test scroll 2 to 0",
+      "Test again 0 to 2",
+      "Test sheet 2 to 0"
+    ],
+    "errors": 0,
+    "originalVsScrolled": {
+      "meanAbsDelta": 26.407,
+      "changedPercent": 73.72,
+      "bestTranslationY": 14,
+      "alignedMeanAbsDelta": 23.974
+    }
+  }
+}

@@ -1,0 +1,269 @@
+{
+  "method": "Settled Hub sheet over synthetic data at 2x. Compare up to five outer pixels against a reference eight pixels inside. Max absolute difference in any RGB channel on 0..255. Sample every third pixel on the bottom edge except 15 px at both ends. On left and right sample every second row 10 to 38 px from the bottom, or up to 76 px on compact Flutter shots. These points avoid the OS controls. Before and after are Flutter captures at 320x568 dp (130% text) and 390x844 dp (100%). Android pairs use native device screenshots at 720x1520 px. A separate app-window pixel verifies both the theme and presence of the modal scrim.",
+  "samples": [
+    {
+      "id": "before-320-light",
+      "width": 640,
+      "height": 1136,
+      "left": 34,
+      "right": 30,
+      "bottom": 34,
+      "bottomCenterRGB": [
+        200,
+        208,
+        200
+      ],
+      "insideRGB": [
+        230,
+        233,
+        231
+      ]
+    },
+    {
+      "id": "after-320-light",
+      "width": 640,
+      "height": 1136,
+      "left": 1,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        230,
+        233,
+        231
+      ],
+      "insideRGB": [
+        230,
+        233,
+        231
+      ]
+    },
+    {
+      "id": "before-390-light",
+      "width": 780,
+      "height": 1688,
+      "left": 36,
+      "right": 30,
+      "bottom": 36,
+      "bottomCenterRGB": [
+        200,
+        208,
+        200
+      ],
+      "insideRGB": [
+        232,
+        234,
+        232
+      ]
+    },
+    {
+      "id": "after-390-light",
+      "width": 780,
+      "height": 1688,
+      "left": 2,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        232,
+        234,
+        232
+      ],
+      "insideRGB": [
+        232,
+        234,
+        232
+      ]
+    },
+    {
+      "id": "before-320-dark",
+      "width": 640,
+      "height": 1136,
+      "left": 40,
+      "right": 37,
+      "bottom": 40,
+      "bottomCenterRGB": [
+        41,
+        77,
+        84
+      ],
+      "insideRGB": [
+        26,
+        39,
+        48
+      ]
+    },
+    {
+      "id": "after-320-dark",
+      "width": 640,
+      "height": 1136,
+      "left": 1,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        26,
+        39,
+        48
+      ],
+      "insideRGB": [
+        26,
+        39,
+        48
+      ]
+    },
+    {
+      "id": "before-390-dark",
+      "width": 780,
+      "height": 1688,
+      "left": 40,
+      "right": 36,
+      "bottom": 40,
+      "bottomCenterRGB": [
+        41,
+        77,
+        84
+      ],
+      "insideRGB": [
+        27,
+        39,
+        49
+      ]
+    },
+    {
+      "id": "after-390-dark",
+      "width": 780,
+      "height": 1688,
+      "left": 1,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        27,
+        39,
+        49
+      ],
+      "insideRGB": [
+        27,
+        39,
+        49
+      ]
+    },
+    {
+      "id": "android-26-threebutton-light",
+      "width": 720,
+      "height": 1520,
+      "left": 1,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        231,
+        234,
+        232
+      ],
+      "insideRGB": [
+        231,
+        234,
+        232
+      ],
+      "homeTopRed": 244,
+      "sheetTopRed": 154
+    },
+    {
+      "id": "android-26-threebutton-dark",
+      "width": 720,
+      "height": 1520,
+      "left": 1,
+      "right": 1,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        26,
+        39,
+        49
+      ],
+      "insideRGB": [
+        26,
+        39,
+        48
+      ],
+      "homeTopRed": 11,
+      "sheetTopRed": 5
+    },
+    {
+      "id": "android-37-threebutton-light",
+      "width": 720,
+      "height": 1520,
+      "left": 1,
+      "right": 0,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        231,
+        234,
+        231
+      ],
+      "insideRGB": [
+        231,
+        234,
+        231
+      ],
+      "homeTopRed": 244,
+      "sheetTopRed": 154
+    },
+    {
+      "id": "android-37-threebutton-dark",
+      "width": 720,
+      "height": 1520,
+      "left": 0,
+      "right": 0,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        26,
+        39,
+        49
+      ],
+      "insideRGB": [
+        26,
+        39,
+        48
+      ],
+      "homeTopRed": 11,
+      "sheetTopRed": 5
+    },
+    {
+      "id": "android-37-gestural-light",
+      "width": 720,
+      "height": 1520,
+      "left": 1,
+      "right": 0,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        231,
+        234,
+        231
+      ],
+      "insideRGB": [
+        231,
+        234,
+        232
+      ],
+      "homeTopRed": 244,
+      "sheetTopRed": 154
+    },
+    {
+      "id": "android-37-gestural-dark",
+      "width": 720,
+      "height": 1520,
+      "left": 0,
+      "right": 0,
+      "bottom": 1,
+      "bottomCenterRGB": [
+        26,
+        39,
+        48
+      ],
+      "insideRGB": [
+        26,
+        38,
+        48
+      ],
+      "homeTopRed": 11,
+      "sheetTopRed": 5
+    }
+  ]
+}
