@@ -230,6 +230,8 @@ class _HomeNavigationDockState extends State<HomeNavigationDock>
                                     selected: i == selected,
                                     button: true,
                                     child: InkWell(
+                                      // The animated tab indicator is the tap feedback.
+                                      splashFactory: NoSplash.splashFactory,
                                       borderRadius: BorderRadius.circular(20),
                                       onTap: () => _select(i),
                                       child: ConstrainedBox(

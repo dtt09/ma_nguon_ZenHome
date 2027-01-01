@@ -97,6 +97,9 @@ class ConnectionStatusPill extends StatelessWidget {
     child: Material(
       type: MaterialType.transparency,
       child: InkWell(
+        // The pressed highlight already gives feedback. A long-lived ripple
+        // keeps invalidating the backdrop underneath the open sheet.
+        splashFactory: NoSplash.splashFactory,
         onTap: onTap,
         borderRadius: BorderRadius.circular(32),
         child: ConstrainedBox(

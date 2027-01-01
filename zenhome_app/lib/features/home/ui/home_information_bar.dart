@@ -36,6 +36,7 @@ class HomeInformationBar extends ConsumerWidget {
       child: TextButton(
         key: const ValueKey('current_home_button'),
         style: TextButton.styleFrom(
+          splashFactory: NoSplash.splashFactory,
           foregroundColor: c.textPrimary,
           alignment: AlignmentDirectional.centerStart,
           padding: const EdgeInsets.symmetric(horizontal: 4),
