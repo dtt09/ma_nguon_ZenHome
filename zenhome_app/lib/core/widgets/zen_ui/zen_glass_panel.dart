@@ -11,12 +11,16 @@ class ZenGlassPanel extends StatelessWidget {
     super.key,
     required this.child,
     required this.color,
-    required this.rim,
+    this.rim,
     required this.corners,
     this.dock = false,
   });
   final Widget child;
-  final Color color, rim;
+  final Color color;
+
+  /// Floating panels have an outline. Full-width sheets meet the system
+  /// gesture area directly, so neither the stroke nor its inset is drawn.
+  final Color? rim;
   final BorderRadius corners;
   final bool dock;
 
@@ -26,6 +30,7 @@ class ZenGlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final outline = rim;
     final nested = context.getInheritedWidgetOfExactType<_PanelScope>() != null;
     return ClipRRect(
       borderRadius: corners,
@@ -44,7 +49,9 @@ class ZenGlassPanel extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 1),
                           borderRadius: corners,
-                          border: Border.all(color: rim),
+                          border: outline == null
+                              ? null
+                              : Border.all(color: outline),
                         ),
                       );
                     }
@@ -79,7 +86,8 @@ class _PanelFinish extends StatefulWidget {
     required this.corners,
     required this.dock,
   });
-  final Color color, rim;
+  final Color color;
+  final Color? rim;
   final BorderRadius corners;
   final bool dock;
 
@@ -130,6 +138,7 @@ class _PanelFinishState extends State<_PanelFinish> {
     final c = context.zenTokens;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final dock = widget.dock;
+    final rim = widget.rim;
     // A dock, snackbar, scrolling cell or covered dialog never samples the
     // framebuffer. A single settled popup may sample its clipped bounds.
     final blur =
@@ -151,9 +160,11 @@ class _PanelFinishState extends State<_PanelFinish> {
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: widget.corners,
-        border: Border.all(
-          color: Color.lerp(widget.rim, c.accentPrimary, dark ? .20 : .12)!,
-        ),
+        border: rim == null
+            ? null
+            : Border.all(
+                color: Color.lerp(rim, c.accentPrimary, dark ? .20 : .12)!,
+              ),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -166,17 +177,19 @@ class _PanelFinishState extends State<_PanelFinish> {
           stops: const [0, .34, .72, 1],
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(1),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: widget.corners * .96,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: dark ? .085 : .80),
+      child: rim == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.all(1),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: widget.corners * .96,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: dark ? .085 : .80),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
     return blur ? BackdropFilter(filter: _blur, child: surface) : surface;
   }

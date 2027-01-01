@@ -1230,9 +1230,8 @@ Future<T?> showZenGlassBottomSheet<T>({
           child: Material(
             color: c.elevated,
             clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              side: BorderSide(color: c.borderSubtle),
-              borderRadius: const BorderRadius.vertical(
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
             ),

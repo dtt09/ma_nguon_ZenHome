@@ -107,7 +107,6 @@ class AppSheet extends StatelessWidget {
         ),
         child: ZenGlassPanel(
           color: c.elevated,
-          rim: c.borderSubtle,
           corners: const BorderRadius.vertical(top: Radius.circular(24)),
           child: Material(
             type: MaterialType.transparency,
