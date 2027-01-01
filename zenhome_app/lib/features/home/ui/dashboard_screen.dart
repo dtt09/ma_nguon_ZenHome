@@ -658,63 +658,59 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             padding: EdgeInsets.fromLTRB(20, 4, 20, compact ? 6 : 10),
             sliver: SliverToBoxAdapter(
               child: RepaintBoundary(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AdaptiveHomeHeader(
-                      heading: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_getGreetingPrefix(), style: text.bodySmall),
-                          const SizedBox(height: 2),
-                          Text(
-                            _getUserName(),
-                            style: text.titleLarge!.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                child: DashboardOverview(
+                  greeting: AdaptiveHomeHeader(
+                    heading: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_getGreetingPrefix(), style: text.bodySmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          _getUserName(),
+                          style: text.titleLarge!.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          NotificationBadge(
-                            unreadCount: ref.watch(
-                              notificationProvider.select(
-                                (list) => list
-                                    .where((n) => n['isRead'] == false)
-                                    .length,
-                              ),
-                            ),
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const NotificationHistoryScreen(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          UserAvatar(
-                            radius: 20,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ProfileScreen(),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        NotificationBadge(
+                          unreadCount: ref.watch(
+                            notificationProvider.select(
+                              (list) => list
+                                  .where((n) => n['isRead'] == false)
+                                  .length,
+                            ),
+                          ),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationHistoryScreen(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        UserAvatar(
+                          radius: 20,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ProfileScreen(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  notices: [
                     if (_activeAnomalies.isNotEmpty) ...[
-                      const SizedBox(height: 12),
                       _buildAnomalyEmergencyBanner(context),
                     ],
                     if (!connected) ...[
-                      const SizedBox(height: 12),
                       OfflineBanner(
                         unlinked: !activeConfig.isHubLinked,
                         title: activeConfig.isHubLinked
@@ -728,84 +724,82 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             showHomeConnectionSheet(context, activeConfig),
                       ),
                     ],
-                    SizedBox(height: compact ? 10 : 14),
-                    const WeatherCard(),
-                    if (rooms.length > 1) ...[
-                      SizedBox(height: compact ? 8 : 10),
-                      RoomChipBar(
-                        rooms: rooms,
-                        selected: selected,
-                        onSelected: (value) =>
-                            setState(() => _selectedRoomCode = value),
-                      ),
-                    ] else
-                      const SizedBox(height: 8),
-                    if (devices.isNotEmpty)
-                      Consumer(
-                        builder: (context, ref, _) {
-                          final on = ref.watch(
-                            globalDeviceStatesProvider.select(
-                              (states) => devices
-                                  .where((d) => states[d.id] == true)
-                                  .length,
-                            ),
-                          );
-                          return SectionHeader(
-                            title: all
-                                ? l.uiAllDevices
-                                : l.uiDevicesInRoom(context.tr(selected)),
-                            count: connected
-                                ? l.uiOnCount('$on', '${devices.length}')
-                                : l.device_count_label('${devices.length}'),
-                            action: PopupMenuButton<_DeviceOrder>(
-                              tooltip: l.uiSort,
-                              initialValue: _order,
-                              onSelected: (value) =>
-                                  setState(() => _order = value),
-                              itemBuilder: (_) => [
-                                for (final pair in [
-                                  (_DeviceOrder.original, l.uiDefaultOrder),
-                                  (_DeviceOrder.name, l.uiByName),
-                                  if (all) (_DeviceOrder.room, l.uiByRoom),
-                                  (_DeviceOrder.active, l.uiOnFirst),
-                                ])
-                                  CheckedPopupMenuItem(
-                                    value: pair.$1,
-                                    checked: _order == pair.$1,
-                                    child: Text(pair.$2),
-                                  ),
-                              ],
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                  minWidth: 48,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.arrowUpDown,
-                                      size: 15,
-                                      color: c.accentPrimary,
+                  ],
+                  weather: const WeatherCard(),
+                  rooms: rooms.length > 1
+                      ? RoomChipBar(
+                          rooms: rooms,
+                          selected: selected,
+                          onSelected: (value) =>
+                              setState(() => _selectedRoomCode = value),
+                        )
+                      : null,
+                  section: devices.isNotEmpty
+                      ? Consumer(
+                          builder: (context, ref, _) {
+                            final on = ref.watch(
+                              globalDeviceStatesProvider.select(
+                                (states) => devices
+                                    .where((d) => states[d.id] == true)
+                                    .length,
+                              ),
+                            );
+                            return SectionHeader(
+                              title: all
+                                  ? l.uiAllDevices
+                                  : l.uiDevicesInRoom(context.tr(selected)),
+                              count: connected
+                                  ? l.uiOnCount('$on', '${devices.length}')
+                                  : l.device_count_label('${devices.length}'),
+                              action: PopupMenuButton<_DeviceOrder>(
+                                tooltip: l.uiSort,
+                                initialValue: _order,
+                                onSelected: (value) =>
+                                    setState(() => _order = value),
+                                itemBuilder: (_) => [
+                                  for (final pair in [
+                                    (_DeviceOrder.original, l.uiDefaultOrder),
+                                    (_DeviceOrder.name, l.uiByName),
+                                    if (all) (_DeviceOrder.room, l.uiByRoom),
+                                    (_DeviceOrder.active, l.uiOnFirst),
+                                  ])
+                                    CheckedPopupMenuItem(
+                                      value: pair.$1,
+                                      checked: _order == pair.$1,
+                                      child: Text(pair.$2),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        l.uiSort,
-                                        style: text.labelMedium!.copyWith(
-                                          color: c.accentPrimary,
+                                ],
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                    minWidth: 48,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.arrowUpDown,
+                                        size: 15,
+                                        color: c.accentPrimary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          l.uiSort,
+                                          style: text.labelMedium!.copyWith(
+                                            color: c.accentPrimary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
-                  ],
+                            );
+                          },
+                        )
+                      : null,
                 ),
               ),
             ),

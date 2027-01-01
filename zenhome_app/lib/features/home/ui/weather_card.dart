@@ -149,7 +149,10 @@ class WeatherSummaryStrip extends StatelessWidget {
     final c = context.zenTokens;
     return RepaintBoundary(
       child: ZenSurface(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: MediaQuery.sizeOf(context).height <= 500 ? 4 : 10,
+        ),
         child: LayoutBuilder(
           builder: (context, bounds) {
             final indoor = Consumer(

@@ -13,30 +13,79 @@ import 'package:zenhome_app/features/home/ui/room_tab.dart';
 import 'package:zenhome_app/features/home/ui/scene_section.dart';
 import 'package:zenhome_app/l10n/app_localizations.dart';
 
-Widget _homeContent(Widget child, double scale, {bool sliver = false}) => ProviderScope(
-  child: MaterialApp(
-    theme: AppTheme.lightTheme,
-    locale: const Locale('vi'),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: true),
-      child: child!,
-    ),
-    home: Scaffold(
-      body: CustomScrollView(
-        slivers: [SliverPadding(
-          padding: const EdgeInsets.all(20),
-          sliver: sliver ? child : SliverToBoxAdapter(child: child),
-        )],
+Widget _homeContent(Widget child, double scale, {bool sliver = false}) =>
+    ProviderScope(
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        locale: const Locale('vi'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: true,
+          ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: sliver ? child : SliverToBoxAdapter(child: child),
+              ),
+            ],
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
+  testWidgets('Landscape keeps the first row readable above the dock fade', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(760, 360);
+    addTearDown(t.view.reset);
+    int taps = 0;
+    Widget grid(double scale) => _homeContent(
+      SliverDeviceGrid(
+        itemCount: 9,
+        itemBuilder: (context, i) => DeviceCard(
+          key: ValueKey(i),
+          deviceName: 'Đèn trần $i',
+          roomName: 'Phòng khách',
+          showRoomName: false,
+          icon: LucideIcons.lightbulb,
+          isOn: i == 0,
+          isCooldown: i == 1,
+          lockedUntil: i == 5
+              ? DateTime.now().add(const Duration(seconds: 15))
+              : null,
+          onTap: () => taps++,
+        ),
+      ),
+      scale,
+      sliver: true,
+    );
+    await t.pumpWidget(grid(1));
+    await t.pump();
+    Rect tile(int i) => t.getRect(find.byKey(ValueKey(i)));
+    expect(tile(0).height, inInclusiveRange(48, 72));
+    expect(tile(0).top, tile(2).top);
+    expect(tile(3).top, greaterThan(tile(0).bottom));
+    expect(t.getRect(find.text('Bật').first).bottom, lessThan(tile(0).bottom));
+    await t.tap(find.byKey(const ValueKey(0)));
+    await t.tap(find.byKey(const ValueKey(1)));
+    expect(taps, 1);
+    t.view.physicalSize = const Size(640, 320);
+    await t.pumpWidget(grid(2));
+    await t.pump();
+    expect(tile(1).top, greaterThan(tile(0).bottom));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   const deviceName = 'Đèn đọc sách bên cửa sổ trong phòng sinh hoạt chung';
   const roomName = 'Phòng sinh hoạt chung của gia đình';
   for (final layout in [(320.0, 2.0, 1), (390.0, 1.0, 2), (840.0, 1.0, 4)]) {
@@ -52,14 +101,14 @@ void main() {
           SliverDeviceGrid(
             itemCount: 80,
             itemBuilder: (context, index) => DeviceCard(
-                  key: ValueKey(index),
-                  deviceName: '$deviceName $index',
-                  roomName: roomName,
-                  icon: LucideIcons.lightbulb,
-                  isOn: false,
-                  isCooldown: index == 1,
-                  onTap: () => taps++,
-                ),
+              key: ValueKey(index),
+              deviceName: '$deviceName $index',
+              roomName: roomName,
+              icon: LucideIcons.lightbulb,
+              isOn: false,
+              isCooldown: index == 1,
+              onTap: () => taps++,
+            ),
           ),
           layout.$2,
           sliver: true,
@@ -89,7 +138,9 @@ void main() {
     });
   }
 
-  testWidgets('Ngữ cảnh trống trên Trang chủ ở cỡ chữ 200% mở được trình tạo', (tester) async {
+  testWidgets('Ngữ cảnh trống trên Trang chủ ở cỡ chữ 200% mở được trình tạo', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 720);
@@ -105,12 +156,20 @@ void main() {
     final home = container.read(homeConfigProvider).activeConfig;
     home.macAddress = '001122334455';
     home.devices.add(
-      DeviceConfig(id: 'light', pin: 1, room: 'Phòng khách', name: 'Đèn', icon: 'light'),
+      DeviceConfig(
+        id: 'light',
+        pin: 1,
+        room: 'Phòng khách',
+        name: 'Đèn',
+        icon: 'light',
+      ),
     );
     await tester.tap(add);
     await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsOneWidget);
-    final actions = find.byWidgetPredicate((widget) => widget is ListView && widget.scrollDirection == Axis.vertical);
+    final actions = find.byWidgetPredicate(
+      (widget) => widget is ListView && widget.scrollDirection == Axis.vertical,
+    );
     final enable = find.text('BẬT');
     await tester.dragUntilVisible(enable, actions, const Offset(0, -140));
     await Scrollable.ensureVisible(tester.element(enable), alignment: 0.5);

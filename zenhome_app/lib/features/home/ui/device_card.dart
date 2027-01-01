@@ -18,7 +18,9 @@ class SliverDeviceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minWidth = 56 + 6 * MediaQuery.textScalerOf(context).scale(16);
+    final short = MediaQuery.sizeOf(context).height <= 420;
+    final minWidth =
+        (short ? 120 : 56) + 6 * MediaQuery.textScalerOf(context).scale(16);
     final gap = MediaQuery.sizeOf(context).height <= 800 ? 10.0 : 12.0;
     int? previousColumns;
     Widget? rows;
@@ -158,8 +160,9 @@ class DeviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.zenTokens;
     final text = Theme.of(context).textTheme;
-    // Tighten only the whitespace. The whole card remains the tap target.
+    // Keep the whole card tappable at every viewport height.
     final height = MediaQuery.sizeOf(context).height;
+    final short = height <= 420;
     final dense = height <= 800;
     final regular = height <= 880;
     final state = visualState;
@@ -222,6 +225,122 @@ class DeviceCard extends StatelessWidget {
       ),
       _ => _SwitchMark(on: isOn, ink: tone.ink, offline: offline),
     };
+    final marker = Container(
+      width: short ? 32 : 40,
+      height: short ? 32 : 40,
+      decoration: BoxDecoration(
+        color: locked ? c.danger.ink.withValues(alpha: .13) : tone.fill,
+        borderRadius: BorderRadius.circular(short ? 11 : 14),
+      ),
+      child: Icon(
+        locked ? LucideIcons.triangleAlert : icon,
+        color: tone.ink,
+        size: short ? 18 : 21,
+      ),
+    );
+    final labelBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showRoomName) ...[
+          Text(
+            roomName,
+            style: text.bodySmall!.copyWith(fontSize: 11, color: c.textMuted),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+        ],
+        Text(
+          deviceName,
+          style: text.titleSmall!.copyWith(
+            fontWeight: FontWeight.w600,
+            color: isRestricted || offline ? c.textSecondary : c.textPrimary,
+          ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        SizedBox(height: dense ? 3 : 5),
+        Row(
+          children: [
+            if (locked)
+              Icon(LucideIcons.shieldAlert, color: statusTone.ink, size: 14)
+            else
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: statusTone.ink,
+                ),
+              ),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                caption,
+                style: text.labelMedium!.copyWith(
+                  color: statusTone.ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    Widget stacked() => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            marker,
+            const SizedBox(width: 5),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: control,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(
+          height: short
+              ? 4
+              : dense
+              ? 7
+              : regular
+              ? 9
+              : 15,
+        ),
+        labelBlock,
+      ],
+    );
+    // A low landscape viewport has room for a single compact row above
+    // the dock. Keep text scalable and bound even a long lock countdown.
+    Widget inline(BoxConstraints box) {
+      final textWidth = 6 * MediaQuery.textScalerOf(context).scale(16);
+      if (box.maxWidth < 92 + textWidth) return stacked();
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            marker,
+            const SizedBox(width: 8),
+            Expanded(child: labelBlock),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: box.maxWidth - 48 - textWidth,
+              ),
+              child: control,
+            ),
+          ],
+        ),
+      );
+    }
+
     return Semantics(
       container: true,
       button: true,
@@ -232,7 +351,9 @@ class DeviceCard extends StatelessWidget {
         borderColor: rim,
         padding: EdgeInsets.symmetric(
           horizontal: dense ? 12 : 14,
-          vertical: dense
+          vertical: short
+              ? 7
+              : dense
               ? 10
               : regular
               ? 11
@@ -242,95 +363,9 @@ class DeviceCard extends StatelessWidget {
         onLongPress: pending || locked || isRestricted || !stateKnown || offline
             ? null
             : onLongPress,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: locked
-                        ? c.danger.ink.withValues(alpha: .13)
-                        : tone.fill,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    locked ? LucideIcons.triangleAlert : icon,
-                    color: tone.ink,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: control,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(
-              height: dense
-                  ? 7
-                  : regular
-                  ? 9
-                  : 15,
-            ),
-            if (showRoomName) ...[
-              Text(
-                roomName,
-                style: text.bodySmall!.copyWith(
-                  fontSize: 11,
-                  color: c.textMuted,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-            ],
-            Text(
-              deviceName,
-              style: text.titleSmall!.copyWith(
-                fontWeight: FontWeight.w600,
-                color: isRestricted || offline
-                    ? c.textSecondary
-                    : c.textPrimary,
-              ),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            SizedBox(height: dense ? 3 : 5),
-            Row(
-              children: [
-                if (locked)
-                  Icon(LucideIcons.shieldAlert, color: statusTone.ink, size: 14)
-                else
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: statusTone.ink,
-                    ),
-                  ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    caption,
-                    style: text.labelMedium!.copyWith(
-                      color: statusTone.ink,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        child: short
+            ? LayoutBuilder(builder: (_, box) => inline(box))
+            : stacked(),
       ),
     );
   }
