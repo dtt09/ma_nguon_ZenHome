@@ -759,6 +759,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   ? l.uiOnCount('$on', '${devices.length}')
                                   : l.device_count_label('${devices.length}'),
                               action: PopupMenuButton<_DeviceOrder>(
+                                clipBehavior: Clip.antiAlias,
                                 tooltip: l.uiSort,
                                 initialValue: _order,
                                 onSelected: (value) =>

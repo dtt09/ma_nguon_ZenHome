@@ -93,6 +93,7 @@ void showHomeSwitcherBottomSheet(BuildContext context, WidgetRef ref) {
           }
 
           final menu = PopupMenuButton<String>(
+            clipBehavior: Clip.antiAlias,
             tooltip: ctx.tr('manage_homes'),
             icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
             onSelected: (action) {

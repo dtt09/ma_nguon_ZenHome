@@ -1116,6 +1116,7 @@ class ZenGlassPopupMenuButton<T> extends StatelessWidget {
 
     final c = context.zenTokens;
     final result = await showMenu<T>(
+      clipBehavior: Clip.antiAlias,
       context: context,
       position: RelativeRect.fromRect(triggerRect, Offset.zero & overlay.size),
       color: c.elevated,

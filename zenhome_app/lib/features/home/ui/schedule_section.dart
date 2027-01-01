@@ -1058,6 +1058,7 @@ class ScheduleTile extends StatelessWidget {
           ),
         if (canManage)
           PopupMenuButton<int>(
+            clipBehavior: Clip.antiAlias,
             enabled: onEdit != null,
             icon: const Icon(LucideIcons.ellipsis, size: 22),
             onSelected: (v) => v == 0 ? onEdit?.call() : onDelete?.call(),

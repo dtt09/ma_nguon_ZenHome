@@ -116,6 +116,21 @@ void main() {
         matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
       );
       expect(byName.hitTestable(), findsOneWidget);
+      final surfaces = find.ancestor(
+        of: byName,
+        matching: find.byType(Material),
+      );
+      expect(
+        t
+            .widgetList<Material>(surfaces)
+            .any(
+              (m) =>
+                  m.shape is RoundedRectangleBorder &&
+                  m.clipBehavior == Clip.antiAlias,
+            ),
+        isTrue,
+        reason: 'The selected row must stay inside the rounded popup.',
+      );
       await t.tap(byName);
       await t.pumpAndSettle();
       expect(tile.hitTestable(), findsOneWidget);
