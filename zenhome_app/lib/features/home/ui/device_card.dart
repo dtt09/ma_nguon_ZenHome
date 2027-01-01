@@ -162,7 +162,7 @@ class DeviceCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     // Keep the whole card tappable at every viewport height.
     final height = MediaQuery.sizeOf(context).height;
-    final short = height <= 420;
+    final short = height <= 620;
     final dense = height <= 800;
     final regular = height <= 880;
     final state = visualState;
@@ -179,8 +179,8 @@ class DeviceCard extends StatelessWidget {
         : idle;
     final statusTone = isRestricted && !locked ? c.warning : tone;
     final label = switch (state) {
-      DeviceVisualState.on => context.tr('action_turn_on'),
-      DeviceVisualState.off => context.tr('action_turn_off'),
+      DeviceVisualState.on => context.l10n.scene_action_turn_on,
+      DeviceVisualState.off => context.l10n.scene_action_turn_off,
       DeviceVisualState.unknown => context.l10n.uiUnknown,
       DeviceVisualState.pending => context.tr('msg_processing'),
       DeviceVisualState.locked => context.l10n.uiSafetyLock,
@@ -317,7 +317,7 @@ class DeviceCard extends StatelessWidget {
         labelBlock,
       ],
     );
-    // A low landscape viewport has room for a single compact row above
+    // A short viewport can fit a single compact control row above
     // the dock. Keep text scalable and bound even a long lock countdown.
     Widget inline(BoxConstraints box) {
       final textWidth = 6 * MediaQuery.textScalerOf(context).scale(16);

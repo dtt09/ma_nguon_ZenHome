@@ -4919,4 +4919,17 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get uiGlassSessionOnly =>
       'Tùy chọn chỉ áp dụng trong lần mở ứng dụng này.';
+
+  @override
+  String get uiDevices => 'Thiết bị';
+
+  @override
+  String uiDurationHours(int count) {
+    return '$count giờ';
+  }
+
+  @override
+  String uiDurationMinutes(int count) {
+    return '$count phút';
+  }
 }

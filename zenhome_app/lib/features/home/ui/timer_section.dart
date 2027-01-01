@@ -790,8 +790,8 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
             builder: (context, value, _) {
               final minutes = value.round();
               String label(int total) => total >= 60 && total % 60 == 0
-                  ? '${total ~/ 60} ${l.hours}'
-                  : '$total ${l.minutes}';
+                  ? l.uiDurationHours(total ~/ 60)
+                  : l.uiDurationMinutes(total);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -880,6 +880,11 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
         ],
       ),
     );
+    String historyDuration(Object? value) {
+      final amount = int.tryParse(value?.toString() ?? '');
+      return amount == null ? '– ${l.minutes}' : l.uiDurationMinutes(amount);
+    }
+
     final hasHistory = _timerHistory.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -920,7 +925,7 @@ class _TimerSectionState extends ConsumerState<TimerSection> {
                 activeConfig,
               ),
               description:
-                  '${_timerActionLabel(context, item['action'])} ${item['minutes'] ?? '–'} ${l.minutes}',
+                  '${_timerActionLabel(context, item['action'])} ${historyDuration(item['minutes'])}',
               createdAt: item['timeStr']?.toString() ?? '',
               shared: item['isShared'] == true,
               author: item['authorName']?.toString() ?? '',
@@ -1164,7 +1169,7 @@ class _DurationSheetState extends State<_DurationSheet> {
             children: [
               for (final hour in [1, 2, 3, 4, 6, 8, 12, 24])
                 ChoiceChip(
-                  label: Text('$hour ${l.hours}'),
+                  label: Text(l.uiDurationHours(hour)),
                   selected: hour == h && m == 0,
                   onSelected: (_) {
                     setState(() {
@@ -1180,7 +1185,7 @@ class _DurationSheetState extends State<_DurationSheet> {
           const SizedBox(height: 12),
           Text(
             valid
-                ? '$total ${l.minutes}'
+                ? l.uiDurationMinutes(total)
                 : context.tr('quick_timer_invalid_minutes'),
             style: text.bodyMedium!.tabular.copyWith(
               color: valid ? c.textPrimary : c.danger.ink,

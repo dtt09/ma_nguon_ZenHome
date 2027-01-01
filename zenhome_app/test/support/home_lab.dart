@@ -79,6 +79,8 @@ class SampleNetwork implements LocalNetworkService {
 
   SampleNetwork(this.connected);
   @override
+  Future<void> checkConnectivity() async {}
+  @override
   bool get isLocalAvailable => connected;
   @override
   bool get isLanAvailable => connected;

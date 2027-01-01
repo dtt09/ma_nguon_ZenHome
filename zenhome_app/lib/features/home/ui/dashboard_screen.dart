@@ -646,7 +646,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final c = context.zenTokens;
     final text = Theme.of(context).textTheme;
     final l = context.l10n;
-    final compact = MediaQuery.sizeOf(context).height <= 880;
+    final size = MediaQuery.sizeOf(context);
+    final compact = size.height <= 880;
+    final smallPhone = size.height <= 620 && size.width < size.height;
     return RefreshIndicator(
       onRefresh: _onRefresh,
       color: c.accentPrimary,
@@ -667,9 +669,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         const SizedBox(height: 2),
                         Text(
                           _getUserName(),
-                          style: text.titleLarge!.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style:
+                              (smallPhone
+                                      ? text.titleMedium!
+                                      : text.titleLarge!)
+                                  .copyWith(fontWeight: FontWeight.w700),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -745,9 +749,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ),
                             );
                             return SectionHeader(
-                              title: all
+                              title: smallPhone && rooms.length > 1
+                                  ? l.uiDevices
+                                  : all
                                   ? l.uiAllDevices
                                   : l.uiDevicesInRoom(context.tr(selected)),
+                              iconOnlyAction: smallPhone,
                               count: connected
                                   ? l.uiOnCount('$on', '${devices.length}')
                                   : l.device_count_label('${devices.length}'),
@@ -774,26 +781,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                     minHeight: 48,
                                     minWidth: 48,
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.arrowUpDown,
-                                        size: 15,
-                                        color: c.accentPrimary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          l.uiSort,
-                                          style: text.labelMedium!.copyWith(
-                                            color: c.accentPrimary,
-                                          ),
+                                  child: smallPhone
+                                      ? Icon(
+                                          LucideIcons.arrowUpDown,
+                                          size: 20,
+                                          color: c.accentPrimary,
+                                        )
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
+                                          children: [
+                                            Icon(
+                                              LucideIcons.arrowUpDown,
+                                              size: 15,
+                                              color: c.accentPrimary,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                l.uiSort,
+                                                style: text.labelMedium!
+                                                    .copyWith(
+                                                      color: c.accentPrimary,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ),
                             );
@@ -865,7 +880,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         title: dev.name,
         icon: deviceIcon(dev.icon),
         subtitle:
-            '${context.tr(dev.room)} · ${context.tr(currentIsOn ? 'action_turn_on' : 'action_turn_off')}',
+            '${context.tr(dev.room)} · ${currentIsOn ? l.scene_action_turn_on : l.scene_action_turn_off}',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -892,8 +907,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     },
                     child: Text(
                       minutes < 60
-                          ? '$minutes ${l.minutes}'
-                          : '${minutes ~/ 60} ${l.hours}',
+                          ? l.uiDurationMinutes(minutes)
+                          : l.uiDurationHours(minutes ~/ 60),
                     ),
                   ),
               ],

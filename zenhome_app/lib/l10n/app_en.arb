@@ -2030,5 +2030,10 @@
   "uiGlassTitle": "Frosted glass",
   "uiGlassCaption": "Blur the background of pop-ups and highlight the navigation bar.",
   "uiGlassReduced": "Using solid surfaces to match your accessibility settings.",
-  "uiGlassSessionOnly": "This preference applies only to this session."
+  "uiGlassSessionOnly": "This preference applies only to this session.",
+  "uiDevices": "Devices",
+  "uiDurationHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@uiDurationHours": {"placeholders":{"count":{"type":"int"}}},
+  "uiDurationMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@uiDurationMinutes": {"placeholders":{"count":{"type":"int"}}}
 }

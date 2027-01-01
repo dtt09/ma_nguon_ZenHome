@@ -71,6 +71,60 @@ void main() {
   );
 
   testWidgets(
+    '320 by 568 keeps sort and the first device clear of both edge fades',
+    (t) async {
+      final lab = HomeLab();
+      lab.setState('light', true);
+      await lab.show(
+        t,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(padding: const EdgeInsets.only(top: 32, bottom: 48)),
+            child: const HomeTabScaffold(
+              information: HomeInformationBar(),
+              pages: [DashboardScreen(), SizedBox(), SizedBox()],
+            ),
+          ),
+        ),
+        size: const Size(320, 568),
+        scale: 1.3,
+      );
+      final house = find.byKey(const ValueKey('current_home_button'));
+      final status = find.byKey(const ValueKey('hub_connection_button'));
+      final sort = find.byTooltip('Sắp xếp');
+      final dock = find.byKey(const ValueKey('home_bottom_tabs'));
+      final tile = find.byType(DeviceCard).first;
+      expect(t.getCenter(house).dy, closeTo(t.getCenter(status).dy, 1));
+      expect(t.getSize(status).height, greaterThanOrEqualTo(48));
+      expect(t.getSize(sort).shortestSide, greaterThanOrEqualTo(48));
+      expect(
+        t.getBottomLeft(sort).dy,
+        lessThanOrEqualTo(t.getTopLeft(tile).dy),
+      );
+      expect(
+        t.getBottomLeft(tile).dy,
+        lessThanOrEqualTo(t.getTopLeft(dock).dy - 24),
+      );
+      expect(t.getBottomLeft(dock).dy, lessThanOrEqualTo(568 - 48));
+      await t.tap(sort);
+      await t.pumpAndSettle();
+      // The checked menu entry owns the tap. Its ListTile ignores pointers.
+      final byName = find.ancestor(
+        of: find.text('Theo tên'),
+        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+      );
+      expect(byName.hitTestable(), findsOneWidget);
+      await t.tap(byName);
+      await t.pumpAndSettle();
+      expect(tile.hitTestable(), findsOneWidget);
+      expect(lab.network.commands, isEmpty);
+      await lab.close(t);
+    },
+  );
+
+  testWidgets(
     '360 by 760 keeps the third row above the system and app navigation',
     (t) async {
       final lab = HomeLab();

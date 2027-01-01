@@ -2000,5 +2000,10 @@
   "uiGlassTitle": "Kính mờ",
   "uiGlassCaption": "Làm mờ nền bảng nổi và tạo viền sáng cho thanh điều hướng.",
   "uiGlassReduced": "Đang dùng nền đặc theo cài đặt trợ năng của máy.",
-  "uiGlassSessionOnly": "Tùy chọn chỉ áp dụng trong lần mở ứng dụng này."
+  "uiGlassSessionOnly": "Tùy chọn chỉ áp dụng trong lần mở ứng dụng này.",
+  "uiDevices": "Thiết bị",
+  "uiDurationHours": "{count} giờ",
+  "@uiDurationHours": {"placeholders":{"count":{"type":"int"}}},
+  "uiDurationMinutes": "{count} phút",
+  "@uiDurationMinutes": {"placeholders":{"count":{"type":"int"}}}
 }

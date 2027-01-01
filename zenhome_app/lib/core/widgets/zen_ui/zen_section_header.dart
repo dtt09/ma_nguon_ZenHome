@@ -10,11 +10,13 @@ class SectionHeader extends StatelessWidget {
     this.count,
     this.action,
     this.muted = false,
+    this.iconOnlyAction = false,
   });
   final String title;
   final String? count;
   final Widget? action;
   final bool muted;
+  final bool iconOnlyAction;
   @override
   Widget build(BuildContext context) {
     final c = context.zenTokens;
@@ -44,7 +46,8 @@ class SectionHeader extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 40),
       child: LayoutBuilder(
         builder: (context, box) {
-          if (action != null &&
+          if (!iconOnlyAction &&
+              action != null &&
               box.maxWidth < MediaQuery.textScalerOf(context).scale(285)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -8827,6 +8827,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This preference applies only to this session.'**
   String get uiGlassSessionOnly;
+
+  /// No description provided for @uiDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get uiDevices;
+
+  /// No description provided for @uiDurationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String uiDurationHours(int count);
+
+  /// No description provided for @uiDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String uiDurationMinutes(int count);
 }
 
 class _AppLocalizationsDelegate

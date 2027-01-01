@@ -4900,4 +4900,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get uiGlassSessionOnly =>
       'This preference applies only to this session.';
+
+  @override
+  String get uiDevices => 'Devices';
+
+  @override
+  String uiDurationHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uiDurationMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
 }

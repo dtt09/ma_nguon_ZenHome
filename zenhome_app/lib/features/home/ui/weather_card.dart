@@ -155,8 +155,18 @@ class WeatherSummaryStrip extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, bounds) {
+            final scale = MediaQuery.textScalerOf(context);
+            final stack = bounds.maxWidth < 97 + scale.scale(186);
+            // On a short phone, use the full column width for each label.
+            // At large font sizes keep one reading per row.
+            final compact =
+                stack &&
+                MediaQuery.sizeOf(context).height <= 620 &&
+                bounds.maxWidth >= 240 &&
+                scale.scale(16) <= 22.4;
             final indoor = Consumer(
               builder: (context, ref, _) => _TemperatureReading(
+                compact: compact,
                 icon: LucideIcons.house,
                 label: context.tr('temp_indoor'),
                 tone: ZenTone(c.accentOnSoft, c.accentSoft),
@@ -172,6 +182,7 @@ class WeatherSummaryStrip extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   onTap: loading ? null : onRefresh,
                   child: _TemperatureReading(
+                    compact: compact,
                     icon: LucideIcons.cloud,
                     loading: loading,
                     tone: c.warning,
@@ -181,10 +192,7 @@ class WeatherSummaryStrip extends StatelessWidget {
                 ),
               ),
             );
-            final stack =
-                bounds.maxWidth <
-                97 + MediaQuery.textScalerOf(context).scale(186);
-            if (stack) {
+            if (stack && !compact) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [indoor, const Divider(height: 16), outdoor],
@@ -219,13 +227,14 @@ class _TemperatureReading extends StatelessWidget {
     required this.tone,
     required this.label,
     required this.raw,
+    required this.compact,
     this.warnWhenHot = false,
     this.loading = false,
   });
   final IconData icon;
   final ZenTone tone;
   final String label, raw;
-  final bool warnWhenHot, loading;
+  final bool warnWhenHot, loading, compact;
   @override
   Widget build(BuildContext context) {
     final c = context.zenTokens;
@@ -239,61 +248,96 @@ class _TemperatureReading extends StatelessWidget {
       color: color,
       fontWeight: FontWeight.w700,
     );
+    final marker = Container(
+      margin: EdgeInsets.only(top: compact ? 0 : 6),
+      width: compact ? 26 : 36,
+      height: compact ? 26 : 36,
+      decoration: BoxDecoration(
+        color: visual.fill,
+        borderRadius: BorderRadius.circular(compact ? 9 : 13),
+      ),
+      child: AnimatedOpacity(
+        opacity: loading ? .68 : 1,
+        duration: ZenMotion.of(context),
+        child: Icon(icon, size: compact ? 16 : 19, color: visual.ink),
+      ),
+    );
+    final reading = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          valid
+              ? value.toStringAsFixed(value == value.truncateToDouble() ? 0 : 1)
+              : '–',
+          style: main,
+        ),
+        Text('°C', style: main.copyWith(fontSize: 14)),
+        if (warning && !compact)
+          Icon(LucideIcons.triangleAlert, size: 16, color: color),
+      ],
+    );
+    final caption = Text(
+      label,
+      style: text.bodySmall!.copyWith(color: c.textMuted, fontSize: 12),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 6),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: visual.fill,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: AnimatedOpacity(
-              opacity: loading ? .68 : 1,
-              duration: ZenMotion.of(context),
-              child: Icon(icon, size: 19, color: visual.ink),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
+      child: compact
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      valid
-                          ? value.toStringAsFixed(
-                              value == value.truncateToDouble() ? 0 : 1,
-                            )
-                          : '–',
-                      style: main,
-                    ),
-                    Text('°C', style: main.copyWith(fontSize: 14)),
                     if (warning)
-                      Icon(LucideIcons.triangleAlert, size: 16, color: color),
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          marker,
+                          PositionedDirectional(
+                            end: -4,
+                            top: -5,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: c.card,
+                              ),
+                              child: Icon(
+                                LucideIcons.triangleAlert,
+                                size: 15,
+                                color: color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      marker,
+                    const SizedBox(width: 5),
+                    Expanded(child: reading),
                   ],
                 ),
-                Text(
-                  label,
-                  style: text.bodySmall!.copyWith(
-                    color: c.textMuted,
-                    fontSize: 12,
+                const SizedBox(height: 4),
+                caption,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                marker,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [reading, caption],
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

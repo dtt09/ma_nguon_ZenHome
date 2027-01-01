@@ -31,6 +31,19 @@ class HomeInformationBar extends ConsumerWidget {
     final needsReconnect = ref.watch(
       mqttConnectionStateProvider.select((state) => state == -2),
     );
+    final size = MediaQuery.sizeOf(context);
+    final shortLabel = switch (kind) {
+      ConnectionKind.lan => 'LAN',
+      ConnectionKind.ble => 'BLE',
+      ConnectionKind.cloud when direct => context.tr('online'),
+      _ => null,
+    };
+    final concise =
+        shortLabel != null &&
+        !needsReconnect &&
+        size.height <= 620 &&
+        size.width < size.height &&
+        MediaQuery.textScalerOf(context).scale(16) <= 22.4;
     final select = Tooltip(
       message: '${context.tr('manage_homes')} · $homeName',
       child: TextButton(
@@ -72,7 +85,7 @@ class HomeInformationBar extends ConsumerWidget {
             child: ConnectionStatusPill(
               key: const ValueKey('hub_connection_button'),
               kind: kind,
-              label: status,
+              label: concise ? shortLabel : status,
               onTap: () => showHomeConnectionSheet(
                 context,
                 ref.read(homeConfigProvider).activeConfig,
@@ -107,9 +120,10 @@ class HomeInformationBar extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final stack =
+              !concise &&
               box.maxWidth <
-              MediaQuery.textScalerOf(context).scale(265) +
-                  (needsReconnect ? 48 : 0);
+                  MediaQuery.textScalerOf(context).scale(265) +
+                      (needsReconnect ? 48 : 0);
           return stack
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -13,34 +13,73 @@ import 'package:zenhome_app/features/home/ui/room_tab.dart';
 import 'package:zenhome_app/features/home/ui/scene_section.dart';
 import 'package:zenhome_app/l10n/app_localizations.dart';
 
-Widget _homeContent(Widget child, double scale, {bool sliver = false}) =>
-    ProviderScope(
-      child: MaterialApp(
-        theme: AppTheme.lightTheme,
-        locale: const Locale('vi'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+Widget _homeContent(
+  Widget child,
+  double scale, {
+  bool sliver = false,
+  String lang = 'vi',
+}) => ProviderScope(
+  child: MaterialApp(
+    theme: AppTheme.lightTheme,
+    locale: Locale(lang),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: true),
+      child: child!,
+    ),
+    home: Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(20),
+            sliver: sliver ? child : SliverToBoxAdapter(child: child),
           ),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.all(20),
-                sliver: sliver ? child : SliverToBoxAdapter(child: child),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
+  test('Timer units follow the selected language and amount', () async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    final vi = await AppLocalizations.delegate.load(const Locale('vi'));
+    expect(en.uiDurationMinutes(1), '1 minute');
+    expect(en.uiDurationMinutes(15), '15 minutes');
+    expect(en.uiDurationHours(1), '1 hour');
+    expect(en.uiDurationHours(2), '2 hours');
+    expect(vi.uiDurationMinutes(1), '1 phút');
+    expect(vi.uiDurationHours(2), '2 giờ');
+  });
+
+  testWidgets('A device displays the current state, not an action in English', (
+    t,
+  ) async {
+    Widget device(bool on) => DeviceCard(
+      deviceName: 'Lamp',
+      roomName: 'Study',
+      icon: LucideIcons.lightbulb,
+      isOn: on,
+      showRoomName: false,
+      onTap: () {},
+    );
+    await t.pumpWidget(
+      _homeContent(
+        Column(children: [device(true), device(false)]),
+        1,
+        lang: 'en',
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('On'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Turn On'), findsNothing);
+    expect(find.text('Turn Off'), findsNothing);
+  });
+
   testWidgets('Landscape keeps the first row readable above the dock fade', (
     t,
   ) async {

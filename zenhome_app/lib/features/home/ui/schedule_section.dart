@@ -370,8 +370,8 @@ class _ScheduleSectionState extends ConsumerState<ScheduleSection> {
           final hours = duration ~/ 60;
           final minutes = duration % 60;
           final summary = [
-            if (hours > 0) '$hours ${l.hours}',
-            if (minutes > 0) '$minutes ${l.minutes}',
+            if (hours > 0) l.uiDurationHours(hours),
+            if (minutes > 0) l.uiDurationMinutes(minutes),
           ].join(' ');
           Future<void> save() async {
             if (busy || !mounted || widget.readOnly) return;
