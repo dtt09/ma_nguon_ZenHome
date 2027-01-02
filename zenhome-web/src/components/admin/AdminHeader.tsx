@@ -90,11 +90,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     <header className="h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 sm:gap-4 transition-colors relative z-40">
       
       {/* Search Bar with Autocomplete Dropdown */}
-      {activeTab === 'activity' ? (
+      {activeTab === 'activity' || activeTab === 'admins' ? (
         <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
           <Server aria-hidden className="size-4 shrink-0 text-indigo-500" />
-          <span className="min-[390px]:hidden">SQLite</span>
-          <span className="hidden min-[390px]:inline">Nhật ký máy chủ</span>
+          <span className="min-[390px]:hidden">{activeTab === 'admins' ? 'Admin' : 'SQLite'}</span>
+          <span className="hidden min-[390px]:inline">{activeTab === 'admins' ? 'Quản lý admin' : 'Nhật ký máy chủ'}</span>
         </div>
       ) : (
       <div
@@ -223,7 +223,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <span>Trạng thái máy chủ</span>
         </motion.button>
 
-        {activeTab !== 'activity' && <>
+        {activeTab !== 'activity' && activeTab !== 'admins' && <>
         {/* Continuous Stream Live Ticker */}
         <motion.div 
           onClick={onToggleLiveStreaming}

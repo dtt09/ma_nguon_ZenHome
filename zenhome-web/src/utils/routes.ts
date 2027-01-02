@@ -11,6 +11,7 @@ export const TAB_TO_PATH: Record<AdminTab, string> = {
   fleet: '/admin/hardware',
   backup_server: '/admin/backup',
   activity: '/admin/activity',
+  admins: '/admin/admins',
   api_system: '/admin/api-docs',
 };
 
@@ -56,6 +57,7 @@ const PATH_ALIASES: Record<string, AdminTab> = {
   '/backups': 'backup_server',
   '/admin/backups': 'backup_server',
   '/admin/activity': 'activity',
+  '/admin/admins': 'admins',
 
   '/api-docs': 'api_system',
   '/admin/api-docs': 'api_system',

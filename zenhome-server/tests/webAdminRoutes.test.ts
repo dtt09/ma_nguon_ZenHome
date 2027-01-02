@@ -29,7 +29,7 @@ test('direct WebAdmin links work below a hidden workspace directory', async t =>
     redirect: 'error', signal: AbortSignal.timeout(5000), headers: { Connection: 'close' },
   });
 
-  for (const route of ['/', '/admin', '/admin/overview', '/admin/database', '/admin/activity', '/admin/crashes?tab=all']) {
+  for (const route of ['/', '/admin', '/admin/overview', '/admin/database', '/admin/activity', '/admin/admins', '/admin/crashes?tab=all']) {
     const response = await get(route);
     assert.equal(response.status, 200, route);
     assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'");

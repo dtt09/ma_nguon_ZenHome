@@ -9,7 +9,8 @@
     "build:web": "cd ../zenhome-web && npm run build",
     "build": "tsc --noEmit && npm run build:web",
     "test": "tsx --test tests/security.test.ts",
-    "test:webadmin": "tsx --test tests/appVersion.test.ts tests/dashboard.test.ts tests/webAdminRoutes.test.ts tests/dashboardReads.test.ts ../zenhome-web/tests/dashboardActions.test.ts ../zenhome-web/tests/dashboardRead.test.ts && npm run test:activity",
+    "test:webadmin": "tsx --test tests/appVersion.test.ts tests/dashboard.test.ts tests/webAdminRoutes.test.ts tests/dashboardReads.test.ts ../zenhome-web/tests/dashboardActions.test.ts ../zenhome-web/tests/dashboardRead.test.ts && npm run test:activity && npm run test:accounts",
+    "test:accounts": "tsx --test tests/adminAccounts.test.ts ../zenhome-web/tests/adminAccounts.test.ts",
     "test:activity": "tsx --test tests/operations.test.ts ../zenhome-web/tests/operations.test.ts tests/adminActivity.test.ts tests/adminActivityHttp.test.ts tests/backupSnapshot.test.ts ../zenhome-web/tests/adminActivity.test.ts ../zenhome-web/tests/backupRestore.test.ts"
   },
   "dependencies": {

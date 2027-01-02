@@ -1,5 +1,6 @@
 export const activityGroups = {
   access: 'Tài khoản và truy cập',
+  team: 'Quản lý admin',
   home: 'Nhà và thành viên',
   device: 'Thiết bị và Hub',
   automation: 'Ngữ cảnh và lịch',
@@ -12,7 +13,7 @@ export const activityGroups = {
 
 export const roles = { admin: 'Quản trị viên', member: 'Thành viên', unknown: 'Chưa xác định' } as const;
 export const methods = {
-  firebase: 'Tài khoản Firebase', passkey: 'Passkey', shared: 'Mã chung', declared: 'Tên tự khai',
+  account: 'Admin riêng', firebase: 'Tài khoản Firebase', passkey: 'Passkey', shared: 'Mã chung', declared: 'Tên tự khai',
   session: 'Phiên ứng dụng', project: 'Quản trị dự án', unknown: 'Chưa xác định',
 } as const;
 export type Outcome = 'accepted' | 'denied' | 'error';

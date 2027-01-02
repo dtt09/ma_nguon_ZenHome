@@ -1,7 +1,9 @@
 import { displayLabel } from '../core/activityContext';
 import { observeActivity, legacyAction } from '../middlewares/adminActivity';
 import { signAdminSession } from '../core/passkeyService';
-import { ADMIN_SECRET, safeCompare } from '../middlewares/auth';
+import { createAdminAccountsRouter } from './v1/adminAccounts.routes';
+import { createTeamReports } from '../core/teamReports';
+import { adminAccounts, ADMIN_SECRET, safeCompare } from '../middlewares/auth';
 import { authorizeDeviceRequest } from '../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { openApiSpec } from '../docs/openapiSpec';
@@ -49,6 +51,9 @@ apiRouter.get('/v1/openapi.json', (req: Request, res: Response) => {
 // ==========================================
 // GẮN CÁC PHÂN HỆ API CHUẨN V1 (MODULAR REST API)
 // ==========================================
+apiRouter.use('/v1/admin-accounts', apiLimiter, createAdminAccountsRouter({
+  store: adminAccounts, authorize: requireAdminAuth, reports: createTeamReports(db, invalidateDashboardCache),
+}));
 apiRouter.use('/v1/devices', apiLimiter, devicesRouter);
 apiRouter.use('/v1/scenes', apiLimiter, scenesRouter);
 apiRouter.use('/v1/schedules', apiLimiter, schedulesRouter);

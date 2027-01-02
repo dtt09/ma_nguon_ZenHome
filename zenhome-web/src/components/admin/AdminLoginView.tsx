@@ -1,6 +1,8 @@
+import { AdminAccountLogin } from './AdminAccountLogin';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  UserRound,
   Lock,
   Key,
   ShieldCheck,
@@ -29,6 +31,8 @@ interface AdminLoginViewProps {
 }
 
 export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }) => {
+  const [named, setNamed] = useState(false);
+  const [namedBusy, setNamedBusy] = useState(false);
   const [operatorName, setOperatorName] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -177,7 +181,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="w-full max-w-md relative z-10 animate-in fade-in zoom-in-95 duration-300">
-        <div className="backdrop-blur-2xl bg-slate-900/85 border border-slate-700/60 rounded-3xl p-8 shadow-2xl shadow-teal-950/40">
+        <div className="backdrop-blur-2xl bg-slate-900/85 border border-slate-700/60 rounded-3xl p-5 sm:p-8 shadow-2xl shadow-teal-950/40">
           {/* Logo & Header */}
           <div className="text-center mb-6">
             <motion.div
@@ -186,7 +190,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
               className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 p-0.5 shadow-lg shadow-teal-500/30 mb-4"
             >
               <div className="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center">
-                {loginMode === 'passkey' ? (
+                {!named && loginMode === 'passkey' ? (
                   <Fingerprint className="w-8 h-8 text-teal-400 animate-pulse" />
                 ) : (
                   <ShieldCheck className="w-8 h-8 text-teal-400" />
@@ -198,61 +202,30 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
             </h1>
             <p className="text-xs text-slate-400 mt-1 flex items-center justify-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-teal-400" />
-              <span>Hệ thống Giám sát & Điều phối IoT Toàn quyền</span>
+              <span>Quản trị và giám sát hệ thống IoT</span>
             </p>
           </div>
 
-          {/* Authentication Mode Tabs */}
-          <div className="mb-6 flex rounded-xl bg-slate-950/80 p-1 border border-slate-800 text-xs font-semibold">
-            <button
-              onClick={() => {
-                setLoginMode('passkey');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-2 relative ${
-                loginMode === 'passkey'
-                  ? 'text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {loginMode === 'passkey' && (
-                <motion.div
-                  layoutId="admin-auth-tab"
-                  className="absolute inset-0 bg-teal-600 rounded-lg shadow-sm"
-                  transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Fingerprint className="w-4 h-4" />
-                <span>Passkey (FIDO2)</span>
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setLoginMode('secret');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition flex items-center justify-center gap-2 relative ${
-                loginMode === 'secret'
-                  ? 'text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {loginMode === 'secret' && (
-                <motion.div
-                  layoutId="admin-auth-tab"
-                  className="absolute inset-0 bg-slate-800 rounded-lg shadow-sm"
-                  transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <Key className="w-3.5 h-3.5" />
-                <span>Master Secret</span>
-              </span>
-            </button>
+          <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1 text-xs font-semibold" aria-label="Cách đăng nhập">
+            {([
+              ['account', 'Tài khoản admin', UserRound],
+              ['passkey', 'Passkey', Fingerprint],
+              ['secret', 'Master Secret', Key],
+            ] as const).map(([mode, label, Icon]) => {
+              const selected = named ? mode === 'account' : loginMode === mode;
+              return <button key={mode} type="button" disabled={isLoading || isPasskeyLoading || namedBusy || !!successMessage}
+                aria-pressed={selected} className={'flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 transition ' +
+                  (selected ? 'bg-teal-700 text-white' : 'text-slate-300 hover:bg-slate-800')}
+                onClick={() => {
+                  setNamed(mode === 'account');
+                  if (mode !== 'account') setLoginMode(mode);
+                  setSecretKey(''); setShowKey(false); setErrorMessage(null);
+                }}>
+                <Icon className="size-4" aria-hidden />{label}
+              </button>;
+            })}
           </div>
-
+          {named ? <AdminAccountLogin onLoginSuccess={onLoginSuccess} busy={namedBusy} onPending={setNamedBusy} /> : <>
           {/* Messages */}
           {errorMessage && (
             <div className="mb-5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2 animate-in fade-in duration-200">
@@ -447,10 +420,11 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
             )}
           </AnimatePresence>
 
+          </>}
           {/* Footer note */}
           <div className="mt-6 pt-5 border-t border-slate-800 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-teal-500/70" />
-            <span>Xác thực FIDO2 / WebAuthn & Token 2 lớp ZenHome Guard</span>
+            <span>{named ? 'Phiên admin riêng có hiệu lực 15 phút.' : 'Chỉ dành cho người được cấp quyền quản trị.'}</span>
           </div>
         </div>
       </div>

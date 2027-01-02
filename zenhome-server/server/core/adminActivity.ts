@@ -1,7 +1,7 @@
 import { actorMethods, actorRoles, displayLabel, foldSearch, type ActivityActor, type ActivityRole } from './activityContext';
 import type { Database } from 'sqlite3';
 
-export const activityGroups = ['access', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
+export const activityGroups = ['access', 'team', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
 export const activityOutcomes = ['accepted', 'denied', 'error'] as const;
 export const activityDays = [1, 7, 30] as const;
 type Group = typeof activityGroups[number];
@@ -9,6 +9,18 @@ type Outcome = typeof activityOutcomes[number];
 
 // Only server-defined action codes enter SQLite. Labels never contain request data.
 const labels = {
+  'team.login': 'Đăng nhập tài khoản admin',
+  'team.activate': 'Kích hoạt tài khoản admin',
+  'team.create': 'Tạo tài khoản admin',
+  'team.edit': 'Sửa tên hoặc quyền admin',
+  'team.lock': 'Khóa tài khoản admin',
+  'team.unlock': 'Mở khóa tài khoản admin',
+  'team.reset': 'Cấp lại mã kích hoạt admin',
+  'team.password': 'Đổi mật khẩu admin',
+  'team.revokeSession': 'Thu hồi một phiên admin',
+  'team.revokeAll': 'Thu hồi tất cả phiên admin',
+  'team.denied': 'Truy cập ngoài quyền được cấp',
+  'team.operation': 'Quản lý tài khoản admin',
   'access.memberLogout': 'Đăng xuất thành viên',
   'access.appLogin': 'Ứng dụng ghi nhận đăng nhập',
   'access.untrustedLogin': 'Đăng nhập trên máy chưa tin cậy',
@@ -191,6 +203,7 @@ export const sensitiveActions: ActivityAction[] = [
   'home.remove', 'home.delete', 'device.reset', 'device.unlink', 'device.cert', 'backup.restore', 'backup.download',
   'release.publish', 'release.deploy', 'system.cleanup', 'system.maintenance', 'system.restart', 'system.clear',
   'project.disable', 'project.revoke',
+  'team.create', 'team.edit', 'team.lock', 'team.unlock', 'team.reset', 'team.revokeSession', 'team.revokeAll',
 ];
 const sensitiveSql = sensitiveActions.map(action => "'" + action + "'").join(',');
 

@@ -78,10 +78,12 @@ export function createAdminActivity(database: () => Database) {
     return (req, res, next) => {
       const action = typeof select === 'function' ? select(req) : select;
       if (action && req.method !== 'HEAD') {
+        res.locals.activityObserved = true;
         const started = performance.now();
         const complete = () => {
           res.off('finish', complete);
           res.off('close', complete);
+          if (res.locals.skipActivity) return;
           void record({
             action, recordedAt: Date.now(), status: res.writableFinished ? res.statusCode : null,
             durationMs: Math.round(performance.now() - started),

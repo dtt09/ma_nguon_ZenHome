@@ -1,3 +1,7 @@
+import { createAdminAccounts, isTeamToken, type TeamSession } from '../core/adminAccounts';
+import { getDb } from '../core/database';
+import { adminActivity } from './adminActivity';
+import { createAccountAuth } from './accountAuth';
 import { displayLabel, type ActorMethod } from '../core/activityContext';
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
@@ -20,6 +24,8 @@ export interface AuthenticatedUser {
   displayName?: string;
   authMethod?: ActorMethod;
   passkeyName?: string;
+  team?: TeamSession;
+  adminMachine?: string;
   expiresAt?: number;
   role: 'admin' | 'user';
 }
@@ -47,9 +53,14 @@ if (!ADMIN_SECRET) {
  */
 export { checkUserPermission, checkOwnerOrAdminPermission } from '../core/accessPolicy';
 
+export const adminAccounts = createAdminAccounts(getDb);
+const authenticateAccount = createAccountAuth(adminAccounts, adminActivity.record);
+
 export async function authenticateCredential(token: string): Promise<AuthenticatedUser | null> {
   if (!token || isTokenRevoked(token)) return null;
   if (ADMIN_SECRET && safeCompare(token, ADMIN_SECRET)) return { uid: 'admin', role: 'admin', authMethod: 'shared' };
+  // Named accounts must go through the HTTP allowlist, including when used on a socket.
+  if (isTeamToken(token)) return null;
   const passkey = await verifyAdminJwt(token);
   if (passkey) return {
     uid: passkey.sub, role: 'admin', expiresAt: passkey.exp! * 1000,
@@ -75,6 +86,7 @@ function authenticate(adminOnly: boolean) {
     if (adminOnly) res.set('Cache-Control', 'private, no-store');
     const auth = req.get('Authorization') || '';
     const token = (/^Bearer (\S+)$/i.exec(auth)?.[1] || req.get('x-api-key') || '').trim();
+    if (isTeamToken(token) && !safeCompare(token, ADMIN_SECRET)) return authenticateAccount(token, req, res, next);
     const user = await authenticateCredential(token);
     if (!user) return res.status(401).json({ success: false, error: 'Thông tin xác thực không hợp lệ hoặc đã hết hạn.' });
     req.user = user;

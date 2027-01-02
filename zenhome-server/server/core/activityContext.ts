@@ -1,5 +1,5 @@
 export const actorRoles = ['admin', 'member', 'unknown'] as const;
-export const actorMethods = ['firebase', 'passkey', 'shared', 'declared', 'session', 'project', 'unknown'] as const;
+export const actorMethods = ['firebase', 'account', 'passkey', 'shared', 'declared', 'session', 'project', 'unknown'] as const;
 export type ActivityRole = typeof actorRoles[number];
 export type ActorMethod = typeof actorMethods[number];
 export type ActivityActor = {
@@ -15,6 +15,7 @@ type Principal = {
   displayName?: string;
   authMethod?: ActorMethod;
   passkeyName?: string;
+  adminMachine?: string;
 };
 
 // Keep short display labels only. Do not persist credentials, contact details, raw user agents or device IDs.
@@ -57,6 +58,6 @@ export function describeActor(user: Principal | undefined, ua?: string, target?:
     role === 'member' ? 'Thành viên' : method === 'shared' ? 'Quản trị dùng mã chung' : 'Quản trị viên');
   const passkey = method === 'passkey' ? displayLabel(user?.passkeyName) : '';
   const reported = method === 'firebase' ? reportedModel(model) : '';
-  const machine = reported || [passkey, clientMachine(ua)].filter(Boolean).join(' · ');
+  const machine = (method === 'account' && displayLabel(user?.adminMachine)) || reported || [passkey, clientMachine(ua)].filter(Boolean).join(' · ');
   return { role, name, machine, method, target: displayLabel(target) };
 }

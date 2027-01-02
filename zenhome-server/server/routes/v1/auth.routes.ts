@@ -26,7 +26,7 @@ import {
   getEffectiveRpID,
   getEffectiveOrigins,
 } from '../../core/passkeyService';
-import { requireAdminAuth, requireAuth } from '../../middlewares/auth';
+import { adminAccounts, requireAdminAuth, requireAuth } from '../../middlewares/auth';
 import { apiLimiter, actionLimiter } from '../../middlewares/rateLimiter';
 
 export const authRouter = Router();
@@ -346,11 +346,14 @@ authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, observeActivi
 // ==========================================
 // 9. ĐĂNG XUẤT VÀ THU HỒI TOKEN (REVOCATION)
 // ==========================================
-authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role === 'admin' ? 'access.logout' : 'access.memberLogout'), (req: Request, res: Response) => {
+authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role === 'admin' ? 'access.logout' : 'access.memberLogout'), async (req: Request, res: Response) => {
   // Revoke only the credential that authenticated this request. Never accept an
   // arbitrary token from the body, otherwise logout becomes a token-DoS primitive.
   const token = req.authToken;
-  if (token && req.user?.expiresAt) {
+  if (token && req.user?.team) {
+    try { await adminAccounts.logout(token); }
+    catch { return res.status(503).json({ success: false, error: 'Chưa thu hồi được phiên đăng nhập.' }); }
+  } else if (token && req.user?.expiresAt) {
     revokeToken(token, 'user_logout', req.user.expiresAt);
   }
 

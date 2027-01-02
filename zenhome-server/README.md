@@ -2,6 +2,10 @@
 
 ZenHome is an IoT Smart Home automation platform and microcontroller management dashboard. Migrated from the ZenHome Flutter mobile client and ESP32 firmware project into a high-performance, responsive React web application.
 
+## Quản trị WebAdmin
+
+[Hướng dẫn cấp tài khoản admin, phân quyền, khóa và thu hồi phiên](../docs/Quan-ly-admin.md)
+
 ## Key Features
 
 - **Dashboard & Room Controls**:

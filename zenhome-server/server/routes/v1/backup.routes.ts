@@ -8,9 +8,17 @@ import { executeDeleteAccountRequest } from '../../zenhomeWorker';
 import { requireAdminAuth, requireAuth, checkOwnerOrAdminPermission } from '../../middlewares/auth';
 import { authorizeDeviceRequest, normalizeMacAddress } from '../../core/deviceAuthorization';
 import { findUser } from '../../utils/firestoreHelper';
+import rateLimit from 'express-rate-limit';
 import { createRealDatabaseBackup, getBackupFilePath, previewBackup, restoreDatabaseFromBackup } from '../../core/backupEngine';
 
 export const backupRouter = Router();
+
+// Creating a snapshot reads Firestore and can rotate an old file. Limit named operators across all of their sessions.
+const operatorBackupLimit = rateLimit({
+  windowMs: 10 * 60_000, limit: 2, standardHeaders: true, legacyHeaders: false,
+  skip: req => !req.user?.team, keyGenerator: req => req.user?.team?.id || 'other',
+  message: { success: false, error: 'Mỗi tài khoản Vận hành được tạo tối đa hai bản sao lưu trong 10 phút.' },
+});
 
 /**
  * @route   GET /api/v1/backup/status
@@ -41,7 +49,7 @@ backupRouter.get('/status', (req: Request, res: Response) => {
  * @route   POST /api/v1/backup/trigger
  * @desc    Khởi tạo một bản Snapshot sao lưu dữ liệu toàn hệ thống lưu vào Disk (Yêu cầu Admin Auth)
  */
-backupRouter.post('/trigger', observeActivity('backup.create'), requireAdminAuth, async (req: Request, res: Response) => {
+backupRouter.post('/trigger', observeActivity('backup.create'), requireAdminAuth, operatorBackupLimit, async (req: Request, res: Response) => {
   try {
     const record = await createRealDatabaseBackup();
 

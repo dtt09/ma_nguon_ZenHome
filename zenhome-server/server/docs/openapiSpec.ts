@@ -1,3 +1,4 @@
+import { adminAccountPaths } from './adminAccountPaths';
 import { activityDays, activityGroups, activityOutcomes } from '../core/adminActivity';
 
 export const openApiSpec = {
@@ -27,6 +28,7 @@ export const openApiSpec = {
     { apiKeyAuth: [] }
   ],
   tags: [
+    { name: "Quản lý admin", description: "Tài khoản quản trị riêng, phân quyền và thu hồi phiên trên máy chủ" },
     { name: "Người Dùng (Users)", description: "Quản lý tài khoản, hồ sơ chủ nhà và phiên đăng nhập di động thực tế từ Firestore" },
     { name: "Thiết Bị (Devices)", description: "CRUD thiết bị thực tế trong Firestore và điều khiển phần cứng qua MQTT Retry Engine" },
     { name: "Ngữ Cảnh (Scenes)", description: "Khai báo và kích hoạt các kịch bản tự động hóa thông minh lưu trực tiếp trong Firestore" },
@@ -38,6 +40,7 @@ export const openApiSpec = {
     { name: "Hệ Thống (System)", description: "Kiểm tra nhịp tim (Health check), trạng thái bộ đệm RAM và nhật ký sự kiện thời gian thực" }
   ],
   paths: {
+    ...adminAccountPaths,
     "/api/v1/system/admin-activity": {
       get: {
         tags: ["Hệ Thống (System)"],

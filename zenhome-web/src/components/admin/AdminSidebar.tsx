@@ -7,6 +7,7 @@ import {
   BarChart3, 
   Server,
   History,
+  UserCog,
   Code2,
   MessageSquareWarning,
   LogOut,
@@ -17,7 +18,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { getPathForTab } from '../../utils/routes';
 import type { DataSource } from '../../services/dashboardRead';
 
-export type AdminTab = 'overview' | 'customers' | 'bug_reports' | 'crash_logs' | 'database' | 'fleet' | 'backup_server' | 'activity' | 'api_system';
+export type AdminTab = 'overview' | 'customers' | 'bug_reports' | 'crash_logs' | 'database' | 'fleet' | 'backup_server' | 'activity' | 'admins' | 'api_system';
 
 interface AdminSidebarProps {
   activeTab: AdminTab;
@@ -116,6 +117,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       badgeColor: 'bg-amber-100 text-amber-900 dark:bg-amber-300 dark:text-amber-950',
     },
     {
+      id: 'admins' as AdminTab,
+      label: 'Quản lý admin',
+      icon: <UserCog className="size-4 shrink-0" />,
+      badge: null,
+    },
+    {
       id: 'api_system' as AdminTab,
       label: 'Hệ thống REST API',
       icon: <Code2 className="w-4 h-4 shrink-0" />,
@@ -184,7 +191,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           <div className="mx-3 mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/70">
             <span className="block text-slate-500 dark:text-slate-400">Nguồn dữ liệu</span>
             <span className="mt-1 block font-semibold text-indigo-700 dark:text-indigo-300">
-              {activeTab === 'activity' ? 'SQLite trên máy chủ'
+              {activeTab === 'activity' || activeTab === 'admins' ? 'SQLite trên máy chủ'
                 : source === 'emulator' ? 'Firestore giả lập'
                 : source === 'cloud' ? 'Cloud Firestore' : 'Chưa xác định'}
             </span>

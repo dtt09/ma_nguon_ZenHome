@@ -20,12 +20,15 @@ import { RealCustomerUser } from './types/admin';
 import { AdminLoginView } from './components/admin/AdminLoginView';
 import { getTabFromPath, getPathForTab, navigateToTab } from './utils/routes';
 import { getAdminSecret, DEFAULT_SERVER_URL } from './services/backupServerService';
+import { isNamedSession } from './services/adminAccounts';
 import { useJournalRead } from './hooks/useJournalRead';
 import { readAlertTotals } from './services/operations';
 import { useSystemAlerts } from './hooks/useSystemAlerts';
 import { Info, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+const AdminAccountsView = React.lazy(() => import('./components/admin/AdminAccountsView'));
+const TeamConsole = React.lazy(() => import('./components/admin/TeamConsole'));
 const AdminActivityView = React.lazy(() => import('./components/admin/AdminActivityView'));
 
 export const App: React.FC = () => {
@@ -58,11 +61,11 @@ export const App: React.FC = () => {
       localStorage.removeItem('zenhome_auth_method');
       localStorage.removeItem('zenhome_passkey_name');
       // Kích hoạt storage event cho các tab khác
-      localStorage.setItem('zenhome_logout_event', String(Date.now()));
+      if (!isNamedSession(adminKey)) localStorage.setItem('zenhome_logout_event', String(Date.now()));
     } catch (_) {}
 
     // ZH-MED-19: Bắn tín hiệu qua BroadcastChannel cho các tab cùng origin
-    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+    if (!isNamedSession(adminKey) && typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       try {
         const bc = new BroadcastChannel('zenhome_auth_channel');
         bc.postMessage({ type: 'LOGOUT', timestamp: Date.now() });
@@ -80,7 +83,7 @@ export const App: React.FC = () => {
       try {
         bc = new BroadcastChannel('zenhome_auth_channel');
         bc.onmessage = (event) => {
-          if (event.data?.type === 'LOGOUT') {
+          if (event.data?.type === 'LOGOUT' && !isNamedSession(getAdminSecret())) {
             sessionStorage.removeItem('zenhome_admin_key');
             sessionStorage.removeItem('zenhome_auth_method');
             sessionStorage.removeItem('zenhome_passkey_name');
@@ -92,6 +95,7 @@ export const App: React.FC = () => {
     }
 
     const onStorage = (e: StorageEvent) => {
+      if (isNamedSession(getAdminSecret())) return;
       if (e.key === 'zenhome_logout_event' || (e.key === 'zenhome_admin_key' && !e.newValue)) {
         sessionStorage.removeItem('zenhome_admin_key');
         sessionStorage.removeItem('zenhome_auth_method');
@@ -134,7 +138,7 @@ export const App: React.FC = () => {
     sessionStorage.removeItem('zenhome_admin_key');
     sessionStorage.removeItem('zenhome_auth_method');
     sessionStorage.removeItem('zenhome_passkey_name');
-    setNotice('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+    setNotice('Phiên quản trị đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.');
     setIsAuthenticated(false);
   }, []);
 
@@ -145,9 +149,18 @@ export const App: React.FC = () => {
           setNotice('');
           setIsAuthenticated(true);
         }} />
-        {notice && <p role="status" className="fixed bottom-4 inset-x-4 text-center text-sm text-white">{notice}</p>}
+        {notice && <p role="status" className="fixed bottom-3 inset-x-3 z-20 mx-auto max-w-lg rounded-xl bg-slate-800 px-4 py-3 text-center text-sm text-white shadow-lg">{notice}</p>}
       </>
     );
+  }
+
+  if (isNamedSession(getAdminSecret())) {
+    return <React.Suspense fallback={<p role="status">Đang kiểm tra phiên quản trị…</p>}>
+      <TeamConsole onExpired={expireSession} onLogout={handleLogout} onPasswordChanged={() => {
+        expireSession();
+        setNotice('Đã đổi mật khẩu và thu hồi tất cả phiên. Vui lòng đăng nhập lại.');
+      }} />
+    </React.Suspense>;
   }
 
   return <AdminDashboard handleLogout={handleLogout} expireSession={expireSession} />;
@@ -243,7 +256,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
     deleteCrashLog,
     sendTestCrash,
     batchResolve,
-  } = useFirebaseRealtimeData(activeTab !== 'activity', expireSession);
+  } = useFirebaseRealtimeData(activeTab !== 'activity' && activeTab !== 'admins', expireSession);
 
   // Sync theme
   useEffect(() => {
@@ -285,7 +298,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
     isSocketConnected,
     dismissAlert,
     clearAllAlerts,
-  } = useSystemAlerts(true, activeTab !== 'activity' && source === 'cloud');
+  } = useSystemAlerts(true, activeTab !== 'activity' && activeTab !== 'admins' && source === 'cloud');
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased font-sans transition-colors">
@@ -337,7 +350,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
 
         {/* Scrollable Main Views with Animate UI Fluid Transitions */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
-          {activeTab !== 'activity' && (activeTab === 'overview' || activeTab === 'database' || error || readWarning) && (
+          {activeTab !== 'activity' && activeTab !== 'admins' && (activeTab === 'overview' || activeTab === 'database' || error || readWarning) && (
             <DataStatus
               source={source} loading={isLoading} error={error} warning={readWarning}
               lastSync={lastSyncTime} homes={customers.length} devices={stats.totalDevices}
@@ -428,6 +441,12 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
             {activeTab === 'activity' && (
               <React.Suspense fallback={<p role="status">Đang mở nhật ký…</p>}>
                 <AdminActivityView onExpired={expireSession} />
+              </React.Suspense>
+            )}
+
+            {activeTab === 'admins' && (
+              <React.Suspense fallback={<p role="status">Đang mở quản lý admin…</p>}>
+                <AdminAccountsView onExpired={expireSession} />
               </React.Suspense>
             )}
 
