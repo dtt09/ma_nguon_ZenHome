@@ -41,7 +41,7 @@ test('browser sends activation credentials in a non-cached POST only and forward
   assert.equal(sent[1].url, '/api/v1/admin-accounts/public-account');
   assert.equal(sent[1].init?.method, 'PATCH');
   assert.equal(new Headers(sent[1].init?.headers).get('Authorization'), 'Bearer session-fixture');
-  assert.deepEqual(JSON.parse(String(sent[1].init?.body)), { version: 8, operation: 'revokeSession', sessionId: 'session-reference' });
+  assert.deepEqual(JSON.parse(String(sent[1].init?.body)), { version: 8, operation: 'revokeSession', sessionId: 'session-reference', expectedUsername: user.username });
 });
 
 test('expired sessions and denied requests are distinguishable from network errors', async t => {

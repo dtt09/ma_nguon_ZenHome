@@ -6,7 +6,7 @@ export const openApiSpec = {
   info: {
     title: "ZenHome Smart IoT & Automation Ecosystem API",
     version: "2.5.0-stem",
-    description: "Hệ thống RESTful API toàn diện kết nối trực tiếp với cơ sở dữ liệu Google Cloud Firestore và Broker MQTT HiveMQ Cloud TLS (Port 8883). Xử lý thông tin chính xác 100%, không sử dụng dữ liệu ảo, hỗ trợ quản lý người dùng, thiết bị phần cứng, ngữ cảnh tự động, lịch trình tập trung chống trôi giờ và giám sát an toàn cháy nổ.",
+    description: "API ZenHome quản lý người dùng, thiết bị và tự động hóa. API quản trị kiểm tra quyền và có thể trả HTTP 428 để yêu cầu xác thực lại. Xem POST /api/v1/auth/confirm trước khi gửi lại truy vấn hoặc thao tác.",
     contact: {
       name: "Đinh Tử Thuật - THPT Trần Hưng Đạo",
       email: "dinhtuthuat2103@gmail.com",
@@ -45,12 +45,12 @@ export const openApiSpec = {
       get: {
         tags: ["Hệ Thống (System)"],
         summary: "Đọc nhật ký quản trị trên máy chủ hiện tại",
-        description: "Chỉ dành cho quản trị viên. Các bộ đếm áp dụng cho khoảng thời gian và nhóm đã chọn, trước khi lọc kết quả hoặc phân trang.",
+        description: "Chỉ dành cho quản trị viên. Nhóm login tổng hợp các lần đăng nhập, query ghi truy vấn và deployment bổ sung trạng thái đồng bộ lịch sử Git và bản chạy. Bộ đếm tính trước khi lọc kết quả hoặc phân trang.",
         parameters: [
           { name: "days", in: "query", schema: { type: "integer", enum: activityDays, default: 7 } },
           { name: "group", in: "query", schema: { type: "string", enum: activityGroups } },
           { name: "outcome", in: "query", schema: { type: "string", enum: activityOutcomes } },
-          { name: "role", in: "query", schema: { type: "string", enum: ["admin", "member", "unknown"] } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["admin", "member", "system", "unknown"] } },
           { name: "attention", in: "query", schema: { type: "string", enum: ["1"] } },
           { name: "before", in: "query", description: "Dùng nextBefore của trang trước", schema: { type: "integer", minimum: 1 } },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } },
@@ -60,6 +60,7 @@ export const openApiSpec = {
           "400": { description: "Bộ lọc không hợp lệ" },
           "401": { description: "Cần đăng nhập" },
           "403": { description: "Cần quyền quản trị" },
+          "428": { description: "Cần đăng nhập hoặc xác thực lại trong 5 phút gần nhất" },
           "503": { description: "Chưa thể đọc SQLite" },
         },
       },
@@ -868,7 +869,7 @@ export const openApiSpec = {
         type: "http",
         scheme: "bearer",
         bearerFormat: "JWT / MasterKey",
-        description: "Mã Master Key Quản trị viên (zenhome-admin-secret-2026) hoặc Firebase ID Token"
+        description: "Phiên đăng nhập ZenHome hoặc Firebase ID Token theo quyền của API"
       },
       apiKeyAuth: {
         type: "apiKey",

@@ -28,8 +28,8 @@ export function Loading() {
   </p>;
 }
 
-export function Dialog({ title, children, busy, close }: {
-  title: string; children: ReactNode; busy: boolean; close: () => void;
+export function Dialog({ title, children, busy, close, wide }: {
+  title: string; children: ReactNode; busy: boolean; close: () => void; wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -39,7 +39,8 @@ export function Dialog({ title, children, busy, close }: {
     return () => modal.close();
   }, []);
   return <dialog ref={ref} aria-labelledby={heading} onCancel={event => { event.preventDefault(); if (!busy) close(); }}
-    className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm dark:bg-slate-900 dark:text-slate-100">
+    className={'fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm dark:bg-slate-900 dark:text-slate-100 ' +
+      (wide ? 'max-w-2xl' : 'max-w-lg')}>
     <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
       <h2 id={heading} className="min-w-0 break-words text-lg font-bold">{title}</h2>
       <button type="button" onClick={close} disabled={busy} aria-label="Đóng hộp thoại"

@@ -1,7 +1,7 @@
 import { actorMethods, actorRoles, displayLabel, foldSearch, type ActivityActor, type ActivityRole } from './activityContext';
 import type { Database } from 'sqlite3';
 
-export const activityGroups = ['access', 'team', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
+export const activityGroups = ['access', 'team', 'query', 'deployment', 'login', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
 export const activityOutcomes = ['accepted', 'denied', 'error'] as const;
 export const activityDays = [1, 7, 30] as const;
 type Group = typeof activityGroups[number];
@@ -9,9 +9,27 @@ type Outcome = typeof activityOutcomes[number];
 
 // Only server-defined action codes enter SQLite. Labels never contain request data.
 const labels = {
+  'access.confirm': 'Xác thực lại thao tác quản trị',
+  'access.invalidApproval': 'Xác nhận không hợp lệ hoặc đã dùng',
+  'query.admins': 'Xem tài khoản và phiên quản trị',
+  'query.cloud': 'Truy vấn dữ liệu người dùng và thiết bị',
+  'query.logs': 'Xem log máy chủ',
+  'query.activity': 'Xem nhật ký quản trị',
+  'query.reports': 'Truy vấn phản hồi hỗ trợ',
+  'query.passkeys': 'Xem danh sách Passkey',
+  'query.backup': 'Xem thông tin sao lưu',
+  'query.system': 'Truy vấn trạng thái quản trị',
+  'deployment.commit': 'Tạo commit trên nhánh chính',
+  'deployment.push': 'Đẩy mã lên origin/main',
+  'deployment.start': 'Khởi chạy máy chủ IoT',
+  'deployment.stop': 'Dừng máy chủ IoT',
+  'deployment.exit': 'Tiến trình máy chủ kết thúc',
   'team.login': 'Đăng nhập tài khoản admin',
   'team.activate': 'Kích hoạt tài khoản admin',
   'team.create': 'Tạo tài khoản admin',
+  'team.createSenior': 'Tạo tài khoản admin cấp cao',
+  'team.promote': 'Bổ nhiệm admin cấp cao',
+  'team.demote': 'Thu hồi quyền admin cấp cao',
   'team.edit': 'Sửa tên hoặc quyền admin',
   'team.lock': 'Khóa tài khoản admin',
   'team.unlock': 'Mở khóa tài khoản admin',
@@ -118,6 +136,7 @@ export interface ActivityEvent {
   status: number | null; // null means the connection closed before the response finished.
   durationMs: number;
   actor?: ActivityActor;
+  importKey?: string; // release event deduplication, never sent to the client
   sessionKey?: string; // keyed digest for deduplication, never returned to clients.
 }
 
@@ -203,7 +222,7 @@ export const sensitiveActions: ActivityAction[] = [
   'home.remove', 'home.delete', 'device.reset', 'device.unlink', 'device.cert', 'backup.restore', 'backup.download',
   'release.publish', 'release.deploy', 'system.cleanup', 'system.maintenance', 'system.restart', 'system.clear',
   'project.disable', 'project.revoke',
-  'team.create', 'team.edit', 'team.lock', 'team.unlock', 'team.reset', 'team.revokeSession', 'team.revokeAll',
+  'team.create', 'team.createSenior', 'team.promote', 'team.demote', 'team.edit', 'team.lock', 'team.unlock', 'team.reset', 'team.revokeSession', 'team.revokeAll',
 ];
 const sensitiveSql = sensitiveActions.map(action => "'" + action + "'").join(',');
 
@@ -211,8 +230,13 @@ export async function appendActivity(db: Database, event: ActivityEvent) {
   if (!Object.prototype.hasOwnProperty.call(labels, event.action)) throw new Error('Invalid admin action');
   const actor = event.actor;
   if (actor && (!actorRoles.includes(actor.role) || !actorMethods.includes(actor.method))) throw new Error('Invalid actor');
-  const key = event.sessionKey ?? null;
-  if (key !== null && (!/^[a-f0-9]{64}$/.test(key) || actor?.method !== 'session')) throw new Error('Invalid session digest');
+  const session = event.sessionKey ?? null;
+  if (session !== null && (!/^[a-f0-9]{64}$/.test(session) || actor?.method !== 'session')) throw new Error('Invalid session digest');
+  if (event.importKey !== undefined && (session || !/^[a-f0-9]{64}$/.test(event.importKey) ||
+      !event.action.startsWith('deployment.') || (actor?.method !== 'git' && actor?.method !== 'runtime'))) {
+    throw new Error('Invalid release reference');
+  }
+  const key = event.importKey ? 'release:' + event.importKey : session;
   const name = displayLabel(actor?.name) || null;
   const machine = displayLabel(actor?.machine) || null;
   const target = displayLabel(actor?.target) || null;
@@ -263,7 +287,9 @@ export async function readActivity(db: Database, query: ActivityQuery, now = Dat
           WHEN status BETWEEN 200 AND 299 OR method = 'session' THEN 'accepted'
           WHEN status IN (401, 403, 429) THEN 'denied'
           ELSE 'error' END AS outcome
-        FROM admin_activity WHERE recordedAt BETWEEN ? AND ? AND action LIKE ?
+        FROM admin_activity WHERE recordedAt BETWEEN ? AND ? AND
+          (CASE WHEN ? = 'login' THEN action IN ('access.appLogin','access.untrustedLogin','access.login','access.passkey',
+             'team.login','team.activate','project.login') ELSE action LIKE ? END)
           AND (? IS NULL OR COALESCE(actorRole, 'unknown') = ?)
           AND (? IS NULL OR instr(COALESCE(searchText, ''), ?) > 0)
       ), marked AS (
@@ -281,7 +307,7 @@ export async function readActivity(db: Database, query: ActivityQuery, now = Dat
         ORDER BY recordedAt DESC, id DESC LIMIT ?
       )
       SELECT totals.*, page.* FROM totals LEFT JOIN page ON 1 = 1 ORDER BY page.recordedAt DESC, page.id DESC
-    `, [now - query.days * DAY, now, query.group ? query.group + '.%' : '%',
+    `, [now - query.days * DAY, now, query.group ?? null, query.group ? query.group + '.%' : '%',
       query.role ?? null, query.role ?? null, query.search ?? null, query.search ?? null, query.attention ? 1 : 0,
       query.outcome ?? null, query.outcome ?? null, query.before ?? null, query.before ?? null,
       query.limit + 1], (err, result) => err ? reject(err) : resolve(result));

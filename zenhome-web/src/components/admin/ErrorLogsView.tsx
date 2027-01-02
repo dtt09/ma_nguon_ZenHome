@@ -1,3 +1,4 @@
+import { adminFetch } from '../../services/adminFetch';
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -124,11 +125,11 @@ export const ErrorLogsView: React.FC<ErrorLogsViewProps> = ({
     setLoadingAiId(key);
     try {
       const adminKey = getAdminSecret();
-      const res = await fetch('/api/v1/system/ai-diagnose', {
+      const res = await adminFetch('/api/v1/system/ai-diagnose', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(adminKey ? { 'x-api-key': adminKey } : {}),
+          ...(adminKey ? { Authorization: 'Bearer ' + adminKey } : {}),
         },
         body: JSON.stringify({
           errorTitle: log.errorTitle,

@@ -10,7 +10,7 @@ import { logLevels, readAlertTotals, readHealth, readServerLogs, type Health, ty
 import { useJournalRead } from '../../hooks/useJournalRead';
 
 type View = 'activity' | 'server' | 'alerts';
-type Props = { onExpired: () => void };
+type Props = { onExpired: () => void; canReadLogs?: boolean };
 type FeedProps = Props & { days: ActivityFilter['days']; refresh: number; live: boolean; alerts: boolean };
 const tabs = [
   { id: 'activity', title: 'Hoạt động', Icon: Users },
@@ -89,9 +89,9 @@ function Pager({ history, next, busy, set }: { history: number[]; next?: number 
 
 function Result({ item }: { item: ActivityItem }) {
   const { Icon, label, color } = results[item.outcome];
-  const session = item.method === 'session';
+  const session = item.method === 'session' || item.method === 'git' || item.method === 'runtime';
   const socket = item.target === 'Socket.IO';
-  const summary = session ? 'Ghi nhận' : item.status === null ? 'Gián đoạn' : item.outcome === 'error' ? 'Lỗi' : label;
+  const summary = session ? (item.outcome === 'error' ? 'Gián đoạn' : 'Ghi nhận') : item.status === null ? 'Gián đoạn' : item.outcome === 'error' ? 'Lỗi' : label;
   return <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs lg:block">
     <span className={'inline-flex items-center gap-1.5 font-semibold ' + color}><Icon className="size-3.5 shrink-0" aria-hidden />{summary}</span>
     {!session && <span className={'tabular-nums lg:block ' + muted}>
@@ -131,8 +131,15 @@ function ActivityRows({ items }: { items: ActivityItem[] }) {
   </table>;
 }
 
+const quickGroups = [
+  ['login', 'Đăng nhập', '#logins'],
+  ['deployment', 'Đẩy mã và chạy', '#deployments'],
+  ['query', 'Truy vấn', '#queries'],
+] as const;
+const initialGroup = () => quickGroups.find(([, , hash]) => hash === window.location.hash)?.[0];
+
 function ActivityFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
-  const [filter, setFilter] = useState<Omit<ActivityFilter, 'before' | 'days' | 'attention'>>({});
+  const [filter, setFilter] = useState<Omit<ActivityFilter, 'before' | 'days' | 'attention'>>(() => ({ group: initialGroup() }));
   const [term, setTerm] = useState('');
   const [history, setHistory] = useState<number[]>([]);
   const [retry, setRetry] = useState(0);
@@ -142,6 +149,10 @@ function ActivityFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
   const { data, error, loading } = useJournalRead(JSON.stringify(query),
     (token, signal) => readAdminActivity(token, query, signal), onExpired, refresh + retry, live && !history.length);
   function change(next: Partial<ActivityFilter>) {
+    if ('group' in next && !alerts) {
+      const hash = quickGroups.find(([value]) => value === next.group)?.[2] ?? '#activity';
+      window.history.replaceState({}, '', window.location.pathname + hash);
+    }
     setHistory([]);
     setFilter(old => ({ ...old, ...next }));
   }
@@ -150,7 +161,15 @@ function ActivityFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
     const timer = window.setTimeout(() => change({ search: term.trim() }), 350);
     return () => window.clearTimeout(timer);
   }, [term, filter.search]);
-  const reset = () => { setFilter({}); setTerm(''); setHistory([]); };
+  useEffect(() => {
+    const update = () => { setFilter({ group: initialGroup() }); setTerm(''); setHistory([]); };
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  const reset = () => {
+    setFilter({}); setTerm(''); setHistory([]);
+    if (initialGroup()) window.history.replaceState({}, '', window.location.pathname + '#activity');
+  };
   const active = filter.group || filter.role || filter.outcome || term;
   return <section className="min-w-0 space-y-3" aria-labelledby="people-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -159,6 +178,22 @@ function ActivityFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
       </h2>
       <span className={'text-xs tabular-nums ' + muted} role="status">{loading ? 'Đang tải nhật ký…' : data && 'Cập nhật lúc ' + clock.format(data.asOf)}</span>
     </div>
+    {!alerts && <nav aria-label="Lọc nhanh lịch sử" className="flex flex-wrap gap-2">
+      {quickGroups.map(([group, title, hash]) => <a key={group} href={filter.group === group ? '#activity' : hash}
+        aria-current={filter.group === group ? 'page' : undefined}
+        onClick={() => { setHistory([]); setTerm(''); setFilter(filter.group === group ? {} : { group }); }}
+        className={button + (filter.group === group ? ' ring-2 ring-indigo-500' : '')}>{title}</a>)}
+    </nav>}
+    {filter.group === 'deployment' && <p className={'text-xs leading-5 ' + muted}>
+      {data?.deployment?.release && <strong className="mr-1.5">Đang chạy {data.deployment.release}.</strong>}
+      {data?.deployment?.git === 'ready' ? 'Lần đẩy mã lấy từ Git trên máy này. Tên do người dùng Git cấu hình. Cập nhật mỗi 5 phút.'
+        : data?.deployment?.git === 'disabled' ? 'Máy chủ chưa cấu hình nguồn Git. Chỉ có lịch sử chạy.'
+        : data?.deployment?.git === 'unavailable' ? 'Không thể đồng bộ Git. Đang hiển thị nhật ký đã lưu.' : 'Đang kiểm tra nguồn Git.'}
+      {data?.deployment?.runtime === 'unavailable' && ' Không đọc được một số bản ghi tiến trình.'}
+    </p>}
+    {filter.group === 'query' && <p className={'text-xs leading-5 ' + muted}>
+      Các lần đọc tự động cùng loại trong một phiên được gộp theo khoảng 5 phút. Yêu cầu làm mới dữ liệu thủ công được ghi riêng.
+    </p>}
     {alerts && <p className={'text-xs ' + muted}>Gồm các yêu cầu bị từ chối, lỗi, thao tác nhạy cảm và cảnh báo phiên đăng nhập.</p>}
     <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-[minmax(14rem,1fr)_12rem_15rem_auto]">
       <label className="relative col-span-2 block min-w-0 xl:col-span-1">
@@ -257,8 +292,9 @@ function ServerFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
   </section>;
 }
 
-export default function AdminActivityView({ onExpired }: Props) {
-  const [view, setView] = useState<View>(viewFromURL);
+export default function AdminActivityView({ onExpired, canReadLogs = true }: Props) {
+  const [requested, setView] = useState<View>(viewFromURL);
+  const view = !canReadLogs && requested === 'server' ? 'activity' : requested;
   const [days, setDays] = useState<ActivityFilter['days']>(7);
   const [live, setLive] = useState(true);
   const [refresh, setRefresh] = useState(0);
@@ -298,11 +334,11 @@ export default function AdminActivityView({ onExpired }: Props) {
         health.data ? <Status data={health.data} /> : <p className={'text-sm ' + muted}>Đang kiểm tra các dịch vụ…</p>}
       {issue && !health.error && <div role="alert" className={'flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm ' + tint.warn}>
         <span className="flex items-center gap-2"><ShieldAlert className="size-4 shrink-0" />Có dịch vụ đang gián đoạn hoặc chạy chậm.</span>
-        <button onClick={() => { setAlertFeed('server'); window.location.hash = 'alerts'; setView('alerts'); }}
+        <button onClick={() => { setAlertFeed(canReadLogs ? 'server' : 'people'); window.location.hash = 'alerts'; setView('alerts'); }}
           className="inline-flex items-center gap-1 font-semibold underline">Xem cảnh báo<ChevronRight className="size-4" /></button>
       </div>}
       <nav aria-label="Loại nhật ký" className="grid grid-cols-3 gap-1 border-b border-slate-200 sm:flex sm:gap-4 dark:border-slate-800">
-        {tabs.map(({ id, title, Icon }) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}
+        {tabs.filter(tab => canReadLogs || tab.id !== 'server').map(({ id, title, Icon }) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}
           className={'flex min-w-0 flex-col items-center justify-center gap-1 border-b-2 px-0.5 pb-2.5 pt-1 text-center text-xs font-semibold sm:flex-row sm:gap-2 sm:px-2 sm:text-sm ' +
             (view === id ? 'border-indigo-500 text-indigo-700 dark:text-indigo-300' : 'border-transparent hover:border-slate-400 ' + muted)}>
           <Icon aria-hidden className="size-4 shrink-0" /><span>{title}
@@ -310,12 +346,12 @@ export default function AdminActivityView({ onExpired }: Props) {
           </span>
         </a>)}
       </nav>
-      {alerts && <div role="group" aria-label="Nguồn cảnh báo" className="flex flex-wrap gap-2">
+      {alerts && canReadLogs && <div role="group" aria-label="Nguồn cảnh báo" className="flex flex-wrap gap-2">
         {(['people', 'server'] as const).map(source => <button key={source} aria-pressed={alertFeed === source} onClick={() => setAlertFeed(source)}
           className={button + (alertFeed === source ? ' ring-2 ring-indigo-500' : '')}>{source === 'people' ? 'Thành viên' : 'Máy chủ'}
             {counts && <span aria-hidden className="text-xs tabular-nums">{format(counts[source])}</span>}</button>)}
       </div>}
-      {view === 'server' || (alerts && alertFeed === 'server')
+      {canReadLogs && (view === 'server' || (alerts && alertFeed === 'server'))
         ? <ServerFeed key={view + days} {...props} /> : <ActivityFeed key={view + days} {...props} />}
       <div className={'flex items-start gap-2 text-xs leading-5 ' + muted}>
         <CircleHelp className="mt-0.5 size-4 shrink-0" aria-hidden />

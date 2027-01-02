@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 export interface BackupPreview {
   revision: string;
   createdAt: string;
@@ -20,6 +21,7 @@ function failed(status: number, writing: boolean) {
     409: 'Tệp đã thay đổi. Hãy kiểm tra lại nội dung trước khi xác nhận.',
     422: 'Bản sao lưu thiếu dữ liệu, sai định dạng hoặc không khớp số tài liệu. Hãy chọn bản khác.',
     423: 'Máy chủ đang khôi phục dữ liệu. Hãy đợi tác vụ hiện tại kết thúc.',
+    428: 'Chưa xác nhận. Máy chủ chưa thực hiện khôi phục.',
     429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.',
   };
   return new RestoreError(messages[status] ?? (writing ? unknownResult : 'Chưa thể kiểm tra tệp sao lưu.'), status);
@@ -30,7 +32,7 @@ function count(value: unknown): value is number {
 }
 
 export async function previewBackup(id: string, token: string, signal: AbortSignal): Promise<BackupPreview> {
-  const response = await fetch('/api/v1/backup/preview/' + encodeURIComponent(id), {
+  const response = await adminFetch('/api/v1/backup/preview/' + encodeURIComponent(id), {
     headers: { Authorization: 'Bearer ' + token }, signal, cache: 'no-store', redirect: 'error',
   });
   if (!response.ok) throw failed(response.status, false);
@@ -52,10 +54,10 @@ export async function restoreBackup(id: string, token: string, preview: BackupPr
   if (!preview.totalDocuments || !/^[0-9a-f]{64}$/.test(preview.revision)) {
     throw new RestoreError('Cần kiểm tra bản sao lưu có dữ liệu trước khi khôi phục.');
   }
-  const response = await fetch('/api/v1/backup/restore/' + encodeURIComponent(id), {
+  const response = await adminFetch('/api/v1/backup/restore/' + encodeURIComponent(id), {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ revision: preview.revision }), redirect: 'error', cache: 'no-store',
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(240_000),
   }).catch(() => { throw new RestoreError(unknownResult); });
   if (!response.ok) throw failed(response.status, true);
   const data = await response.json().catch(() => null);

@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 import { ActivityReadError, type ActivityFilter } from './adminActivity';
 
 export const logLevels = { info: 'Thông tin', success: 'Thành công', warn: 'Cảnh báo', error: 'Lỗi' } as const;
@@ -24,7 +25,7 @@ const timestamp = (n: unknown) => int(n) && n <= 8.64e15;
 const label = (s: unknown, max: number) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
 
 async function request(suffix: string, token: string, signal: AbortSignal) {
-  const response = await fetch('/api/v1/system/' + suffix, {
+  const response = await adminFetch('/api/v1/system/' + suffix, {
     headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', redirect: 'error', signal,
   });
   if (!response.ok) throw new ActivityReadError(

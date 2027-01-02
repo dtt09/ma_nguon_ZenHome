@@ -1,4 +1,8 @@
+import { adminFetch } from './adminFetch';
 export const activityGroups = {
+  login: 'Lịch sử đăng nhập',
+  deployment: 'Đẩy mã và chạy server',
+  query: 'Truy vấn quản trị',
   access: 'Tài khoản và truy cập',
   team: 'Quản lý admin',
   home: 'Nhà và thành viên',
@@ -11,9 +15,9 @@ export const activityGroups = {
   system: 'Vận hành máy chủ',
 } as const;
 
-export const roles = { admin: 'Quản trị viên', member: 'Thành viên', unknown: 'Chưa xác định' } as const;
+export const roles = { admin: 'Quản trị viên', member: 'Thành viên', system: 'Hệ thống', unknown: 'Chưa xác định' } as const;
 export const methods = {
-  account: 'Admin riêng', firebase: 'Tài khoản Firebase', passkey: 'Passkey', shared: 'Mã chung', declared: 'Tên tự khai',
+  git: 'Git cục bộ', runtime: 'Tiến trình server', account: 'Admin riêng', firebase: 'Tài khoản Firebase', passkey: 'Passkey', shared: 'Mã chung', declared: 'Tên tự khai',
   session: 'Phiên ứng dụng', project: 'Quản trị dự án', unknown: 'Chưa xác định',
 } as const;
 export type Outcome = 'accepted' | 'denied' | 'error';
@@ -47,6 +51,7 @@ export interface ActivityPage {
   counts: Record<Outcome | 'total', number>;
   nextBefore: number | null;
   missed: number;
+  deployment?: { release: string; git: string; runtime: string; checkedAt: number };
   asOf: number;
 }
 
@@ -96,7 +101,10 @@ export function parseActivityPage(data: any, filter: ActivityFilter): ActivityPa
     return { ...base, name, machine, role, method, target, attention };
   });
   if (data.nextBefore !== null && (!items.length || data.nextBefore !== previous)) throw invalid();
-  return { counts, items, nextBefore: data.nextBefore, missed: data.missed, asOf: data.asOf };
+  const state = data.deployment;
+  const deployment = state && typeof state.release === 'string' && /^[a-f0-9]{0,8}$/.test(state.release)
+    && typeof state.git === 'string' && typeof state.runtime === 'string' && timestamp(state.checkedAt) ? state : undefined;
+  return { counts, items, nextBefore: data.nextBefore, missed: data.missed, asOf: data.asOf, ...(deployment && { deployment }) };
 }
 
 export async function readAdminActivity(token: string, filter: ActivityFilter, signal: AbortSignal) {
@@ -107,11 +115,11 @@ export async function readAdminActivity(token: string, filter: ActivityFilter, s
   if (filter.role) query.set('role', filter.role);
   if (filter.attention) query.set('attention', '1');
   // Avoid putting the name of a person or device into a URL.
-  const response = filter.search ? await fetch('/api/v1/system/admin-activity/search', {
+  const response = filter.search ? await adminFetch('/api/v1/system/admin-activity/search', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...Object.fromEntries(query), search: filter.search }),
     signal, cache: 'no-store', redirect: 'error',
-  }) : await fetch('/api/v1/system/admin-activity?' + query, {
+  }) : await adminFetch('/api/v1/system/admin-activity?' + query, {
     headers: { Authorization: 'Bearer ' + token }, signal, cache: 'no-store', redirect: 'error',
   });
   if (!response.ok) {

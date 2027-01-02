@@ -1,5 +1,5 @@
-export const actorRoles = ['admin', 'member', 'unknown'] as const;
-export const actorMethods = ['firebase', 'account', 'passkey', 'shared', 'declared', 'session', 'project', 'unknown'] as const;
+export const actorRoles = ['admin', 'member', 'system', 'unknown'] as const;
+export const actorMethods = ['firebase', 'account', 'passkey', 'shared', 'declared', 'session', 'project', 'git', 'runtime', 'unknown'] as const;
 export type ActivityRole = typeof actorRoles[number];
 export type ActorMethod = typeof actorMethods[number];
 export type ActivityActor = {

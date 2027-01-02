@@ -3,16 +3,17 @@ import { Archive, Check, History, KeyRound, LogOut, MessageSquare, RefreshCw, Sh
 import { useJournalRead } from '../../hooks/useJournalRead';
 import { ActivityReadError } from '../../services/adminActivity';
 import {
-  adminRoles, changePassword, createBackup, previewBackup, readBackups, readReports, readSelf, setReportStatus, statusNames,
+  adminRoles, rightsOf, changePassword, createBackup, previewBackup, readBackups, readReports, readSelf, setReportStatus, statusNames,
   type ReportStatus, type TeamPreview, type TeamReport,
 } from '../../services/adminAccounts';
 import { getAdminSecret } from '../../services/backupServerService';
 import { Dialog, Feedback, input, Loading, muted, panel, primary, secondary, when } from './AccountControls';
 import AdminActivityView from './AdminActivityView';
+import AdminAccountsView from './AdminAccountsView';
 
 type Access = { onExpired: () => void };
 type ConsoleProps = Access & { onLogout: () => void; onPasswordChanged: () => void };
-type Tab = 'journal' | 'reports' | 'backup';
+type Tab = 'journal' | 'reports' | 'backup' | 'admins';
 
 function useOperation(onExpired: () => void) {
   const [busy, setBusy] = useState(false);
@@ -77,7 +78,7 @@ function PasswordDialog({ close, onExpired, onPasswordChanged }: Access & {
   </Dialog>;
 }
 
-function Reports({ onExpired }: Access) {
+function Reports({ onExpired, canUpdate }: Access & { canUpdate: boolean }) {
   const op = useOperation(onExpired);
   const [edit, setEdit] = useState<{ report: TeamReport; status: ReportStatus } | null>(null);
   const { data, error, loading } = useJournalRead('team-reports', readReports, onExpired, op.refresh, false);
@@ -99,7 +100,7 @@ function Reports({ onExpired }: Access) {
       </div>
       <label className="block min-w-0 text-sm font-medium">
         <span className="mb-1 block">Trạng thái</span>
-        <select value={report.status} className={input} onChange={e => {
+        <select disabled={!canUpdate} value={report.status} className={input} onChange={e => {
           op.clear(); setEdit({ report, status: e.target.value as ReportStatus });
         }}>
           {(Object.keys(statusNames) as ReportStatus[]).map(status =>
@@ -121,7 +122,7 @@ function Reports({ onExpired }: Access) {
   </section>;
 }
 
-function Backups({ onExpired }: Access) {
+function Backups({ onExpired, canCreate }: Access & { canCreate: boolean }) {
   const op = useOperation(onExpired);
   const [confirm, setConfirm] = useState(false);
   const [created, setCreated] = useState(false);
@@ -134,7 +135,7 @@ function Backups({ onExpired }: Access) {
       </div>
       <div className="flex flex-wrap gap-2">
         <button className={secondary} aria-label="Tải lại bản sao lưu" onClick={op.reload} disabled={loading || op.busy}><RefreshCw className="size-4" /></button>
-        <button className={primary} onClick={() => { op.clear(); setConfirm(true); }} disabled={op.busy}><Archive className="size-4" />Tạo bản sao lưu</button>
+        {canCreate && <button className={primary} onClick={() => { op.clear(); setConfirm(true); }} disabled={op.busy}><Archive className="size-4" />Tạo bản sao lưu</button>}
       </div>
     </div>
     <Feedback error={error} retry={op.reload} />
@@ -171,13 +172,19 @@ function Backups({ onExpired }: Access) {
 export default function TeamConsole({ onExpired, onLogout, onPasswordChanged }: ConsoleProps) {
   const [refresh, setRefresh] = useState(0);
   const [password, setPassword] = useState(false);
-  const [tab, setTab] = useState<Tab>('journal');
+  const [tab, setTab] = useState<Tab>(() => window.location.pathname.replace(/\/+$/, '') === '/admin/admins' ? 'admins' : 'journal');
   const { data, error } = useJournalRead('team-self', readSelf, onExpired, refresh, true);
   const account = data?.account;
+  const rights = account ? rightsOf(account) : [];
   useEffect(() => {
     document.documentElement.classList.toggle('dark', localStorage.getItem('zenhome_admin_theme') !== 'light');
-    if (window.location.pathname !== '/admin/activity') window.history.replaceState({}, '', '/admin/activity' + window.location.hash);
   }, []);
+  useEffect(() => {
+    if (!account) return;
+    if (tab === 'admins' && !account.canManageAdmins) { setTab('journal'); return; }
+    const path = tab === 'admins' ? '/admin/admins' : '/admin/activity';
+    if (window.location.pathname !== path) window.history.replaceState({}, '', path);
+  }, [account, tab]);
   useEffect(() => {
     if (!data?.expiresAt) return;
     const remaining = Math.max(0, data.expiresAt - Date.now());
@@ -186,8 +193,9 @@ export default function TeamConsole({ onExpired, onLogout, onPasswordChanged }: 
   }, [data?.expiresAt, onExpired]);
   const tabs = [
     { id: 'journal', label: 'Nhật ký', Icon: History, visible: true },
-    { id: 'reports', label: 'Phản hồi', Icon: MessageSquare, visible: account?.role === 'support' || account?.role === 'operations' },
-    { id: 'backup', label: 'Sao lưu', Icon: Archive, visible: account?.role === 'operations' },
+    { id: 'admins', label: 'Quản lý admin', Icon: ShieldCheck, visible: account?.canManageAdmins === true },
+    { id: 'reports', label: 'Phản hồi', Icon: MessageSquare, visible: rights.includes('reports.read') },
+    { id: 'backup', label: 'Sao lưu', Icon: Archive, visible: rights.includes('backups.read') },
   ] as const;
   return <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
     <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -195,7 +203,7 @@ export default function TeamConsole({ onExpired, onLogout, onPasswordChanged }: 
         <div className="flex min-w-0 flex-wrap items-center gap-4">
           <div className="flex items-center gap-2 font-bold"><ShieldCheck aria-hidden className="size-6 text-indigo-500" />ZenHome</div>
           {account && <div className="min-w-0">
-            <p className="break-words text-sm font-semibold">{account.displayName} · {adminRoles[account.role].label}</p>
+            <p className="break-words text-sm font-semibold">{account.displayName} · {adminRoles[account.role].label}{account.canManageAdmins && ' · Admin cấp cao'}</p>
             <p className={'mt-0.5 break-words text-xs ' + muted}>{account.username} · {data.machine} · Phiên #{data.sessionRef}</p>
             <p className={'mt-0.5 text-xs ' + muted}>Hết phiên lúc {when(data.expiresAt)} (giờ Việt Nam)</p>
           </div>}
@@ -205,7 +213,7 @@ export default function TeamConsole({ onExpired, onLogout, onPasswordChanged }: 
           <button className={secondary} onClick={onLogout}><LogOut className="size-4" />Đăng xuất</button>
         </div>
       </div>
-      {account && account.role !== 'monitor' && <nav className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pb-4 sm:px-6" aria-label="Tác vụ quản trị">
+      {account && tabs.filter(t => t.visible).length > 1 && <nav className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pb-4 sm:px-6" aria-label="Tác vụ quản trị">
         {tabs.filter(item => item.visible).map(({ id, label, Icon }) => <button key={id} className={tab === id ? primary : secondary}
           aria-pressed={tab === id} onClick={() => setTab(id)}><Icon className="size-4" />{label}</button>)}
       </nav>}
@@ -213,9 +221,10 @@ export default function TeamConsole({ onExpired, onLogout, onPasswordChanged }: 
     <main className="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6">
       <Feedback error={error} retry={() => setRefresh(n => n + 1)} />
       {!account && !error && <Loading />}
-      {account && tab === 'journal' && <AdminActivityView onExpired={onExpired} />}
-      {account && tab === 'reports' && account.role !== 'monitor' && <Reports onExpired={onExpired} />}
-      {account?.role === 'operations' && tab === 'backup' && <Backups onExpired={onExpired} />}
+      {account?.canManageAdmins && tab === 'admins' && <AdminAccountsView onExpired={onExpired} manager={account} />}
+      {account && tab === 'journal' && <AdminActivityView onExpired={onExpired} canReadLogs={rights.includes('logs')} />}
+      {account && tab === 'reports' && rights.includes('reports.read') && <Reports onExpired={onExpired} canUpdate={rights.includes('reports.update')} />}
+      {account && rights.includes('backups.read') && tab === 'backup' && <Backups onExpired={onExpired} canCreate={rights.includes('backups.create')} />}
     </main>
     {account && password && <PasswordDialog onExpired={onExpired} onPasswordChanged={onPasswordChanged} close={() => setPassword(false)} />}
   </div>;

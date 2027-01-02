@@ -42,6 +42,7 @@ export interface AdminTokenPayload {
   role: 'admin';
   authMethod: 'passkey' | 'master_session';
   exp?: number;
+  iat?: number;
   credentialId?: string;
   deviceName?: string;
   operatorName?: string;

@@ -1,3 +1,4 @@
+import { confirmationLimiter, stepUp } from '../../middlewares/adminStepUp';
 import { observeActivity } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import {
@@ -30,6 +31,7 @@ import { adminAccounts, requireAdminAuth, requireAuth } from '../../middlewares/
 import { apiLimiter, actionLimiter } from '../../middlewares/rateLimiter';
 
 export const authRouter = Router();
+authRouter.post('/confirm', observeActivity('access.confirm'), requireAdminAuth, confirmationLimiter, stepUp.confirm);
 
 // ==========================================
 // 1. KIỂM TRA TRẠNG THÁI PASSKEY TRÊN HỆ THỐNG
@@ -350,6 +352,7 @@ authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role ==
   // Revoke only the credential that authenticated this request. Never accept an
   // arbitrary token from the body, otherwise logout becomes a token-DoS primitive.
   const token = req.authToken;
+  if (token) stepUp.forget(token);
   if (token && req.user?.team) {
     try { await adminAccounts.logout(token); }
     catch { return res.status(503).json({ success: false, error: 'Chưa thu hồi được phiên đăng nhập.' }); }

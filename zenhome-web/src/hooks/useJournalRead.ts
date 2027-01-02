@@ -1,3 +1,4 @@
+import { waitingForConfirmation } from '../services/adminFetch';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityReadError } from '../services/adminActivity';
 import { getAdminSecret } from '../services/backupServerService';
@@ -23,7 +24,7 @@ export function useJournalRead<T>(key: string, read: (token: string, signal: Abo
       pending = true;
       controller = new AbortController();
       const signal = controller.signal;
-      timeout = window.setTimeout(() => controller?.abort(), 12_000);
+      timeout = window.setTimeout(() => { if (!waitingForConfirmation()) controller?.abort(); }, 12_000);
       setState(old => ({ key, loading: true, data: old.key === key ? old.data : undefined }));
       try {
         const data = await reader.current(token, signal);

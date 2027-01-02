@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 interface WriteResult {
   success: boolean;
   message?: string;
@@ -13,7 +14,7 @@ export async function writeDashboard(
   body?: object,
 ): Promise<WriteResult> {
   if (!token) throw new Error('Phiên quản trị đã kết thúc.');
-  const response = await fetch('/api/v1/system/' + path, {
+  const response = await adminFetch('/api/v1/system/' + path, {
     method,
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

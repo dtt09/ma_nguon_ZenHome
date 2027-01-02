@@ -16,8 +16,8 @@ export function createAccountAuth(store: AdminAccountStore, record: (event: Acti
       const team = await store.lookup(token);
       if (!team) return res.status(401).json({ success: false, error: 'Phiên đã hết hạn hoặc bị thu hồi.' });
       req.user = { uid: 'team:' + team.id, role: 'admin', authMethod: 'account',
-        displayName: teamLabel(team), adminMachine: team.machine, team, expiresAt: team.expiresAt };
-      if (!permitsTeamRequest(team.role, req.method, req.originalUrl)) {
+        displayName: teamLabel(team), adminMachine: team.machine, team, authenticatedAt: team.authenticatedAt, expiresAt: team.expiresAt };
+      if (!permitsTeamRequest(team.role, req.method, req.originalUrl, team.permissions, team.canManageAdmins)) {
         if (!res.locals.activityObserved) {
           void record({ action: 'team.denied', status: 403, recordedAt: Date.now(), durationMs: 0,
             actor: describeActor(req.user, req.get('user-agent')) });

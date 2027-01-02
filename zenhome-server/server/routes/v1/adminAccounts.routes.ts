@@ -1,6 +1,6 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
-import { AccountError, isAccountOwner, roleLabels, sessionRef, type AdminAccountStore } from '../../core/adminAccounts';
+import { AccountError, isAccountOwner, managesAccounts, roleLabels, sessionRef, type AdminAccountStore } from '../../core/adminAccounts';
 import type { createTeamReports } from '../../core/teamReports';
 import type { ActivityAction } from '../../core/adminActivity';
 import { teamLabel } from '../../middlewares/accountAuth';
@@ -40,9 +40,9 @@ function handle(work: (req: Request, res: Response) => Promise<void>): RequestHa
   };
 }
 
-const ownerOnly: RequestHandler = (req, res, next) => {
-  if (isAccountOwner(req.user)) next();
-  else res.status(403).json({ success: false, error: 'Chỉ chủ hệ thống đăng nhập bằng mã quản trị mới được quản lý admin.' });
+const managersOnly: RequestHandler = (req, res, next) => {
+  if (managesAccounts(req.user)) next();
+  else res.status(403).json({ success: false, error: 'Chỉ chủ hệ thống và admin cấp cao được chỉ định mới được quản lý admin.' });
 };
 
 export function createAdminAccountsRouter({ store, authorize, reports, observe = observeActivity }: Dependencies) {
@@ -65,7 +65,7 @@ export function createAdminAccountsRouter({ store, authorize, reports, observe =
     const account = req.user?.team;
     if (account) {
       const { id, username, displayName, role, expiresAt } = account;
-      res.json({ success: true, account: { id, username, displayName, role }, expiresAt,
+      res.json({ success: true, account: { id, username, displayName, role, permissions: account.permissions, canManageAdmins: account.canManageAdmins }, expiresAt,
         machine: account.machine, sessionRef: sessionRef(account.sessionId) });
     } else if (isAccountOwner(req.user)) {
       res.json({ success: true, owner: true, expiresAt: req.user?.expiresAt });
@@ -90,16 +90,18 @@ export function createAdminAccountsRouter({ store, authorize, reports, observe =
     res.json({ success: true });
   }));
 
-  router.get('/', ownerOnly, handle(async (_req, res) => {
-    res.json({ success: true, ...await store.list() });
+  router.get('/', managersOnly, handle(async (req, res) => {
+    res.json({ success: true, ...await store.list(req.user?.team) });
   }));
-  router.post('/', observe('team.create'), ownerOnly, limited(12), handle(async (req, res) => {
-    const result = await store.create(req.body);
+  router.post('/', observe('team.create'), managersOnly, limited(12), handle(async (req, res) => {
+    const result = await store.create(req.body, req.user?.team);
+    if (result.canManageAdmins) res.locals.adminElevation = 'createSenior';
     res.locals.activityTarget = result.username + ' · ' + roleLabels[result.role];
     res.status(201).json({ success: true, ...result });
   }));
-  router.patch('/:id', observe(operation), ownerOnly, limited(40), handle(async (req, res) => {
-    const { auditTarget, ...result } = await store.update(String(req.params.id), req.body);
+  router.patch('/:id', observe(operation), managersOnly, limited(40), handle(async (req, res) => {
+    const { auditTarget, elevation, ...result } = await store.update(String(req.params.id), req.body, req.user?.team);
+    res.locals.adminElevation = elevation;
     res.locals.activityTarget = auditTarget;
     res.json({ success: true, ...result });
   }));

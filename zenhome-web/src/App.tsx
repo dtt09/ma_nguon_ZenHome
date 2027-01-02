@@ -142,6 +142,15 @@ export const App: React.FC = () => {
     setIsAuthenticated(false);
   }, []);
 
+  useEffect(() => {
+    const lock = () => {
+      handleLogout();
+      setNotice('Đã khóa phiên quản trị. Vui lòng đăng nhập lại.');
+    };
+    window.addEventListener('zenhome:lock', lock);
+    return () => window.removeEventListener('zenhome:lock', lock);
+  }, []);
+
   if (!isAuthenticated) {
     return (
       <>

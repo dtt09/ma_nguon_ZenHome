@@ -1,4 +1,6 @@
 import { displayLabel } from '../core/activityContext';
+import rateLimit from 'express-rate-limit';
+import { protectAdminRequests } from '../middlewares/adminStepUp';
 import { observeActivity, legacyAction } from '../middlewares/adminActivity';
 import { signAdminSession } from '../core/passkeyService';
 import { createAdminAccountsRouter } from './v1/adminAccounts.routes';
@@ -35,6 +37,7 @@ import { client as mqttClient } from '../core/mqtt';
 import { getCpuMetrics, getRamMetrics, getDiskMetrics, formatUptimeString } from '../core/systemTelemetry';
 import { createRealDatabaseBackup } from '../core/backupEngine';
 export const apiRouter = Router();
+apiRouter.use(protectAdminRequests);
 
 // ==========================================
 // TÀI LIỆU API (SWAGGER UI & OPENAPI SPEC)
@@ -147,7 +150,12 @@ apiRouter.get('/node-server/logs', requireAdminAuth, apiLimiter, (req: Request, 
   res.json({ logs: serverLogs });
 });
 
-apiRouter.post('/node-server/action', actionLimiter, observeActivity(legacyAction), requireAdminAuth, async (req: Request, res: Response) => {
+const ownerLoginLimit = rateLimit({
+  windowMs: 5 * 60_000, limit: 8, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false,
+  skip: req => req.body?.action !== 'verify_admin',
+  message: { success: false, error: 'Đã vượt giới hạn đăng nhập. Vui lòng thử lại sau 5 phút.' },
+});
+apiRouter.post('/node-server/action', actionLimiter, observeActivity(legacyAction), ownerLoginLimit, requireAdminAuth, async (req: Request, res: Response) => {
   const { action, payload } = req.body;
 
   if (action === 'verify_admin' && req.authToken && safeCompare(req.authToken, ADMIN_SECRET)) {
@@ -156,7 +164,10 @@ apiRouter.post('/node-server/action', actionLimiter, observeActivity(legacyActio
     if (operator && req.user) { req.user.displayName = operator; req.user.authMethod = 'declared'; }
     return res.set('Cache-Control', 'no-store').json({ success: true, token: signAdminSession(operator) });
   }
-  if (action === 'check_auth' || action === 'verify_admin') {
+  if (action === 'verify_admin') {
+    return res.status(403).json({ success: false, error: 'Cần mã quản trị của chủ hệ thống.' });
+  }
+  if (action === 'check_auth') {
     return res.json({ success: true, message: 'Xác thực Quản trị viên hợp lệ.' });
   }
 
@@ -219,7 +230,7 @@ apiRouter.post('/backup-server/proxy-ping', requireAdminAuth, actionLimiter, asy
   return res.status(502).json({ connected: false, error: 'MONITOR_UNREACHABLE' });
 });
 
-apiRouter.get('/backup-server/status', apiLimiter, (req: Request, res: Response) => {
+apiRouter.get('/backup-server/status', apiLimiter, requireAdminAuth, (req: Request, res: Response) => {
   const ramMetrics = getRamMetrics();
   const cpuMetrics = getCpuMetrics();
   const diskMetrics = getDiskMetrics();

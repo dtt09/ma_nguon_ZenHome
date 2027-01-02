@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 export type DataSource = 'emulator' | 'cloud' | 'unknown';
 
 export class DashboardReadError extends Error {
@@ -7,7 +8,7 @@ export class DashboardReadError extends Error {
 }
 
 export async function readDashboard(token: string, force: boolean, signal: AbortSignal) {
-  const response = await fetch('/api/v1/system/dashboard-sync' + (force ? '?force=true' : ''), {
+  const response = await adminFetch('/api/v1/system/dashboard-sync' + (force ? '?force=true' : ''), {
     headers: { Authorization: 'Bearer ' + token },
     signal, redirect: 'error', cache: 'no-store',
   });
@@ -36,7 +37,7 @@ export async function readDashboard(token: string, force: boolean, signal: Abort
 // Older Dev servers report the emulator through their authenticated status endpoint.
 export async function detectDataSource(token: string, signal: AbortSignal): Promise<DataSource> {
   try {
-    const response = await fetch('/api/backup-server/status', {
+    const response = await adminFetch('/api/backup-server/status', {
       headers: { Authorization: 'Bearer ' + token }, signal, redirect: 'error', cache: 'no-store',
     });
     if (!response.ok) return 'unknown';

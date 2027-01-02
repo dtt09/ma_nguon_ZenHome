@@ -1,3 +1,4 @@
+import { waitingForConfirmation } from '../services/adminFetch';
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 import { DashboardReadError, describeIssues, detectDataSource, readDashboard, type DataSource } from '../services/dashboardRead';
@@ -64,7 +65,7 @@ export function useFirebaseRealtimeData(enabled = true, onExpired?: () => void) 
     abortControllerRef.current = controller;
     const current = () => isMountedRef.current && abortControllerRef.current === controller && getAdminSecret() === adminKey;
     const startTime = performance.now();
-    const timer = window.setTimeout(() => controller.abort(), 25000);
+    const timer = window.setTimeout(() => { if (!waitingForConfirmation()) controller.abort(); }, 25000);
     setIsLoading(true);
 
     try {

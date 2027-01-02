@@ -1,5 +1,6 @@
 import 'dotenv/config';
-import { adminActivity, commandAction } from './server/middlewares/adminActivity';
+import { stepUp } from './server/middlewares/adminStepUp';
+import { adminActivity, commandAction, deploymentJournal } from './server/middlewares/adminActivity';
 import { describeActor } from './server/core/activityContext';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
@@ -59,7 +60,10 @@ const envOrigins = (process.env.ALLOWED_ORIGINS || process.env.CORS_ORIGIN || ''
   .map(o => o.trim())
   .filter(o => o && o !== '*');
 
-const allowedOrigins = Array.from(new Set([...defaultAllowedOrigins, ...envOrigins]));
+const localOrigins = ['http://127.0.0.1:' + PORT, 'http://localhost:' + PORT];
+const allowedOrigins = Array.from(new Set([
+  ...(process.env.NODE_ENV === 'production' ? localOrigins : [...defaultAllowedOrigins, ...localOrigins]), ...envOrigins,
+]));
 
 const corsOriginValidator = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
   // Cho phép Mobile Apps (Flutter) hoặc Server-to-Server requests không gửi header Origin
@@ -69,17 +73,19 @@ const corsOriginValidator = (origin: string | undefined, callback: (err: Error |
   if (allowedOrigins.includes(origin)) {
     return callback(null, true);
   }
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-    return callback(null, true);
-  }
-  return callback(new Error(`CORS policy violation: Origin '${origin}' is not allowed.`));
+  return callback(null, false);
 };
 
+app.use((req, res, next) => {
+  const origin = req.get('origin');
+  if (origin && !allowedOrigins.includes(origin)) { res.sendStatus(403); return; }
+  next();
+});
 app.use(cors({
   origin: corsOriginValidator,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-ZenHome-Client'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-ZenHome-Client', 'X-ZenHome-Approval'],
 }));
 
 // Tạo HTTP server và Socket.io instance với CORS bảo mật
@@ -87,7 +93,7 @@ const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
       return callback(new Error(`WebSocket CORS policy violation: Origin '${origin}' is not allowed.`));
@@ -99,7 +105,7 @@ const io = new Server(httpServer, {
 // Keep the global parser small; upload/import routes must opt into their own limits.
 app.post('/api/v1/hub/ota/upload', actionLimiter, requireAdminAuth, express.json({ limit: '6mb' }));
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT?.trim() || '256kb' }));
-app.set('trust proxy', 1);
+app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
 
 // Start ZenHome Node.js Background Worker (MQTT, Firebase, Cronjobs, Backup Observers)
 initZenHomeWorker();
@@ -238,14 +244,15 @@ io.use(async (socket, next) => {
   if (typeof supplied !== 'string') return next(new Error('Unauthorized'));
   const token = supplied.trim();
   const user = await authenticateCredential(token);
-  if (!user) return next(new Error('Unauthorized'));
+  if (!user || user.role === 'admin' && !stepUp.validForRead(token, user.authenticatedAt)) return next(new Error('Unauthorized'));
   socket.data.user = user;
   socket.data.authToken = token;
   next();
 });
 
 io.on('connection', (socket) => {
-  const expired = () => isTokenRevoked(socket.data.authToken) || Date.now() >= (socket.data.user.expiresAt ?? Infinity);
+  const expired = () => isTokenRevoked(socket.data.authToken) || Date.now() >= (socket.data.user.expiresAt ?? Infinity)
+    || (socket.data.user.role === 'admin' && !stepUp.validForRead(socket.data.authToken, socket.data.user.authenticatedAt));
   socket.use((_packet, next) => {
     if (expired()) { socket.disconnect(true); return; }
     next();
@@ -297,6 +304,12 @@ io.on('connection', (socket) => {
     const started = performance.now();
     let status: number | null = null;
     try {
+      if (isAdmin) {
+        // Administrative commands must use the HTTP endpoint with a one-use approval.
+        status = 403;
+        socket.emit('command_error', { error: 'ADMIN_CONFIRMATION_REQUIRED' });
+        return;
+      }
       const target = await authorizeDeviceRequest({ user: socket.data.user }, data.topic, data.state);
       if (!target || expired()) { status = 403; return; }
       if (!socket.connected) return;
@@ -342,6 +355,7 @@ setInterval(() => {
 
 // Khởi chạy server thống nhất (Full-Stack Unified)
 httpServer.listen(PORT, process.env.BIND_HOST?.trim() || '0.0.0.0', async () => {
+  void deploymentJournal.start();
   // 1. Tự động nhận diện IPv4 máy chủ và đồng bộ lên Database Cloud Firestore
   const netConfig = await syncServerConfigToFirestore(PORT);
   

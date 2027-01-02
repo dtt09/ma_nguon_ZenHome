@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 export interface ServerCpuInfo {
   usagePercent: number;
   cores: number;
@@ -173,7 +174,7 @@ export async function verifyAdminSecret(secret: string, operatorName = ''): Prom
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 3500);
   try {
-    const res = await fetch(`${DEFAULT_SERVER_URL}/api/node-server/action`, {
+    const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/node-server/action`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -231,9 +232,9 @@ export async function checkBackupServerHealth(): Promise<BackupServerStatus> {
   // If user configured a custom Render URL, test via backend proxy
   if (customUrl) {
     try {
-      const proxyRes = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/proxy-ping`, {
+      const proxyRes = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/proxy-ping`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getAdminSecret() },
         body: JSON.stringify({ serverUrl: customUrl }),
       });
 
@@ -291,7 +292,7 @@ export async function checkBackupServerHealth(): Promise<BackupServerStatus> {
   }
 
   // Fallback to local server (port 5000)
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/status`);
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/status`, { headers: { Authorization: 'Bearer ' + getAdminSecret() } });
   if (!res.ok) {
     throw new Error(`Server returned HTTP ${res.status}`);
   }
@@ -310,7 +311,7 @@ export async function sendDeleteRequestToBackupServer(payload: {
   message: string;
   timestamp: string;
 }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/delete-request`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/delete-request`, {
     method: 'POST',
     headers: { 
       'Content-Type': 'application/json',
@@ -332,7 +333,7 @@ export async function triggerDatabaseBackupSnapshot(): Promise<{
   backup: BackupRecord;
   message: string;
 }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/trigger-backup`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/trigger-backup`, {
     method: 'POST',
     headers: { 
       'Content-Type': 'application/json',
@@ -349,9 +350,9 @@ export async function triggerDatabaseBackupSnapshot(): Promise<{
 }
 
 export async function fetchBackupRecords(): Promise<BackupRecord[]> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/backups`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/backups`, {
     headers: { Authorization: `Bearer ${getAdminSecret()}` }, cache: 'no-store', redirect: 'error',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(135_000),
   });
   const data = res.ok ? await res.json() : null;
   if (!Array.isArray(data?.backups) || data.backups.some((b: any) => !b || typeof b.id !== 'string'
@@ -373,7 +374,7 @@ export interface AppVersionForm {
 }
 
 export async function fetchAppVersionInfo(signal?: AbortSignal): Promise<AppVersionForm> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, { signal, cache: 'no-store' });
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, { signal, cache: 'no-store' });
   if (!res.ok) throw new Error(`Không thể tải phiên bản hiện tại (HTTP ${res.status}).`);
   const { success, data, revision } = await res.json();
   const build = Number(data?.latestBuildNumber);
@@ -397,7 +398,7 @@ export async function fetchAppVersionInfo(signal?: AbortSignal): Promise<AppVers
 export async function updateAppVersionInfo(form: AppVersionForm): Promise<void> {
   const { latestVersion, latestBuildNumber, releaseNotesVi, downloadUrl, directApkUrl, isForceUpdate, revision } = form;
   const payload = { latestVersion, latestBuildNumber, releaseNotesVi, downloadUrl, directApkUrl, isForceUpdate, revision };
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/system/app-version`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -413,7 +414,7 @@ export async function updateAppVersionInfo(form: AppVersionForm): Promise<void> 
 }
 
 export async function downloadBackupFile(backupId: string): Promise<void> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/download/${encodeURIComponent(backupId)}`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/backup-server/download/${encodeURIComponent(backupId)}`, {
     headers: {
       'Authorization': `Bearer ${getAdminSecret()}`
     }
@@ -465,7 +466,7 @@ export interface Esp32PublishPayload {
 }
 
 export async function publishEsp32Firmware(payload: Esp32PublishPayload): Promise<{ success: boolean; message: string; dispatchedCount?: number; data?: any }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/publish`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/publish`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -484,7 +485,7 @@ export async function publishEsp32Firmware(payload: Esp32PublishPayload): Promis
 
 export async function fetchEsp32OtaInfo(): Promise<Esp32FirmwareInfo | null> {
   try {
-    const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/info`);
+    const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/info`);
     if (!res.ok) return null;
     const data = await res.json();
     return data.data || null;
@@ -498,7 +499,7 @@ export async function triggerEsp32Ota(payload: {
   macAddress: string;
   version?: string;
 }): Promise<{ success: boolean; message: string; data?: any }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/trigger`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/trigger`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -519,7 +520,7 @@ export async function deployPlatformIoBuild(payload?: {
   version?: string;
   buildNumber?: number;
 }): Promise<{ success: boolean; message: string; data?: any }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/deploy-build`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/deploy-build`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -541,7 +542,7 @@ export async function uploadEsp32Firmware(payload: {
   version: string;
   buildNumber: number;
 }): Promise<{ success: boolean; message: string; data?: any }> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/upload`, {
+  const res = await adminFetch(`${DEFAULT_SERVER_URL}/api/v1/hub/ota/upload`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

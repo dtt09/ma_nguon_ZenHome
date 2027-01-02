@@ -7,8 +7,8 @@ import { useJournalRead } from '../../hooks/useJournalRead';
 import { ActivityReadError } from '../../services/adminActivity';
 import { getAdminSecret } from '../../services/backupServerService';
 import {
-  adminRoles, createAccount, modifyAccount, readAccounts, type AccountRole, type AdminAccount,
-  type AdminSession, type IssuedCode, type Operation,
+  adminRoles, permissions, roleOptions, rightsOf, toggleRight, type Permission, createAccount, modifyAccount, readAccounts, type AccountRole, type AdminAccount,
+  delegableRoles, delegableRights, type AdminSession, type Identity, type IssuedCode, type Operation,
 } from '../../services/adminAccounts';
 import { danger, Dialog, Feedback, input, Loading, muted, panel, primary, secondary, when } from './AccountControls';
 
@@ -72,13 +72,19 @@ function Sessions({ account, open }: { account: AdminAccount; open: OpenModal })
   </Dialog>;
 }
 
-function Editor({ modal, open, onExpired, done }: {
+function Editor({ modal, open, onExpired, done, manager, canAppoint }: {
+  manager?: Identity; canAppoint: boolean;
   modal: Change | { kind: 'create' }; open: OpenModal; onExpired: () => void; done: (message: string) => void;
 }) {
   const account = modal.kind === 'change' ? modal.account : undefined;
   const [username, setUsername] = useState(account?.username || '');
   const [displayName, setDisplayName] = useState(account?.displayName || '');
   const [role, setRole] = useState<AccountRole>(account?.role || 'monitor');
+  const [selected, select] = useState<Permission[]>(() => account ? rightsOf(account) : delegableRights('monitor', manager));
+  const [senior, setSenior] = useState(account?.canManageAdmins === true);
+  const level = canAppoint && !manager ? { canManageAdmins: senior } : {};
+  const appointing = senior && !account?.canManageAdmins;
+  const permitted = delegableRights(role, manager);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [title, submitTitle, note] = modal.kind === 'create'
@@ -95,9 +101,9 @@ function Editor({ modal, open, onExpired, done }: {
     setError('');
     try {
       const issued = modal.kind === 'create'
-        ? await createAccount(token, { displayName: displayName.trim(), username: username.trim(), role })
+        ? await createAccount(token, { displayName: displayName.trim(), username: username.trim(), role, permissions: selected, ...level })
         : await modifyAccount(token, modal.account, modal.operation, modal.operation === 'edit'
-          ? { displayName: displayName.trim(), role } : { sessionId: modal.session?.id });
+          ? { displayName: displayName.trim(), role, permissions: selected, ...level } : { sessionId: modal.session?.id });
       if (token !== getAdminSecret()) return;
       done(issued ? '' : 'Đã cập nhật tài khoản ' + username + '.');
       open(issued ? { kind: 'code', value: issued } : null);
@@ -108,15 +114,15 @@ function Editor({ modal, open, onExpired, done }: {
     } finally { setBusy(false); }
   }
 
-  return <Dialog title={title} close={close} busy={busy}>
+  return <Dialog title={title} close={close} busy={busy} wide={editing}>
     <form onSubmit={submit} className="space-y-4">
       {account && <div className="break-words rounded-xl bg-slate-100 p-3 dark:bg-slate-800">
         <p className="font-semibold">{account.displayName}</p>
-        <p className={'text-xs ' + muted}>{account.username} · {adminRoles[account.role].label}</p>
+        <p className={'text-xs ' + muted}>Tên đăng nhập cố định · {account.username} · {adminRoles[account.role].label}</p>
         {modal.kind === 'change' && modal.session && <p className="mt-1 font-medium">{modal.session.machine} · #{modal.session.id.slice(0, 8).toUpperCase()} · {when(modal.session.createdAt)}</p>}
       </div>}
       {modal.kind === 'create' && <label className="block space-y-1 font-semibold">
-        <span>Tên đăng nhập</span>
+        <span>Tên đăng nhập <span className="font-normal text-indigo-700 dark:text-indigo-300">· cố định sau khi tạo</span></span>
         <input required autoComplete="off" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={23}
           value={username} onChange={e => setUsername(e.target.value.toLowerCase())} className={input}
           placeholder="Ví dụ an.nguyen" />
@@ -130,21 +136,46 @@ function Editor({ modal, open, onExpired, done }: {
         </label>
         <fieldset className="space-y-2">
           <legend className="mb-1 font-semibold">Quyền quản trị</legend>
-          {roles.map(key => <label key={key} className={'flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ' +
+          <div className="grid gap-2 sm:grid-cols-3">
+          {delegableRoles(manager).map(key => <label key={key} className={'flex min-w-0 cursor-pointer items-start gap-2 rounded-xl border px-3 py-2.5 ' +
             (key === role ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50' : 'border-slate-200 dark:border-slate-700')}>
             <input type="radio" name="role" className="mt-1 size-4 shrink-0 accent-indigo-600" value={key}
-              checked={key === role} onChange={() => setRole(key)} />
+              checked={key === role} onChange={() => { setRole(key); select(delegableRights(key, manager)); }} />
             <span><span className="block font-semibold">{adminRoles[key].label}</span>
               <span className={'block text-xs leading-5 ' + muted}>{adminRoles[key].detail}</span></span>
           </label>)}
+          </div>
         </fieldset>
+        <fieldset className="space-y-2">
+          <legend className="font-semibold">Quyền chi tiết</legend>
+          <p className={'text-xs leading-5 ' + muted}>Mọi admin đều xem được hoạt động, cảnh báo và trạng thái dịch vụ. Chọn thêm trong phạm vi vai trò.</p>
+          <div className="grid gap-1.5 sm:grid-cols-2">
+            {!permitted.length && <p className={'text-xs ' + muted}>Không có quyền tùy chọn để cấp thêm.</p>}
+            {permitted.map(key => <label key={key} className="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs font-medium dark:bg-slate-800">
+              <input type="checkbox" className="size-4 shrink-0 accent-indigo-600" checked={selected.includes(key)}
+                onChange={e => select(toggleRight(role, selected, key, e.target.checked))} />
+              <span>{permissions[key]}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        {canAppoint && !manager && <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-800 dark:bg-indigo-950/40">
+          <label className="flex cursor-pointer items-start gap-2 font-semibold">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-indigo-600" checked={senior}
+              disabled={busy || (account?.enabled === false && !account?.canManageAdmins)} onChange={e => setSenior(e.target.checked)} />
+            <span>Admin cấp cao</span>
+          </label>
+          <p className={'text-xs leading-5 ' + muted}>Được đặt tên đăng nhập, cấp quyền, khóa và thu hồi phiên của admin thường trong phạm vi quyền được giao. Chỉ chủ hệ thống được bổ nhiệm hoặc hạ cấp.</p>
+          {account?.enabled === false && !account.canManageAdmins && <p className="text-xs font-medium">Mở khóa tài khoản trước khi bổ nhiệm.</p>}
+          {account && appointing && <p className="text-xs font-semibold leading-5">Mật khẩu, mã và phiên cũ sẽ hết hiệu lực. Hãy gửi mã kích hoạt mới trực tiếp cho người được bổ nhiệm.</p>}
+          {account?.canManageAdmins && !senior && <p className="text-xs font-semibold leading-5">Quyền quản lý admin sẽ bị thu hồi và mọi phiên của tài khoản sẽ kết thúc.</p>}
+        </div>}
       </>}
       <p className={muted}>{note}</p>
       <Feedback error={error} />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3 shadow-[0_-8px_16px_-12px_rgb(15_23_42/0.2)] dark:border-slate-800 dark:bg-slate-900">
         <button type="button" disabled={busy} className={secondary} onClick={close}>Hủy</button>
-        <button type="submit" disabled={busy || editing && !!account && displayName.trim() === account.displayName && role === account.role}
-          className={destructive ? danger : primary}>{busy ? 'Đang xử lý…' : submitTitle}</button>
+        <button type="submit" disabled={busy || editing && !!account && displayName.trim() === account.displayName && role === account.role && senior === !!account.canManageAdmins && selected.join() === rightsOf(account).join()}
+          className={destructive ? danger : primary}>{busy ? 'Đang xử lý…' : appointing && account && editing ? 'Bổ nhiệm và cấp mã' : submitTitle}</button>
       </div>
     </form>
   </Dialog>;
@@ -160,9 +191,16 @@ function AccountRow({ account, now, open }: { account: AdminAccount; now: number
     <div className="min-w-0 flex-1 basis-64">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 break-words text-sm font-bold">{account.displayName}</h3>
+        {account.canManageAdmins && <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+          <ShieldCheck className="size-3.5" aria-hidden />Admin cấp cao
+        </span>}
         <span className={'rounded-full px-2 py-0.5 text-xs font-medium ' + badge}>{label}</span>
       </div>
       <p className={'mt-1 break-all text-xs ' + muted}>{account.username} · {adminRoles[account.role].label}</p>
+      <details className="mt-1 text-xs leading-5">
+        <summary className="cursor-pointer font-medium text-indigo-700 dark:text-indigo-300">Quyền chi tiết ({rightsOf(account).length}/{roleOptions[account.role].length})</summary>
+        <p className={muted}>{['Hoạt động, cảnh báo và trạng thái', ...rightsOf(account).map(p => permissions[p])].join(' · ')}</p>
+      </details>
     </div>
     <div className="min-w-0 flex-1 basis-48">
       <button className="flex items-center gap-1.5 text-left text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
@@ -183,11 +221,11 @@ function AccountRow({ account, now, open }: { account: AdminAccount; now: number
   </li>;
 }
 
-export default function AdminAccountsView({ onExpired }: { onExpired: () => void }) {
+export default function AdminAccountsView({ onExpired, manager }: { onExpired: () => void; manager?: Identity }) {
   const [refresh, setRefresh] = useState(0);
   const [modal, open] = useState<Modal | null>(null);
   const [query, setQuery] = useState('');
-  const [role, setRole] = useState<AccountRole | ''>('');
+  const [role, setRole] = useState<AccountRole | 'senior' | ''>('');
   const [filter, setFilter] = useState<typeof states[number]['key']>('all');
   const [notice, setNotice] = useState('');
   const reload = () => setRefresh(n => n + 1);
@@ -195,7 +233,7 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
   const accounts = data?.accounts ?? [];
   const now = data?.asOf ?? Date.now();
   const selected = modal?.kind === 'sessions' ? accounts.find(a => a.id === modal.account.id) : undefined;
-  const visible = accounts.filter(a => (filter === 'all' || status(a) === filter) && (!role || a.role === role)
+  const visible = accounts.filter(a => (filter === 'all' || status(a) === filter) && (!role || (role === 'senior' ? a.canManageAdmins : a.role === role))
     && fold(a.displayName + ' ' + a.username).includes(fold(query)));
   const sessionCount = accounts.reduce((sum, a) => sum + a.sessions.length, 0);
   const clear = () => { setQuery(''); setRole(''); setFilter('all'); };
@@ -210,7 +248,9 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">Tài khoản admin</h1>
-        <p className={'mt-1 text-sm leading-6 ' + muted}>Quản lý quyền truy cập WebAdmin và phiên đăng nhập trên từng máy.</p>
+        <p className={'mt-1 text-sm leading-6 ' + muted}>{manager
+          ? 'Bạn được quản lý admin thường trong phạm vi quyền của mình. Tên đăng nhập cố định sau khi tạo.'
+          : 'Chủ hệ thống và admin cấp cao được đặt tên đăng nhập cố định. Chỉ chủ hệ thống được chỉ định admin cấp cao.'}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <button className={secondary} aria-label="Tải lại tài khoản" title="Tải lại" disabled={loading} onClick={reload}>
@@ -221,7 +261,7 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
     </div>
     <Feedback error={error} retry={reload} />
     {!data && !error && <Loading />}
-    {!data && error && <p className={'text-sm ' + muted}>Để quản lý admin, chủ hệ thống cần đăng nhập bằng Master Secret.</p>}
+    {!data && error && <p className={'text-sm ' + muted}>Cần đăng nhập với quyền chủ hệ thống hoặc admin cấp cao được chỉ định.</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{notice}</p>}
     {data && <>
       <div className="grid grid-cols-1 gap-2 min-[370px]:grid-cols-2 sm:gap-3 lg:grid-cols-4" aria-label="Lọc theo trạng thái">
@@ -248,9 +288,10 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
                 type="text" value={query} maxLength={80} onChange={e => setQuery(e.target.value)} />
               {query && <button className="absolute right-2 top-2 p-1" aria-label="Bỏ tìm kiếm" onClick={() => setQuery('')}><X className="size-4" /></button>}
             </div>
-            <select className={input + ' sm:w-auto'} value={role} aria-label="Lọc quyền quản trị" onChange={e => setRole(e.target.value as AccountRole | '')}>
+            <select className={input + ' sm:w-auto'} value={role} aria-label="Lọc quyền quản trị" onChange={e => setRole(e.target.value as AccountRole | 'senior' | '')}>
               <option value="">Tất cả quyền</option>
-              {roles.map(key => <option key={key} value={key}>{adminRoles[key].label}</option>)}
+              {data.canAppoint && !manager && <option value="senior">Admin cấp cao</option>}
+              {delegableRoles(manager).map(key => <option key={key} value={key}>{adminRoles[key].label}</option>)}
             </select>
           </div>
         </div>
@@ -260,8 +301,9 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
           <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
             {accounts.length ? <Search className="size-6" /> : <ShieldCheck className="size-6" />}
           </div>
-          <p className="font-semibold">{accounts.length ? 'Không tìm thấy admin phù hợp' : 'Chưa có tài khoản admin riêng'}</p>
+          <p className="font-semibold">{accounts.length ? 'Không tìm thấy admin phù hợp' : manager ? 'Chưa có admin trong phạm vi quản lý' : 'Chưa có tài khoản admin riêng'}</p>
           <p className={'mt-1.5 text-sm leading-6 ' + muted}>{accounts.length ? 'Hãy đổi từ khóa hoặc bỏ bớt bộ lọc.' :
+            manager ? 'Chưa có admin thường trong phạm vi bạn quản lý. Chọn Tạo admin để cấp tài khoản.' :
             'Chọn Tạo admin để cấp mã kích hoạt cho người đầu tiên. Tài khoản khách hàng Firebase không tự nhận quyền quản trị.'}</p>
           {!!accounts.length && <button className={secondary + ' mt-3'} onClick={clear}>Bỏ bộ lọc</button>}
         </div>}
@@ -278,6 +320,6 @@ export default function AdminAccountsView({ onExpired }: { onExpired: () => void
     </>}
     {modal?.kind === 'code' && <ActivationCode value={modal.value} close={() => { open(null); clear(); }} />}
     {selected && <Sessions account={selected} open={open} />}
-    {(modal?.kind === 'create' || modal?.kind === 'change') && <Editor modal={modal} open={open} onExpired={onExpired} done={done} />}
+    {(modal?.kind === 'create' || modal?.kind === 'change') && <Editor modal={modal} open={open} onExpired={onExpired} done={done} manager={manager} canAppoint={data?.canAppoint === true} />}
   </section>;
 }

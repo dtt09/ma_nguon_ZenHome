@@ -1,3 +1,4 @@
+import { adminFetch } from '../../services/adminFetch';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Server, 
@@ -273,7 +274,7 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
 
   const fetchInitialLogs = async () => {
     try {
-      const res = await fetch(`${SERVER_BASE}/api/node-server/logs`, {
+      const res = await adminFetch(`${SERVER_BASE}/api/node-server/logs`, {
         headers: {
           'x-api-key': getAdminSecret(),
           'Authorization': `Bearer ${getAdminSecret()}`,
@@ -431,7 +432,7 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
     try {
       const [serverStatus, ramRes] = await Promise.all([
         checkBackupServerHealth(),
-        fetch(`${SERVER_BASE}/api/node-server/state`, {
+        adminFetch(`${SERVER_BASE}/api/node-server/state`, {
           headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', redirect: 'error',
         }).then(r => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -468,7 +469,7 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
   const handleTriggerAction = async (action: string, payload?: any) => {
     setActionLoading(action);
     try {
-      const res = await fetch(`${SERVER_BASE}/api/node-server/action`, {
+      const res = await adminFetch(`${SERVER_BASE}/api/node-server/action`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -483,6 +484,8 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
           setLogs([]);
         }
         showNotify(data.message);
+      } else {
+        showNotify(data.error || 'Chưa thực hiện được thao tác.');
       }
       await loadStatusAndState();
     } catch (e: any) {

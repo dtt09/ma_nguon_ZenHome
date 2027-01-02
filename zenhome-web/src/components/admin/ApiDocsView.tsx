@@ -1,3 +1,4 @@
+import { adminFetch } from '../../services/adminFetch';
 import { getServerBaseUrl, getAdminSecret } from '../../services/backupServerService';
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
@@ -514,6 +515,12 @@ export const ApiDocsView: React.FC = () => {
 
     const startTime = performance.now();
     const targetPath = customPath || selectedEndpoint.path;
+    if (!targetPath.startsWith('/api/') || targetPath.includes('\\') ||
+        new URL(targetPath, serverBaseUrl).origin !== new URL(serverBaseUrl).origin) {
+      setIsLoading(false);
+      setResponseOutput('Chỉ cho phép đường dẫn API trên máy chủ hiện tại.');
+      return;
+    }
     const url = `${serverBaseUrl}${targetPath}`;
     
     const headers: Record<string, string> = {
@@ -546,7 +553,7 @@ export const ApiDocsView: React.FC = () => {
     }
 
     try {
-      const res = await fetch(url, options);
+      const res = await adminFetch(url, options);
       const endTime = performance.now();
       const duration = Math.round(endTime - startTime);
       setResponseDuration(duration);
@@ -582,7 +589,7 @@ export const ApiDocsView: React.FC = () => {
         try {
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 4000);
-          const res = await fetch(`${serverBaseUrl}${item.path}`, {
+          const res = await adminFetch(`${serverBaseUrl}${item.path}`, {
             method: 'GET',
             headers: {
               'Accept': 'application/json',
@@ -617,7 +624,7 @@ export const ApiDocsView: React.FC = () => {
   const getGeneratedCode = (): string => {
     if (!selectedEndpoint) return '';
     const fullUrl = `${serverBaseUrl}${customPath || selectedEndpoint.path}`;
-    const authHeader = getActiveAuthHeader();
+    const authHeader = getActiveAuthHeader() ? 'Bearer <SESSION_TOKEN>' : '';
     const hasBody = ['POST', 'PUT'].includes(selectedEndpoint.method) && requestBody;
     const bodyObj = hasBody ? (() => { try { return JSON.parse(requestBody); } catch { return {}; } })() : null;
 
@@ -1334,7 +1341,7 @@ export const ApiDocsView: React.FC = () => {
                   🛡️ Zero-Trust Access Guard:
                 </strong>
                 <p>
-                  Toàn bộ 9 phân hệ REST API được xác thực bằng Master Key (Admin Secret) hoặc Firebase ID Token. Chống triệt để các hành vi dò quét IDOR/BOLA qua hàm kiểm tra quyền sở hữu đối tượng.
+                  API kiểm tra quyền của từng tài khoản. Truy vấn quản trị cần phiên vừa xác thực. Khi thay đổi dữ liệu quan trọng, hãy kiểm tra nội dung và xác nhận từng thao tác.
                 </p>
               </div>
 

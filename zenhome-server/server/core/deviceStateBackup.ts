@@ -6,6 +6,7 @@ import { sendCommandWithRetry } from './devices';
 import { addLog } from '../zenhomeState';
 import { sendPushToUserTokens } from './notifications';
 import { initSqliteDatabase, dbRun, dbAll, closeSqliteDatabase } from './database';
+import { adminActivity, deploymentJournal } from '../middlewares/adminActivity';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -590,9 +591,16 @@ export function removeUserDeviceBackup(userId: string): void {
 }
 
 // Tự động ghi đĩa, flush Firestore và đóng SQLite khi tiến trình Node.js kết thúc (Graceful Shutdown Protection)
-process.once('SIGINT', () => { flushBackupToDiskSync(); flushPendingFirestoreSync(); closeSqliteDatabase(); });
-process.once('SIGTERM', () => { flushBackupToDiskSync(); flushPendingFirestoreSync(); closeSqliteDatabase(); });
-process.once('beforeExit', () => { flushBackupToDiskSync(); flushPendingFirestoreSync(); closeSqliteDatabase(); });
-
-
-
+let closing = false;
+async function flushAndClose() {
+    if (closing) return;
+    closing = true;
+    flushBackupToDiskSync();
+    flushPendingFirestoreSync();
+    await deploymentJournal.stop();
+    await adminActivity.flush();
+    await closeSqliteDatabase();
+}
+for (const event of ['SIGINT', 'SIGTERM', 'beforeExit'] as const) {
+    process.once(event, () => { void flushAndClose().catch(() => console.warn('[BACKUP] Không thể đóng hoàn toàn kho cục bộ.')); });
+}

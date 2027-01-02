@@ -2,6 +2,7 @@ import type { Request, RequestHandler } from 'express';
 import type { Database } from 'sqlite3';
 import { describeActor } from '../core/activityContext';
 import { getDb } from '../core/database';
+import { createDeploymentJournal } from '../core/deploymentHistory';
 import {
   alertTotals, appendActivity, parseActivityQuery, readActivity, type ActivityAction, type ActivityEvent,
 } from '../core/adminActivity';
@@ -52,6 +53,10 @@ export function createAdminActivity(database: () => Database) {
   let pending = 0;
   let missed = 0;
   let lastWarning = 0;
+  const waiting = new Set<() => void>();
+  function flush() {
+    return pending ? new Promise<void>(resolve => waiting.add(resolve)) : Promise.resolve();
+  }
 
   function markMissed() {
     missed++;
@@ -70,7 +75,10 @@ export function createAdminActivity(database: () => Database) {
     } catch {
       markMissed();
     } finally {
-      pending--;
+      if (--pending === 0) {
+        for (const resolve of waiting) resolve();
+        waiting.clear();
+      }
     }
   }
 
@@ -85,7 +93,10 @@ export function createAdminActivity(database: () => Database) {
           res.off('close', complete);
           if (res.locals.skipActivity) return;
           void record({
-            action, recordedAt: Date.now(), status: res.writableFinished ? res.statusCode : null,
+            action: action === 'team.create' && res.locals.adminElevation === 'createSenior' ? 'team.createSenior'
+              : action === 'team.edit' && res.locals.adminElevation === 'promote' ? 'team.promote'
+              : action === 'team.edit' && res.locals.adminElevation === 'demote' ? 'team.demote' : action,
+            recordedAt: Date.now(), status: res.writableFinished ? res.statusCode : null,
             durationMs: Math.round(performance.now() - started),
             actor: describeActor(req.user, req.get('user-agent'), res.locals.activityTarget, req.get('x-zenhome-client')),
           });
@@ -107,7 +118,8 @@ export function createAdminActivity(database: () => Database) {
     }
     try {
       const page = await readActivity(database(), query);
-      res.json({ success: true, ...page, missed });
+      res.json({ success: true, ...page, missed,
+        ...(query.group === 'deployment' && { deployment: deploymentJournal.status() }) });
     } catch {
       res.status(503).json({ success: false, error: 'Chưa thể đọc nhật ký quản trị.' });
     }
@@ -118,13 +130,19 @@ export function createAdminActivity(database: () => Database) {
     if (!query || Object.keys(req.query).some(key => key !== 'days')) return res.sendStatus(400);
     try {
       const now = Date.now();
-      res.json({ success: true, asOf: now, ...await alertTotals(database(), query.days, now) });
+      const counts = await alertTotals(database(), query.days, now);
+      if (req.user?.team && !req.user.team.permissions?.includes('logs')) counts.server = 0;
+      res.json({ success: true, asOf: now, ...counts });
     } catch {
       res.status(503).json({ success: false, error: 'Chưa đọc được số cảnh báo.' });
     }
   };
-  return { observe, list, record, totals };
+  return { observe, list, record, totals, flush };
 }
 
+export const deploymentJournal = createDeploymentJournal(getDb, {
+  repo: process.env.ZENHOME_AUDIT_REPO, directory: process.env.ZENHOME_RUN_LOG_DIR,
+  release: process.env.ZENHOME_RELEASE, runId: process.env.ZENHOME_RUN_ID,
+});
 export const adminActivity = createAdminActivity(getDb);
 export const observeActivity = adminActivity.observe;

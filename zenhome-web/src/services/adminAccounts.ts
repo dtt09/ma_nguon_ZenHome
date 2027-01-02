@@ -1,18 +1,55 @@
+import { adminFetch } from './adminFetch';
 import { ActivityReadError } from './adminActivity';
 
 export const adminRoles = {
-  monitor: { label: 'Giám sát', detail: 'Xem nhật ký, cảnh báo và trạng thái máy chủ.' },
-  support: { label: 'Hỗ trợ', detail: 'Có quyền Giám sát và cập nhật trạng thái phản hồi.' },
-  operations: { label: 'Vận hành', detail: 'Có quyền Hỗ trợ, tạo và kiểm tra bản sao lưu.' },
+  monitor: { label: 'Giám sát', detail: 'Nhật ký, cảnh báo và tình trạng dịch vụ.' },
+  support: { label: 'Hỗ trợ', detail: 'Có thể xem và xử lý phản hồi.' },
+  operations: { label: 'Vận hành', detail: 'Có thể tạo và kiểm tra bản sao lưu.' },
 } as const;
 export type AccountRole = keyof typeof adminRoles;
-export type Identity = { id: string; username: string; displayName: string; role: AccountRole };
+export const permissions = {
+  logs: 'Xem log máy chủ',
+  'reports.read': 'Xem phản hồi',
+  'reports.update': 'Đổi trạng thái phản hồi',
+  'backups.read': 'Xem và kiểm tra sao lưu',
+  'backups.create': 'Tạo bản sao lưu',
+} as const;
+export type Permission = keyof typeof permissions;
+export const roleOptions: Record<AccountRole, Permission[]> = {
+  monitor: ['logs'],
+  support: ['logs', 'reports.read', 'reports.update'],
+  operations: ['logs', 'reports.read', 'reports.update', 'backups.read', 'backups.create'],
+};
+export const rightsOf = (account: Identity) => account.permissions ?? roleOptions[account.role];
+export function delegableRoles(manager?: Identity) {
+  const roles = Object.keys(adminRoles) as AccountRole[];
+  return !manager ? roles : manager.canManageAdmins ? roles.slice(0, roles.indexOf(manager.role) + 1) : [];
+}
+export function delegableRights(role: AccountRole, manager?: Identity): Permission[] {
+  if (!manager) return roleOptions[role];
+  if (!delegableRoles(manager).includes(role)) return [];
+  return roleOptions[role].filter(p => manager.permissions?.includes(p));
+}
+export function toggleRight(role: AccountRole, selected: Permission[], key: Permission, enabled: boolean) {
+  const set = new Set(selected);
+  if (enabled) {
+    set.add(key);
+    if (key === 'reports.update') set.add('reports.read');
+    if (key === 'backups.create') set.add('backups.read');
+  } else {
+    set.delete(key);
+    if (key === 'reports.read') set.delete('reports.update');
+    if (key === 'backups.read') set.delete('backups.create');
+  }
+  return roleOptions[role].filter(option => set.has(option));
+}
+export type Identity = { id: string; username: string; displayName: string; role: AccountRole; permissions?: Permission[]; canManageAdmins?: boolean };
 export type AdminSession = { id: string; machine: string; createdAt: number; expiresAt: number };
 export type AdminAccount = Identity & {
   enabled: boolean; version: number; createdAt: number; updatedAt: number; lastLoginAt: number | null;
   activationUntil: number | null; sessions: AdminSession[];
 };
-export type Directory = { asOf: number; accounts: AdminAccount[] };
+export type Directory = { asOf: number; accounts: AdminAccount[]; canAppoint?: boolean };
 export type IssuedCode = { id: string; username: string; code: string; activationUntil: number };
 export type Operation = 'edit' | 'lock' | 'unlock' | 'revokeAll' | 'revokeSession' | 'reset';
 type Signed = { account: Identity; expiresAt: number; machine: string; sessionRef: string };
@@ -31,9 +68,9 @@ type Options = { signal?: AbortSignal; method?: 'POST' | 'PATCH'; body?: unknown
 async function request<T>(path: string, token: string, options: Options = {}): Promise<T> {
   const { method = 'GET', signal, body, timeout = 20_000 } = options;
   const local = new AbortController();
-  const timer = !signal ? setTimeout(() => local.abort(), timeout) : undefined;
+  const timer = !signal ? setTimeout(() => local.abort(), timeout + (token ? 120_000 : 0)) : undefined;
   try {
-    const response = await fetch(path, {
+    const response = await adminFetch(path, {
       method, cache: 'no-store', redirect: 'error', signal: signal ?? local.signal,
       headers: { ...(token && { Authorization: 'Bearer ' + token }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -61,10 +98,18 @@ const isTime = (n: number) => Number.isSafeInteger(n) && n > 0 && n < 8.64e15;
 const optionalTime = (n: number | null) => n === null || isTime(n);
 function isIdentity(item: Identity) {
   return isText(item?.id) && isText(item?.username) && isText(item?.displayName)
-    && Object.prototype.hasOwnProperty.call(adminRoles, item.role);
+    && Object.prototype.hasOwnProperty.call(adminRoles, item.role)
+    && (item.canManageAdmins === undefined || typeof item.canManageAdmins === 'boolean')
+    && (!item.canManageAdmins || Array.isArray(item.permissions))
+    && (item.permissions === undefined || (Array.isArray(item.permissions) &&
+      item.permissions.every(permission => roleOptions[item.role].includes(permission)) &&
+      new Set(item.permissions).size === item.permissions.length &&
+      (!item.permissions.includes('reports.update') || item.permissions.includes('reports.read')) &&
+      (!item.permissions.includes('backups.create') || item.permissions.includes('backups.read'))));
 }
 export function checkDirectory(data: Directory): Directory {
-  if (!isTime(data?.asOf) || !Array.isArray(data.accounts) || data.accounts.some(a => !isIdentity(a)
+  if (!isTime(data?.asOf) || (data.canAppoint !== undefined && typeof data.canAppoint !== 'boolean')
+      || !Array.isArray(data.accounts) || data.accounts.some(a => !isIdentity(a)
       || typeof a.enabled !== 'boolean' || !Number.isSafeInteger(a.version) || a.version < 1
       || !isTime(a.createdAt) || !isTime(a.updatedAt) || !optionalTime(a.activationUntil) || !optionalTime(a.lastLoginAt)
       || !Array.isArray(a.sessions) || a.sessions.some(s => !isText(s?.id) || !isText(s.machine)
@@ -99,11 +144,12 @@ export async function createAccount(token: string, body: Omit<Identity, 'id'>) {
   return issued(await request<IssuedCode>(base, token, { method: 'POST', body }));
 }
 export async function modifyAccount(token: string, account: AdminAccount, operation: Operation,
-  fields: { displayName?: string; role?: AccountRole; sessionId?: string } = {}) {
+  fields: { displayName?: string; role?: AccountRole; sessionId?: string; permissions?: Permission[]; canManageAdmins?: boolean } = {}) {
   const result = await request<IssuedCode>(base + '/' + encodeURIComponent(account.id), token, {
-    method: 'PATCH', body: { version: account.version, operation, ...fields },
+    method: 'PATCH', body: { version: account.version, operation, ...fields, expectedUsername: account.username },
   });
-  return operation === 'reset' ? issued(result) : undefined;
+  return operation === 'reset' || (operation === 'edit' && fields.canManageAdmins && !account.canManageAdmins)
+    ? issued(result) : undefined;
 }
 
 export async function readReports(token: string, signal: AbortSignal) {

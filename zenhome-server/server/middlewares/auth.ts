@@ -23,6 +23,8 @@ export interface AuthenticatedUser {
   accountId?: string;
   displayName?: string;
   authMethod?: ActorMethod;
+  authenticatedAt?: number;
+  passkeyId?: string;
   passkeyName?: string;
   team?: TeamSession;
   adminMachine?: string;
@@ -58,12 +60,13 @@ const authenticateAccount = createAccountAuth(adminAccounts, adminActivity.recor
 
 export async function authenticateCredential(token: string): Promise<AuthenticatedUser | null> {
   if (!token || isTokenRevoked(token)) return null;
-  if (ADMIN_SECRET && safeCompare(token, ADMIN_SECRET)) return { uid: 'admin', role: 'admin', authMethod: 'shared' };
+  if (ADMIN_SECRET && safeCompare(token, ADMIN_SECRET)) return { uid: 'admin', role: 'admin', authMethod: 'shared', authenticatedAt: Date.now() };
   // Named accounts must go through the HTTP allowlist, including when used on a socket.
   if (isTeamToken(token)) return null;
   const passkey = await verifyAdminJwt(token);
   if (passkey) return {
     uid: passkey.sub, role: 'admin', expiresAt: passkey.exp! * 1000,
+    authenticatedAt: (passkey.iat ?? 0) * 1000, passkeyId: passkey.credentialId,
     authMethod: passkey.authMethod === 'passkey' ? 'passkey' : passkey.operatorName ? 'declared' : 'shared',
     displayName: displayLabel(passkey.operatorName), passkeyName: displayLabel(passkey.deviceName),
   };
@@ -74,7 +77,7 @@ export async function authenticateCredential(token: string): Promise<Authenticat
       || Boolean(configured && decoded.email_verified && decoded.email?.toLowerCase() === configured);
     const profile = await primaryForUid(decoded.uid);
     return { uid: decoded.uid, role: admin ? 'admin' : 'user', email: decoded.email,
-      accountId: profile?.id, expiresAt: decoded.exp * 1000, authMethod: 'firebase',
+      accountId: profile?.id, expiresAt: decoded.exp * 1000, authenticatedAt: decoded.auth_time * 1000, authMethod: 'firebase',
       displayName: displayLabel(profile?.data?.displayName) || displayLabel(decoded.name) || displayLabel(profile?.id) };
   } catch {
     return null;
@@ -86,13 +89,18 @@ function authenticate(adminOnly: boolean) {
     if (adminOnly) res.set('Cache-Control', 'private, no-store');
     const auth = req.get('Authorization') || '';
     const token = (/^Bearer (\S+)$/i.exec(auth)?.[1] || req.get('x-api-key') || '').trim();
-    if (isTeamToken(token) && !safeCompare(token, ADMIN_SECRET)) return authenticateAccount(token, req, res, next);
+    const authorized: NextFunction = (err?: unknown) => {
+      if (err) return next(err);
+      if (res.locals.adminStepUp && req.user?.role === 'admin') return res.locals.adminStepUp(req, res, next);
+      next();
+    };
+    if (isTeamToken(token) && !safeCompare(token, ADMIN_SECRET)) return authenticateAccount(token, req, res, authorized);
     const user = await authenticateCredential(token);
     if (!user) return res.status(401).json({ success: false, error: 'Thông tin xác thực không hợp lệ hoặc đã hết hạn.' });
     req.user = user;
     if (adminOnly && user.role !== 'admin') return res.sendStatus(403);
     req.authToken = token;
-    next();
+    authorized();
   };
 }
 

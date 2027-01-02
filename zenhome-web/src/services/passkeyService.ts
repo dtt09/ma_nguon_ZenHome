@@ -1,3 +1,4 @@
+import { adminFetch } from './adminFetch';
 import {
   startAuthentication,
   startRegistration,
@@ -44,7 +45,7 @@ export async function checkPasskeySupport(): Promise<PasskeySupportStatus> {
 export async function getPasskeyStatus(): Promise<{ hasPasskeys: boolean; count: number }> {
   try {
     const baseUrl = getServerBaseUrl();
-    const res = await fetch(`${baseUrl}/api/v1/auth/passkey/status`);
+    const res = await adminFetch(`${baseUrl}/api/v1/auth/passkey/status`);
     if (!res.ok) return { hasPasskeys: false, count: 0 };
     const data = await res.json();
     return {
@@ -70,7 +71,7 @@ export async function loginWithPasskey(): Promise<{
     const baseUrl = getServerBaseUrl();
 
     // 1. Lấy tùy chọn xác thực và challenge từ Server
-    const optsRes = await fetch(`${baseUrl}/api/v1/auth/passkey/generate-authentication-options`);
+    const optsRes = await adminFetch(`${baseUrl}/api/v1/auth/passkey/generate-authentication-options`);
     if (!optsRes.ok) {
       const errData = await optsRes.json().catch(() => ({}));
       throw new Error(errData.error || 'Máy chủ không thể tạo phiên xác thực Passkey.');
@@ -82,7 +83,7 @@ export async function loginWithPasskey(): Promise<{
     const authResponse = await startAuthentication({ optionsJSON: options });
 
     // 3. Gửi chữ ký sinh trắc học lên server để xác minh
-    const verifyRes = await fetch(`${baseUrl}/api/v1/auth/passkey/verify-authentication`, {
+    const verifyRes = await adminFetch(`${baseUrl}/api/v1/auth/passkey/verify-authentication`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -151,7 +152,7 @@ export async function registerCurrentDevicePasskey(
 
     // 1. Yêu cầu tùy chọn đăng ký từ Server
     const query = attachment ? `?attachment=${attachment}` : '';
-    const optsRes = await fetch(`${baseUrl}/api/v1/auth/passkey/generate-registration-options${query}`, {
+    const optsRes = await adminFetch(`${baseUrl}/api/v1/auth/passkey/generate-registration-options${query}`, {
       headers: {
         'Authorization': `Bearer ${adminKey}`,
         'x-api-key': adminKey,
@@ -185,7 +186,7 @@ export async function registerCurrentDevicePasskey(
     }
 
     // 4. Gửi Public Key đã tạo lên server để lưu vào SQLite
-    const verifyRes = await fetch(`${baseUrl}/api/v1/auth/passkey/verify-registration`, {
+    const verifyRes = await adminFetch(`${baseUrl}/api/v1/auth/passkey/verify-registration`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -231,7 +232,7 @@ export async function getRegisteredPasskeys(): Promise<PasskeyItem[]> {
     const adminKey = getAdminSecret();
     if (!adminKey) return [];
 
-    const res = await fetch(`${baseUrl}/api/v1/auth/passkey/list`, {
+    const res = await adminFetch(`${baseUrl}/api/v1/auth/passkey/list`, {
       headers: {
         'Authorization': `Bearer ${adminKey}`,
         'x-api-key': adminKey,
@@ -256,7 +257,7 @@ export async function deletePasskeyById(id: string): Promise<boolean> {
     const adminKey = getAdminSecret();
     if (!adminKey) return false;
 
-    const res = await fetch(`${baseUrl}/api/v1/auth/passkey/${encodeURIComponent(id)}`, {
+    const res = await adminFetch(`${baseUrl}/api/v1/auth/passkey/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${adminKey}`,
@@ -279,7 +280,7 @@ export async function renamePasskeyById(id: string, newName: string): Promise<bo
     const adminKey = getAdminSecret();
     if (!adminKey) return false;
 
-    const res = await fetch(`${baseUrl}/api/v1/auth/passkey/${encodeURIComponent(id)}/rename`, {
+    const res = await adminFetch(`${baseUrl}/api/v1/auth/passkey/${encodeURIComponent(id)}/rename`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

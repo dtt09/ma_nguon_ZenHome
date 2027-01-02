@@ -24,7 +24,7 @@ const operatorBackupLimit = rateLimit({
  * @route   GET /api/v1/backup/status
  * @desc    Trạng thái sức khỏe và heartbeat của phân hệ Server Backup
  */
-backupRouter.get('/status', (req: Request, res: Response) => {
+backupRouter.get('/status', requireAdminAuth, (req: Request, res: Response) => {
   res.json({
     status: 'connected',
     serverName: 'ZenHome Node.js Dedicated Server (Standalone Backup & API Engine)',
