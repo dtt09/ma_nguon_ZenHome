@@ -8,6 +8,7 @@ import {
 } from '../../services/adminActivity';
 import { logLevels, readAlertTotals, readHealth, readServerLogs, type Health, type LogFilter } from '../../services/operations';
 import { useJournalRead } from '../../hooks/useJournalRead';
+import IntrusionPanel from './IntrusionPanel';
 
 type View = 'activity' | 'server' | 'alerts';
 type Props = { onExpired: () => void; canReadLogs?: boolean };
@@ -132,6 +133,7 @@ function ActivityRows({ items }: { items: ActivityItem[] }) {
 }
 
 const quickGroups = [
+  ['security', 'Chống xâm nhập', '#security'],
   ['login', 'Đăng nhập', '#logins'],
   ['deployment', 'Đẩy mã và chạy', '#deployments'],
   ['query', 'Truy vấn', '#queries'],
@@ -174,16 +176,26 @@ function ActivityFeed({ onExpired, days, refresh, live, alerts }: FeedProps) {
   return <section className="min-w-0 space-y-3" aria-labelledby="people-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="scroll-mt-4 font-bold outline-none" id="people-heading" tabIndex={-1} ref={title}>
-        {alerts ? 'Thao tác cần chú ý' : 'Hoạt động của thành viên'}{data && <span className={'ml-2 text-sm font-normal ' + muted}>{format(data.counts.total)}</span>}
+        {alerts ? 'Thao tác cần chú ý' : filter.group === 'security' ? 'Sự kiện bảo mật' : 'Hoạt động của thành viên'}{data && <span className={'ml-2 text-sm font-normal ' + muted}>{format(data.counts.total)}</span>}
       </h2>
       <span className={'text-xs tabular-nums ' + muted} role="status">{loading ? 'Đang tải nhật ký…' : data && 'Cập nhật lúc ' + clock.format(data.asOf)}</span>
     </div>
     {!alerts && <nav aria-label="Lọc nhanh lịch sử" className="flex flex-wrap gap-2">
       {quickGroups.map(([group, title, hash]) => <a key={group} href={filter.group === group ? '#activity' : hash}
         aria-current={filter.group === group ? 'page' : undefined}
-        onClick={() => { setHistory([]); setTerm(''); setFilter(filter.group === group ? {} : { group }); }}
+        onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const target = filter.group === group ? '#activity' : hash;
+          if (window.location.hash !== target) window.location.hash = target;
+          else { setHistory([]); setTerm(''); setFilter(target === '#activity' ? {} : { group }); }
+        }}
         className={button + (filter.group === group ? ' ring-2 ring-indigo-500' : '')}>{title}</a>)}
     </nav>}
+    {filter.group === 'security' && (data?.defense
+      ? <IntrusionPanel data={data.defense} onExpired={onExpired} stale={!!error}
+          reload={() => { setHistory([]); setRetry(n => n + 1); }} />
+      : !loading && !error && <p role="alert" className={'text-sm ' + muted}>Chưa có trạng thái bảo vệ từ máy chủ. Hãy tải lại.</p>)}
     {filter.group === 'deployment' && <p className={'text-xs leading-5 ' + muted}>
       {data?.deployment?.release && <strong className="mr-1.5">Đang chạy {data.deployment.release}.</strong>}
       {data?.deployment?.git === 'ready' ? 'Lần đẩy mã lấy từ Git trên máy này. Tên do người dùng Git cấu hình. Cập nhật mỗi 5 phút.'
@@ -336,6 +348,11 @@ export default function AdminActivityView({ onExpired, canReadLogs = true }: Pro
         <span className="flex items-center gap-2"><ShieldAlert className="size-4 shrink-0" />Có dịch vụ đang gián đoạn hoặc chạy chậm.</span>
         <button onClick={() => { setAlertFeed(canReadLogs ? 'server' : 'people'); window.location.hash = 'alerts'; setView('alerts'); }}
           className="inline-flex items-center gap-1 font-semibold underline">Xem cảnh báo<ChevronRight className="size-4" /></button>
+      </div>}
+      {!!counts?.activeHolds && window.location.hash !== '#security' && <div role="alert"
+        className={'flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm ' + tint.warn}>
+        <span className="flex items-center gap-2"><ShieldAlert className="size-4 shrink-0" />Đang áp dụng {format(counts.activeHolds)} giới hạn truy cập tạm thời.</span>
+        <a href="#security" className="inline-flex items-center gap-1 font-semibold underline">Xem sự kiện bảo mật<ChevronRight className="size-4" /></a>
       </div>}
       <nav aria-label="Loại nhật ký" className="grid grid-cols-3 gap-1 border-b border-slate-200 sm:flex sm:gap-4 dark:border-slate-800">
         {tabs.filter(tab => canReadLogs || tab.id !== 'server').map(({ id, title, Icon }) => <a key={id} href={'#' + id} aria-current={view === id ? 'page' : undefined}

@@ -37,6 +37,7 @@ async function fixture(t: TestContext) {
   t.after(async () => {
     server.closeAllConnections();
     await new Promise<void>(resolve => server.close(() => resolve()));
+    await activity.flush();
     await new Promise<void>((resolve, reject) => db.close(err => err ? reject(err) : resolve()));
   });
   await once(server, 'listening');
@@ -113,6 +114,7 @@ test('a regular member cannot read history or access the SQLite store', async t 
 });
 
 test('a missing store leaves the original response intact and reports missed events on recovery', async t => {
+  const warning = t.mock.method(console, 'warn', () => {});
   const { request, setAvailable } = await fixture(t);
   setAvailable(false);
   assert.equal((await request('/action', 'POST', true, { action: 'clear_logs' })).status, 202);
@@ -122,6 +124,8 @@ test('a missing store leaves the original response intact and reports missed eve
   setAvailable(true);
   const page = await (await request(path)).json() as any;
   assert.equal(page.missed, 1);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.ok(!JSON.stringify(warning.mock.calls[0].arguments).includes(privateValue));
   assert.equal(page.counts.total, 0);
 });
 

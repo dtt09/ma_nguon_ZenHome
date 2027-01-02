@@ -45,7 +45,7 @@ export const openApiSpec = {
       get: {
         tags: ["Hệ Thống (System)"],
         summary: "Đọc nhật ký quản trị trên máy chủ hiện tại",
-        description: "Chỉ dành cho quản trị viên. Nhóm login tổng hợp các lần đăng nhập, query ghi truy vấn và deployment bổ sung trạng thái đồng bộ lịch sử Git và bản chạy. Bộ đếm tính trước khi lọc kết quả hoặc phân trang.",
+        description: "Chỉ dành cho quản trị viên. Nhóm login tổng hợp các lần đăng nhập, query ghi truy vấn, deployment bổ sung trạng thái lịch sử Git và bản chạy, security bổ sung defense với số liệu và giới hạn hiện tại. Bộ đếm tính trước khi lọc kết quả hoặc phân trang.",
         parameters: [
           { name: "days", in: "query", schema: { type: "integer", enum: activityDays, default: 7 } },
           { name: "group", in: "query", schema: { type: "string", enum: activityGroups } },
@@ -91,7 +91,28 @@ export const openApiSpec = {
     "/api/v1/system/activity-alerts": {
       get: { tags: ["Hệ Thống (System)"], summary: "Đếm cảnh báo thành viên và máy chủ",
         parameters: [{ name: "days", in: "query", schema: { type: "integer", enum: activityDays } }],
-        responses: { "200": { description: "Số bản ghi cần chú ý theo nguồn" } } },
+        responses: { "200": { description: "Số bản ghi cần chú ý theo nguồn và số giới hạn truy cập còn hiệu lực trong activeHolds" } } },
+    },
+    "/api/v1/system/intrusion/release": {
+      post: {
+        tags: ["Quản lý admin"], summary: "Chủ hệ thống xác thực để gỡ một giới hạn tạm thời",
+        description: "Đọc ref và until trong defense.holds của nhóm security. Xác thực lại theo phản hồi 428. Thao tác này giữ nguyên quyền, phiên và giới hạn đăng nhập độc lập.",
+        parameters: [{ in: "header", name: "X-ZenHome-Approval", required: false, schema: { type: "string" } }],
+        requestBody: { required: true, content: { "application/json": { schema: {
+          type: "object", required: ["ref", "until"], properties: {
+            ref: { type: "string", pattern: "^[A-P]{12}$" }, until: { type: "integer", format: "int64" },
+          },
+        } } } },
+        responses: {
+          "200": { description: "Đã gỡ giới hạn" },
+          "400": { description: "Mã tham chiếu không hợp lệ" },
+          "401": { description: "Cần đăng nhập" },
+          "403": { description: "Cần quyền chủ hệ thống và mã xác nhận hợp lệ" },
+          "409": { description: "Giới hạn đã thay đổi hoặc hết hiệu lực" },
+          "428": { description: "Cần xác thực riêng thao tác này" },
+          "429": { description: "Phiên tạm bị giới hạn" },
+        },
+      },
     },
     "/api/v1/system/operations-health": {
       get: { tags: ["Hệ Thống (System)"], summary: "Kiểm tra MQTT, Firestore, phiên và lịch tự động",

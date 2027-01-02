@@ -1,7 +1,7 @@
 import { actorMethods, actorRoles, displayLabel, foldSearch, type ActivityActor, type ActivityRole } from './activityContext';
 import type { Database } from 'sqlite3';
 
-export const activityGroups = ['access', 'team', 'query', 'deployment', 'login', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
+export const activityGroups = ['access', 'team', 'query', 'deployment', 'login', 'security', 'home', 'device', 'automation', 'backup', 'release', 'support', 'system', 'project'] as const;
 export const activityOutcomes = ['accepted', 'denied', 'error'] as const;
 export const activityDays = [1, 7, 30] as const;
 type Group = typeof activityGroups[number];
@@ -9,6 +9,14 @@ type Outcome = typeof activityOutcomes[number];
 
 // Only server-defined action codes enter SQLite. Labels never contain request data.
 const labels = {
+  'security.decoy': 'Truy cập đường dẫn bẫy',
+  'security.reserved': 'Thử đăng nhập bằng tên dành riêng',
+  'security.login': 'Nhiều lần đăng nhập không hợp lệ',
+  'security.denied': 'Liên tục yêu cầu ngoài quyền được cấp',
+  'security.proof': 'Nhiều lần xác nhận không hợp lệ',
+  'security.holdLogin': 'Tạm giới hạn đăng nhập từ một nguồn',
+  'security.holdSession': 'Tạm giới hạn một phiên quản trị',
+  'security.release': 'Gỡ giới hạn truy cập',
   'access.confirm': 'Xác thực lại thao tác quản trị',
   'access.invalidApproval': 'Xác nhận không hợp lệ hoặc đã dùng',
   'query.admins': 'Xem tài khoản và phiên quản trị',
@@ -218,6 +226,7 @@ export function prepareActivity(db: Database) {
 }
 
 export const sensitiveActions: ActivityAction[] = [
+  'security.release', 'security.holdLogin', 'security.holdSession',
   'access.deleteRequest', 'access.remove', 'access.untrustedLogin', 'access.untrustDevice', 'access.sessionRevoked',
   'home.remove', 'home.delete', 'device.reset', 'device.unlink', 'device.cert', 'backup.restore', 'backup.download',
   'release.publish', 'release.deploy', 'system.cleanup', 'system.maintenance', 'system.restart', 'system.clear',
@@ -285,7 +294,7 @@ export async function readActivity(db: Database, query: ActivityQuery, now = Dat
       WITH classified AS (
         SELECT id, recordedAt, action, status, durationMs, actorName, actorRole, machine, method, target, CASE
           WHEN status BETWEEN 200 AND 299 OR method = 'session' THEN 'accepted'
-          WHEN status IN (401, 403, 429) THEN 'denied'
+          WHEN status IN (401, 403, 429) OR (action IN ('security.decoy','security.login') AND status IN (400,404)) THEN 'denied'
           ELSE 'error' END AS outcome
         FROM admin_activity WHERE recordedAt BETWEEN ? AND ? AND
           (CASE WHEN ? = 'login' THEN action IN ('access.appLogin','access.untrustedLogin','access.login','access.passkey',

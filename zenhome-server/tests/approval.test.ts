@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import express, { type RequestHandler } from 'express';
 import sqlite3 from 'sqlite3';
-import { createStepUp, READ_WINDOW_MS, CHALLENGE_MS, APPROVAL_MS } from '../server/core/stepUp';
+import { createStepUp, requirement, READ_WINDOW_MS, CHALLENGE_MS, APPROVAL_MS } from '../server/core/stepUp';
 import { createAdminAccounts, permitsTeamRequest, AccountError } from '../server/core/adminAccounts';
 import { createAccountAuth } from '../server/middlewares/accountAuth';
 import { createAdminActivity } from '../server/middlewares/adminActivity';
@@ -87,6 +87,16 @@ async function appFixture(t: TestContext) {
     send(confirm, 'POST', { challenge, password }, token);
   return { db, accounts, send, approve, gate, events, audit, writes: () => writes, advance: (ms: number) => { now += ms; } };
 }
+
+test('detailed backup status and administration reads require a fresh login, liveness counts stay lightweight', () => {
+  const rule = (path: string) => requirement({ originalUrl: path, method: 'GET' } as express.Request);
+  for (const path of ['/api/v1/backup/status', '/api/backup-server/status', '/api/v1/system/admin-activity?group=security']) {
+    assert.equal(rule(path)?.scope, 'read');
+  }
+  for (const path of ['/api/v1/admin-accounts/me', '/api/v1/system/operations-health', '/api/v1/system/activity-alerts']) {
+    assert.equal(rule(path), null);
+  }
+});
 
 test('the 5-minute read window is session-specific, fixed, and does not authorize writes', async t => {
   const { send, approve, advance, events, gate } = await appFixture(t);

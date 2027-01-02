@@ -17,6 +17,7 @@ export function createAccountAuth(store: AdminAccountStore, record: (event: Acti
       if (!team) return res.status(401).json({ success: false, error: 'Phiên đã hết hạn hoặc bị thu hồi.' });
       req.user = { uid: 'team:' + team.id, role: 'admin', authMethod: 'account',
         displayName: teamLabel(team), adminMachine: team.machine, team, authenticatedAt: team.authenticatedAt, expiresAt: team.expiresAt };
+      req.authToken = token;
       if (!permitsTeamRequest(team.role, req.method, req.originalUrl, team.permissions, team.canManageAdmins)) {
         if (!res.locals.activityObserved) {
           void record({ action: 'team.denied', status: 403, recordedAt: Date.now(), durationMs: 0,
@@ -24,7 +25,6 @@ export function createAccountAuth(store: AdminAccountStore, record: (event: Acti
         }
         return res.status(403).json({ success: false, error: 'Tài khoản không có quyền thực hiện thao tác này.' });
       }
-      req.authToken = token;
     } catch {
       return res.status(503).json({ success: false, error: 'Chưa thể kiểm tra phiên quản trị.' });
     }

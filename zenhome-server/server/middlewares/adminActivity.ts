@@ -3,6 +3,7 @@ import type { Database } from 'sqlite3';
 import { describeActor } from '../core/activityContext';
 import { getDb } from '../core/database';
 import { createDeploymentJournal } from '../core/deploymentHistory';
+import { createIntrusionDefense } from '../core/intrusionDefense';
 import {
   alertTotals, appendActivity, parseActivityQuery, readActivity, type ActivityAction, type ActivityEvent,
 } from '../core/adminActivity';
@@ -119,6 +120,7 @@ export function createAdminActivity(database: () => Database) {
     try {
       const page = await readActivity(database(), query);
       res.json({ success: true, ...page, missed,
+        ...(query.group === 'security' && { defense: intrusion.snapshot(req.user) }),
         ...(query.group === 'deployment' && { deployment: deploymentJournal.status() }) });
     } catch {
       res.status(503).json({ success: false, error: 'Chưa thể đọc nhật ký quản trị.' });
@@ -132,7 +134,7 @@ export function createAdminActivity(database: () => Database) {
       const now = Date.now();
       const counts = await alertTotals(database(), query.days, now);
       if (req.user?.team && !req.user.team.permissions?.includes('logs')) counts.server = 0;
-      res.json({ success: true, asOf: now, ...counts });
+      res.json({ success: true, asOf: now, ...counts, activeHolds: intrusion.activeCount() });
     } catch {
       res.status(503).json({ success: false, error: 'Chưa đọc được số cảnh báo.' });
     }
@@ -145,4 +147,5 @@ export const deploymentJournal = createDeploymentJournal(getDb, {
   release: process.env.ZENHOME_RELEASE, runId: process.env.ZENHOME_RUN_ID,
 });
 export const adminActivity = createAdminActivity(getDb);
+export const intrusion = createIntrusionDefense({ record: adminActivity.record });
 export const observeActivity = adminActivity.observe;

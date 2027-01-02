@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkDirectory, delegableRights, delegableRoles, rightsOf, toggleRight, type AdminAccount } from '../src/services/adminAccounts';
+import { parseDefense, releaseHold } from '../src/services/intrusion';
 import { adminFetch, approvedOrigin, isChallenge } from '../src/services/adminFetch';
 
 const account: AdminAccount = {
@@ -58,6 +59,27 @@ test('only a valid challenge from the local API can prompt for fresh authenticat
     { mode: 'passkey' }, { mode: 'passkey', options: { challenge: 'other' } }, { expiresAt: null }]) {
     assert.equal(isChallenge({ ...value, ...input }), false);
   }
+});
+
+test('security panel accepts only live references and releases only the selected, versioned hold', async t => {
+  const entry = { ref: 'ABCDEFABCDEF', scope: 'login' as const, until: 1100, stopped: 1 };
+  const data = { asOf: 1000, startedAt: 900, traps: 1, restrictions: 1, stopped: 1, released: 0,
+    suppressed: 0, capacityDrops: 0, canRelease: true, active: 1, holds: [entry],
+    policy: { threshold: 10, windowMs: 300000, localMs: 30000, remoteMs: 300000, weights: { decoy: 4, login: 2, proof: 3 } } };
+  assert.equal(parseDefense(data), data);
+  for (const bad of [{ ref: 'not-valid' }, { until: 999 }, { scope: 'account' }, { stopped: -1 }]) {
+    assert.equal(parseDefense({ ...data, holds: [{ ...entry, ...bad }] } as any), undefined);
+  }
+  assert.equal(parseDefense({ ...data, canRelease: 'true' } as any), undefined);
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, '/api/v1/system/intrusion/release');
+    assert.equal(init?.method, 'POST');
+    assert.deepEqual(JSON.parse(String(init?.body)), { ref: entry.ref, until: entry.until });
+    return Response.json({ success: false }, { status: 409 });
+  };
+  assert.equal(await releaseHold('fixture', entry), 'changed');
 });
 
 test('WebAdmin rejects foreign destinations before sending any credentials', async t => {

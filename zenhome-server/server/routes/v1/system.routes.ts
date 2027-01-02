@@ -1,4 +1,4 @@
-import { observeActivity, adminActivity, systemAction } from '../../middlewares/adminActivity';
+import { observeActivity, adminActivity, systemAction, intrusion } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import { state, serverLogs, addLog } from '../../zenhomeState';
 import { cleanJunkAccounts, sendCommandWithRetry } from '../../zenhomeWorker';
@@ -706,6 +706,7 @@ async function fetchFullDashboardData() {
  */
 systemRouter.get('/dashboard-sync', requireAdminAuth, dashboardReader.sync);
 systemRouter.get('/admin-activity', requireAdminAuth, adminActivity.list);
+systemRouter.post('/intrusion/release', observeActivity('security.release'), requireAdminAuth, intrusion.release);
 // Keep personal search terms out of request URLs and access logs.
 systemRouter.post('/admin-activity/search', requireAdminAuth, adminActivity.list);
 systemRouter.get('/activity-alerts', requireAdminAuth, adminActivity.totals);

@@ -48,6 +48,8 @@ Mã xác nhận gắn với phiên, phương thức HTTP, địa chỉ và nội
 
 ## Nhật ký và cảnh báo
 
+Mở [Chống xâm nhập](http://127.0.0.1:5000/admin/activity#security) để kiểm tra nguồn hoặc phiên bị giới hạn. Xem [cách tính điểm và xử lý cảnh báo](Bao-ve-WebAdmin.md).
+
 Trong [Nhật ký quản trị](http://127.0.0.1:5000/admin/activity), lọc nhóm **Quản lý admin** hoặc tìm theo tên, tài khoản, máy hay thao tác. Nhật ký ghi tên hiển thị kèm tên đăng nhập sau khi xác thực. Với đăng nhập không thành công, danh tính vẫn là chưa xác thực. Thời gian hiển thị theo giờ Việt Nam. Thay đổi quyền, cấp mã, khóa, mở khóa, thu hồi phiên và yêu cầu bị từ chối xuất hiện trong [Cảnh báo](http://127.0.0.1:5000/admin/activity#alerts).
 
 - [Đăng nhập](http://127.0.0.1:5000/admin/activity#logins) tổng hợp các lần đăng nhập được máy chủ ghi nhận. [Truy vấn](http://127.0.0.1:5000/admin/activity#queries) gộp lượt đọc tự động theo nhóm, phiên và khoảng 5 phút. Kiểm tra đồng bộ thủ công được ghi riêng.

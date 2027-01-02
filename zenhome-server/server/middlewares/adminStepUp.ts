@@ -5,7 +5,7 @@ import { createStepUp } from '../core/stepUp';
 import { AccountError } from '../core/adminAccounts';
 import { getEffectiveOrigins, getEffectiveRpID, getPasskeyById, updatePasskeyCounter } from '../core/passkeyService';
 import { ADMIN_SECRET, adminAccounts, safeCompare } from './auth';
-import { adminActivity } from './adminActivity';
+import { adminActivity, intrusion } from './adminActivity';
 
 export const stepUp = createStepUp({
   record: adminActivity.record,
@@ -40,7 +40,10 @@ export const stepUp = createStepUp({
 
 // Install after the large-upload preflight, before any API router. Existing authorization always runs first.
 export const protectAdminRequests: RequestHandler = (_req, res, next) => {
-  res.locals.adminStepUp = stepUp.guard;
+  const guard: RequestHandler = (request, response, proceed) => {
+    if (!intrusion.stopSession(request, response)) stepUp.guard(request, response, proceed);
+  };
+  res.locals.adminStepUp = guard;
   next();
 };
 export const confirmationLimiter = rateLimit({

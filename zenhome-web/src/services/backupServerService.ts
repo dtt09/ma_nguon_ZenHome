@@ -186,7 +186,10 @@ export async function verifyAdminSecret(secret: string, operatorName = ''): Prom
     });
     if (res.status === 401 || res.status === 403) return { status: 'rejected' };
     if (res.status === 429) {
-      return { status: 'error', message: 'Có quá nhiều yêu cầu đăng nhập. Vui lòng chờ rồi thử lại.' };
+      const retry = Number(res.headers.get('Retry-After'));
+      return { status: 'error', message: retry > 0 && retry <= 600
+        ? 'Đăng nhập tạm bị giới hạn. Hãy thử lại sau ' + Math.ceil(retry) + ' giây.'
+        : 'Có quá nhiều yêu cầu đăng nhập. Vui lòng chờ rồi thử lại.' };
     }
     if (!res.ok) {
       return { status: 'error', message: `Máy chủ trả về lỗi HTTP ${res.status}. Vui lòng kiểm tra máy chủ rồi thử lại.` };

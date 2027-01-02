@@ -75,5 +75,6 @@ export async function readHealth(token: string, signal: AbortSignal): Promise<He
 export async function readAlertTotals(token: string, signal: AbortSignal, days: ActivityFilter['days'] = 1) {
   const d = await request('activity-alerts?days=' + days, token, signal);
   if (d?.success !== true || !timestamp(d.asOf) || !int(d.people) || !int(d.server)) throw invalid();
-  return { people: d.people, server: d.server, total: d.people + d.server };
+  return { people: d.people, server: d.server, total: d.people + d.server,
+    ...(int(d.activeHolds) && { activeHolds: d.activeHolds as number }) };
 }

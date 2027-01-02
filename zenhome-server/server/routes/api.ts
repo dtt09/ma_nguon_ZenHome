@@ -1,7 +1,7 @@
 import { displayLabel } from '../core/activityContext';
 import rateLimit from 'express-rate-limit';
 import { protectAdminRequests } from '../middlewares/adminStepUp';
-import { observeActivity, legacyAction } from '../middlewares/adminActivity';
+import { observeActivity, legacyAction, intrusion } from '../middlewares/adminActivity';
 import { signAdminSession } from '../core/passkeyService';
 import { createAdminAccountsRouter } from './v1/adminAccounts.routes';
 import { createTeamReports } from '../core/teamReports';
@@ -37,7 +37,7 @@ import { client as mqttClient } from '../core/mqtt';
 import { getCpuMetrics, getRamMetrics, getDiskMetrics, formatUptimeString } from '../core/systemTelemetry';
 import { createRealDatabaseBackup } from '../core/backupEngine';
 export const apiRouter = Router();
-apiRouter.use(protectAdminRequests);
+apiRouter.use(intrusion.observe, protectAdminRequests);
 
 // ==========================================
 // TÀI LIỆU API (SWAGGER UI & OPENAPI SPEC)

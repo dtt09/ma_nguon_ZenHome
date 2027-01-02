@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
 import { describeActor, displayLabel } from './activityContext';
-import { managesAccounts, roleLabels, sessionRef, teamRoles } from './adminAccounts';
+import { isAccountOwner, managesAccounts, roleLabels, sessionRef, teamRoles } from './adminAccounts';
 import type { ActivityAction, ActivityEvent } from './adminActivity';
 
 export const READ_WINDOW_MS = 5 * 60_000;
@@ -48,8 +48,7 @@ export function requirement(req: Request): Requirement | null {
     if (path === '/api/backup-server/proxy-ping') return read('query.system');
   }
   if (method === 'GET' || method === 'HEAD') {
-    if (['/api/v1/admin-accounts/me', '/api/v1/system/operations-health', '/api/v1/system/activity-alerts',
-      '/api/backup-server/status', '/api/v1/backup/status'].includes(path)) return null;
+    if (['/api/v1/admin-accounts/me', '/api/v1/system/operations-health', '/api/v1/system/activity-alerts'].includes(path)) return null;
     if (path.includes('/download/')) return one('Tải bản sao lưu chứa dữ liệu người dùng');
     if (path.includes('/generate-registration-options')) return read('query.passkeys');
     if (path.includes('/passkey/')) return read('query.passkeys');
@@ -60,6 +59,10 @@ export function requirement(req: Request): Requirement | null {
     if (path.includes('/device-states') || path.includes('/users') || path.includes('/dashboard-sync')) return read('query.cloud');
     if (path.includes('/backup/') || path.includes('/backup-server/')) return read('query.backup');
     return read('query.system');
+  }
+  if (path === '/api/v1/system/intrusion/release') {
+    const ref = req.body?.ref;
+    return { ...one('Gỡ giới hạn truy cập'), ...(typeof ref === 'string' && /^[A-P]{12}$/.test(ref) && { detail: 'Mã ' + ref }) };
   }
   if (path.startsWith('/api/v1/admin-accounts/reports/')) return one('Cập nhật trạng thái phản hồi');
   if (path === '/api/v1/admin-accounts') return accountChange(req, 'Tạo tài khoản quản trị', true);
@@ -130,6 +133,10 @@ export function createStepUp(deps: {
     if (!req.authToken) { res.sendStatus(401); return; }
     res.set('Cache-Control', 'private, no-store');
     const path = normalizedPath(req);
+    if (path === '/api/v1/system/intrusion/release' && !isAccountOwner(req.user)) {
+      res.status(403).json({ success: false, error: 'Chỉ chủ hệ thống được gỡ giới hạn truy cập.' });
+      return;
+    }
     if ((path === '/api/v1/admin-accounts' || /^\/api\/v1\/admin-accounts\/[0-9a-f-]{36}$/.test(path))
         && (!managesAccounts(req.user) || (req.user.team && req.body?.canManageAdmins === true))) {
       flag(req, 'team.denied', 403);

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { stepUp } from './server/middlewares/adminStepUp';
-import { adminActivity, commandAction, deploymentJournal } from './server/middlewares/adminActivity';
+import { adminActivity, commandAction, deploymentJournal, intrusion } from './server/middlewares/adminActivity';
 import { describeActor } from './server/core/activityContext';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
@@ -43,6 +43,9 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
+app.use(intrusion.traps);
 
 // Enable CORS with strict whitelist (ZH-HIGH-12: Loại bỏ hoàn toàn origin: '*')
 const defaultAllowedOrigins = [
@@ -105,7 +108,6 @@ const io = new Server(httpServer, {
 // Keep the global parser small; upload/import routes must opt into their own limits.
 app.post('/api/v1/hub/ota/upload', actionLimiter, requireAdminAuth, express.json({ limit: '6mb' }));
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT?.trim() || '256kb' }));
-app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
 
 // Start ZenHome Node.js Background Worker (MQTT, Firebase, Cronjobs, Backup Observers)
 initZenHomeWorker();
@@ -244,7 +246,8 @@ io.use(async (socket, next) => {
   if (typeof supplied !== 'string') return next(new Error('Unauthorized'));
   const token = supplied.trim();
   const user = await authenticateCredential(token);
-  if (!user || user.role === 'admin' && !stepUp.validForRead(token, user.authenticatedAt)) return next(new Error('Unauthorized'));
+  if (!user || user.role === 'admin' &&
+      (intrusion.restricted(token) || !stepUp.validForRead(token, user.authenticatedAt))) return next(new Error('Unauthorized'));
   socket.data.user = user;
   socket.data.authToken = token;
   next();
@@ -252,7 +255,8 @@ io.use(async (socket, next) => {
 
 io.on('connection', (socket) => {
   const expired = () => isTokenRevoked(socket.data.authToken) || Date.now() >= (socket.data.user.expiresAt ?? Infinity)
-    || (socket.data.user.role === 'admin' && !stepUp.validForRead(socket.data.authToken, socket.data.user.authenticatedAt));
+    || (socket.data.user.role === 'admin' && (intrusion.restricted(socket.data.authToken) ||
+      !stepUp.validForRead(socket.data.authToken, socket.data.user.authenticatedAt)));
   socket.use((_packet, next) => {
     if (expired()) { socket.disconnect(true); return; }
     next();

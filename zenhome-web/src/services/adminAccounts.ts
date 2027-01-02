@@ -77,7 +77,8 @@ async function request<T>(path: string, token: string, options: Options = {}): P
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || data?.success !== true) {
-      const message = response.status === 403 ? 'Tài khoản chưa được cấp quyền cho thao tác này.' :
+      const message = response.status === 429 && data?.code === 'TEMPORARILY_LIMITED' && typeof data.error === 'string' && data.error.length < 150
+        ? data.error : response.status === 403 ? 'Tài khoản chưa được cấp quyền cho thao tác này.' :
         response.status === 429 && path === '/api/v1/backup/trigger' ? 'Bạn đã đạt giới hạn hai lần tạo trong 10 phút. Hãy thử lại sau.' :
         response.status === 429 ? 'Có quá nhiều yêu cầu. Hãy thử lại sau một phút.' :
         typeof data?.error === 'string' && data.error.length < 200 ? data.error : 'Không thể xử lý yêu cầu. Hãy kiểm tra phiên bản máy chủ.';

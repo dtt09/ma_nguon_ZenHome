@@ -1,5 +1,7 @@
 import { adminFetch } from './adminFetch';
+import { parseDefense, type DefenseStatus } from './intrusion';
 export const activityGroups = {
+  security: 'Chống xâm nhập',
   login: 'Lịch sử đăng nhập',
   deployment: 'Đẩy mã và chạy server',
   query: 'Truy vấn quản trị',
@@ -51,6 +53,7 @@ export interface ActivityPage {
   counts: Record<Outcome | 'total', number>;
   nextBefore: number | null;
   missed: number;
+  defense?: DefenseStatus;
   deployment?: { release: string; git: string; runtime: string; checkedAt: number };
   asOf: number;
 }
@@ -104,7 +107,9 @@ export function parseActivityPage(data: any, filter: ActivityFilter): ActivityPa
   const state = data.deployment;
   const deployment = state && typeof state.release === 'string' && /^[a-f0-9]{0,8}$/.test(state.release)
     && typeof state.git === 'string' && typeof state.runtime === 'string' && timestamp(state.checkedAt) ? state : undefined;
-  return { counts, items, nextBefore: data.nextBefore, missed: data.missed, asOf: data.asOf, ...(deployment && { deployment }) };
+  const defense = filter.group === 'security' ? parseDefense(data.defense) : undefined;
+  return { counts, items, nextBefore: data.nextBefore, missed: data.missed, asOf: data.asOf,
+    ...(deployment && { deployment }), ...(defense && { defense }) };
 }
 
 export async function readAdminActivity(token: string, filter: ActivityFilter, signal: AbortSignal) {
