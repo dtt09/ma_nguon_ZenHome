@@ -1,3 +1,4 @@
+import { displayLabel } from '../core/activityContext';
 import { observeActivity, legacyAction } from '../middlewares/adminActivity';
 import { signAdminSession } from '../core/passkeyService';
 import { ADMIN_SECRET, safeCompare } from '../middlewares/auth';
@@ -54,7 +55,7 @@ apiRouter.use('/v1/schedules', apiLimiter, schedulesRouter);
 apiRouter.use('/v1/timers', apiLimiter, timersRouter);
 apiRouter.use('/v1/alerts', apiLimiter, alertsRouter);
 apiRouter.use('/v1/hub', apiLimiter, hubRouter);
-apiRouter.post('/v1/users/:primary/create-subhome', apiLimiter, requireAuth, async (req, res) => {
+apiRouter.post('/v1/users/:primary/create-subhome', apiLimiter, observeActivity('home.create'), requireAuth, async (req, res) => {
   if (!req.user?.accountId || req.params.primary !== req.user.accountId) return res.sendStatus(403);
   try {
     const created = await createSubHome(db, req.user.accountId, req.user.uid, req.body ?? {});
@@ -145,7 +146,10 @@ apiRouter.post('/node-server/action', actionLimiter, observeActivity(legacyActio
   const { action, payload } = req.body;
 
   if (action === 'verify_admin' && req.authToken && safeCompare(req.authToken, ADMIN_SECRET)) {
-    return res.set('Cache-Control', 'no-store').json({ success: true, token: signAdminSession() });
+    // A label supplied with a shared key is a declaration, never an authorization claim.
+    const operator = displayLabel(req.body?.operatorName);
+    if (operator && req.user) { req.user.displayName = operator; req.user.authMethod = 'declared'; }
+    return res.set('Cache-Control', 'no-store').json({ success: true, token: signAdminSession(operator) });
   }
   if (action === 'check_auth' || action === 'verify_admin') {
     return res.json({ success: true, message: 'Xác thực Quản trị viên hợp lệ.' });
@@ -268,7 +272,7 @@ apiRouter.get('/backup-server/status', apiLimiter, (req: Request, res: Response)
   });
 });
 
-apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter, observeActivity('access.deleteRequest'), async (req: Request, res: Response) => {
+apiRouter.post('/backup-server/delete-request', observeActivity('access.deleteRequest'), requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
   const { targetUser, targetUid, macAddress } = req.body;
   if (!targetUser) {
     return res.status(400).json({ success: false, error: 'Thiếu thông tin targetUser' });
@@ -287,7 +291,7 @@ apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter,
   });
 });
 
-apiRouter.post('/backup-server/trigger-backup', requireAdminAuth, actionLimiter, observeActivity('backup.create'), async (req: Request, res: Response) => {
+apiRouter.post('/backup-server/trigger-backup', observeActivity('backup.create'), requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
   try {
     const record = await createRealDatabaseBackup();
     res.json({

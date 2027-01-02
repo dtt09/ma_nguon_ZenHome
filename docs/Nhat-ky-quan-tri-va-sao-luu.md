@@ -2,24 +2,34 @@
 
 Tính năng này dành cho WebAdmin của máy chủ IoT ZenHome. Máy chủ lưu nhật ký trong SQLite và đọc bản sao lưu trên ổ đĩa của chính máy đó. Không cần tạo collection nhật ký hoặc thay đổi quy tắc Firestore.
 
-## Xem hoạt động
+## Hoạt động, log máy chủ và cảnh báo
 
-Mở **Nhật ký quản trị** ở thanh bên hoặc vào `/admin/activity` sau khi đăng nhập. Chọn 24 giờ, 7 ngày hoặc 30 ngày gần nhất, rồi chọn nhóm thao tác. Các ô số liệu cho biết tổng số yêu cầu trong khoảng thời gian và nhóm đang chọn. Bấm một ô để lọc danh sách theo kết quả.
+Mở **Nhật ký quản trị** trong WebAdmin IoT. Mỗi trang hiển thị tối đa 25 sự kiện theo giờ Việt Nam. Chọn 24 giờ, 7 ngày hoặc 30 ngày. Khi bật cập nhật tự động, trang đầu tải lại sau 15 giây nếu tab đang hiển thị. Trang cũ giữ nguyên vị trí trong lúc đọc.
 
-| Kết quả | Ý nghĩa |
+- **Hoạt động** tại `/admin/activity` hiển thị tên, vai trò, máy, thời gian, thao tác và kết quả. Có thể lọc vai trò, nhóm, kết quả hoặc gõ một phần tên, máy, thao tác bằng tiếng Việt có dấu hoặc không dấu.
+- **Log máy chủ** tại `/admin/activity#server` hiển thị thời gian, nguồn, nội dung đã lọc và mức độ. Lọc theo thông tin, thành công, cảnh báo hoặc lỗi.
+- **Cảnh báo** tại `/admin/activity#alerts` tách thao tác cần xem xét khỏi cảnh báo và lỗi máy chủ. Số trên thanh điều hướng là tổng trong 24 giờ qua. Một sự cố có thể sinh nhiều bản ghi. Đây không phải số sự cố chưa giải quyết.
+- Thanh trạng thái đọc kết nối MQTT, lần kiểm tra Firestore gần nhất, lần chạy lịch và trạng thái đồng bộ phiên. Kết quả đọc Firestore được dùng lại tối đa 60 giây khi thành công và 15 giây khi thất bại.
+
+### Cách đọc một bản ghi
+
+| Dữ liệu | Ý nghĩa |
 | --- | --- |
-| Đã tiếp nhận | API trả mã HTTP 2xx. Với tác vụ nền như yêu cầu xóa tài khoản, cần kiểm tra riêng việc hoàn tất. |
-| Bị từ chối | Máy chủ trả 401, 403 hoặc 429 tại bước có ghi nhận sự kiện. |
-| Lỗi hoặc gián đoạn | Mã phản hồi khác hoặc kết nối đã đóng trước khi gửi xong. Nếu mất kết nối, hãy kiểm tra dữ liệu trước khi gửi lại lệnh. |
+| Tài khoản Firebase | Lấy tên từ hồ sơ chính đã đối chiếu UID hoặc thông tin tài khoản đã xác thực. Người được mời có thể thao tác trong nhà của người khác. |
+| Mã chung | Không khẳng định danh tính cá nhân. Tên nhập khi đăng nhập được đánh dấu là tự khai. |
+| Passkey | Dùng tên khóa đã đăng ký làm nhãn máy, kèm hệ điều hành và trình duyệt nếu nhận diện được. |
+| Phiên ứng dụng | Ghi nhận lần đăng nhập gần nhất còn trong Firestore của từng máy, các lần đăng nhập mới, thay đổi trạng thái tin cậy và kết thúc phiên khi máy chủ chạy. Không tính nhịp truy cập nền là lần đăng nhập. |
+| Máy | Lấy nhãn của phiên, nhóm hệ điều hành và trình duyệt hoặc mẫu máy do ứng dụng báo. Đây là thông tin hiển thị, không dùng để xác minh quyền. Bản ứng dụng cũ có thể chỉ hiện tên ứng dụng. |
+| Đã tiếp nhận | Máy chủ đã nhận yêu cầu. Thiết bị hoặc tác vụ nền có thể chưa thực hiện xong. Các sự kiện phiên ứng dụng hiển thị “Ghi nhận” và không có mã HTTP. |
+| Bị từ chối | Yêu cầu có ghi nhật ký đã nhận 401, 403 hoặc 429. |
+| Lỗi hoặc gián đoạn | Các phản hồi khác và kết nối đóng sớm. Kiểm tra trạng thái trước khi gửi lại. |
 
-Danh sách sắp theo thứ tự ghi, mới nhất trước. Mỗi trang hiển thị tối đa 25 mục. **Làm mới** quay về trang đầu. Giờ hiển thị theo múi giờ Việt Nam. Bộ đếm có thể thay đổi giữa hai lần xem. Khi tải lại thất bại, trang báo lỗi và giữ kết quả trước nếu bộ lọc và quyền đọc vẫn phù hợp.
-
-Nhật ký bao gồm các thao tác đăng nhập, Passkey, đăng xuất quản trị, yêu cầu xóa tài khoản, sao lưu, kiểm tra tệp, tải xuống, khôi phục, cập nhật ứng dụng và firmware, xử lý phản hồi và sự cố, một số thao tác bảo trì. Các nhịp đồng bộ, kiểm tra phiên và yêu cầu không đi tới bước ghi nhận sẽ không có trong danh sách. Nhật ký không xác định cá nhân đã thao tác.
+Nhật ký bao gồm đăng nhập, phân quyền, thay đổi thành viên, thiết bị, lệnh qua API và Socket.IO, Hub, lịch, hẹn giờ, ngữ cảnh, sao lưu, phát hành, hỗ trợ và bảo trì. Hoạt động chỉ diễn ra qua LAN, BLE, MQTT trực tiếp hoặc ngoài máy chủ có thể không có tên người thao tác. Không gán các sự kiện này cho chủ nhà. Nhật ký cũ không bổ sung tên, máy hoặc thời điểm phỏng đoán.
 
 ### Dữ liệu và thời hạn lưu
 
-- Bảng `admin_activity` trong `zenhome-server/server/data/zenhome_backup.sqlite` được tạo tự động. Bảng chỉ chứa số thứ tự, thời điểm, mã thao tác cố định, mã HTTP và thời lượng. Không ghi nội dung yêu cầu, đường dẫn, mã phiên, mật khẩu, UID, IP, email hay dữ liệu bản sao lưu vào bảng này.
-- Máy chủ giữ tối đa 10.000 bản ghi và chỉ trả dữ liệu trong 30 ngày. Máy chủ dọn bản ghi quá hạn khi thêm sự kiện, lúc khởi tạo SQLite và theo chu kỳ bảo trì 15 phút. Xóa nhật ký màn hình không xóa bảng này.
+- Máy chủ nâng cấp bảng `admin_activity` trong `zenhome-server/server/data/zenhome_backup.sqlite` tại chỗ. Bảng có thời điểm, mã thao tác, kết quả, thời lượng, tên hiển thị, loại tài khoản, nguồn nhận diện, nhãn máy, đối tượng và trường tìm kiếm. Dấu nhận biết trùng phiên được tạo bằng HMAC và không đưa vào API. Không ghi mật khẩu, token, chuỗi User-Agent gốc, GPS, mã thiết bị hay toàn bộ nội dung yêu cầu vào nhật ký thao tác.
+- Máy chủ giữ tối đa 10.000 hoạt động trong 30 ngày. Log vận hành nằm trong bảng `server_logs` riêng, giao diện truy vấn tối đa 30 ngày. Xóa nhật ký màn hình không xóa lịch sử quản trị. Giới hạn quyền truy cập ổ đĩa, bản sao SQLite và tệp sao lưu vì chúng có thông tin cá nhân.
 - Việc ghi diễn ra sau phản hồi, theo khả năng của máy chủ. Nếu SQLite bận hoặc lỗi, bảng điều khiển hiển thị số sự kiện ghi hụt từ lúc khởi động tiến trình. Bộ đếm này mất khi khởi động lại. Sự kiện chưa ghi xong có thể mất nếu tiến trình dừng đột ngột.
 - Nhật ký thuộc từng máy chủ và cần ổ đĩa bền vững để tồn tại qua lần triển khai mới. Người có quyền sửa tệp SQLite vẫn có thể thay đổi dữ liệu. Không dùng bảng này làm bằng chứng chống sửa đổi.
 
@@ -40,7 +50,11 @@ Triển khai máy chủ trước hoặc cùng lúc với WebAdmin. Máy chủ c�
 
 | API quản trị | Hành vi |
 | --- | --- |
-| `GET /api/v1/system/admin-activity` | Nhận `days` bằng 1, 7 hoặc 30, `group` thuộc `access`, `backup`, `release`, `support`, `system`, và `outcome` thuộc `accepted`, `denied`, `error`. Dùng `nextBefore` làm `before` của trang sau. `limit` từ 1 đến 100, mặc định 25. |
+| `GET /api/v1/system/admin-activity` | Nhận `days` bằng 1, 7 hoặc 30, `group` thuộc `access`, `home`, `device`, `automation`, `backup`, `release`, `support`, `project`, `system`, lọc `role`, `attention=1` và `outcome` thuộc `accepted`, `denied`, `error`. Dùng `nextBefore` làm `before` của trang sau. `limit` từ 1 đến 100, mặc định 25. |
+| `POST /api/v1/system/admin-activity/search` | Đọc theo các bộ lọc trên, thêm `search` tối đa 80 ký tự trong JSON. Giá trị bộ lọc ở dạng chuỗi. |
+| `GET /api/v1/system/server-logs` | Các tham số `days`, `limit`, `before`, `level` với `info`, `success`, `warn`, `error` hoặc `attention`. |
+| `GET /api/v1/system/activity-alerts` | Tổng cảnh báo thành viên và máy chủ theo `days`. |
+| `GET /api/v1/system/operations-health` | Trạng thái MQTT, Firestore, lịch tự động và bộ theo dõi phiên ứng dụng. |
 | `GET /api/v1/backup/preview/{backupId}` | Trả số liệu tổng hợp và `revision` của nội dung tệp. Không trả nội dung tài liệu. |
 | `POST /api/v1/backup/restore/{backupId}` | WebAdmin gửi `revision` trong JSON. Trả 409 nếu tệp đổi, 422 nếu tệp không hợp lệ, 423 nếu tiến trình đang khôi phục bản khác. Máy khách cũ thiếu `revision` vẫn được kiểm tra cấu trúc tệp nhưng không đối chiếu được với lần xem trước. |
 

@@ -29,6 +29,7 @@ interface AdminLoginViewProps {
 }
 
 export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }) => {
+  const [operatorName, setOperatorName] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -133,7 +134,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
     setErrorMessage(null);
 
     try {
-      const result = await verifyAdminSecret(trimmed);
+      const result = await verifyAdminSecret(trimmed, operatorName);
       if (result.status === 'error') {
         setErrorMessage(result.message);
         return;
@@ -359,6 +360,13 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({ onLoginSuccess }
                 onSubmit={handleSubmit}
                 className="space-y-5"
               >
+                <label className="block text-sm font-medium text-slate-200">
+                  Tên người thao tác <span className="font-normal text-slate-400">(tùy chọn)</span>
+                  <input type="text" value={operatorName} maxLength={64} autoComplete="off"
+                    onChange={e => setOperatorName(e.target.value)} placeholder="Ví dụ Nguyễn An"
+                    className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3 py-2.5 text-white outline-none focus:border-teal-500" />
+                  <span className="mt-1 block text-xs font-normal text-slate-400">Nhật ký sẽ ghi rõ đây là tên tự khai khi dùng mã chung.</span>
+                </label>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">
                     Mã Khóa Bí Mật Quản Trị (Master Secret)

@@ -1,8 +1,9 @@
 import type { Request, RequestHandler } from 'express';
 import type { Database } from 'sqlite3';
+import { describeActor } from '../core/activityContext';
 import { getDb } from '../core/database';
 import {
-  appendActivity, parseActivityQuery, readActivity, type ActivityAction, type ActivityEvent,
+  alertTotals, appendActivity, parseActivityQuery, readActivity, type ActivityAction, type ActivityEvent,
 } from '../core/adminActivity';
 
 type ActionSelector = ActivityAction | ((req: Request) => ActivityAction | undefined);
@@ -20,6 +21,30 @@ export function legacyAction(req: Request): ActivityAction | undefined {
     case 'verify_admin': return 'access.login';
     case 'clear_logs': return 'system.clear';
     default: return systemAction(req);
+  }
+}
+
+export function commandAction(value: unknown): ActivityAction {
+  return value === '1' || value === true ? 'device.on' : value === '0' || value === false ? 'device.off' : 'device.command';
+}
+
+export function membershipAction(req: Request): ActivityAction {
+  switch (req.body?.action) {
+    case 'invite': return 'home.invite';
+    case 'cancel': return 'home.cancel';
+    case 'remove': return 'home.remove';
+    case 'accept': return 'home.accept';
+    case 'reject': return 'home.reject';
+    case 'leave': return 'home.leave';
+    default: return 'home.membership';
+  }
+}
+
+export function bulkAction(req: Request): ActivityAction {
+  switch (req.body?.action) {
+    case 'all_on': case 'room_on': return 'device.bulkOn';
+    case 'all_off': case 'room_off': return 'device.bulkOff';
+    default: return 'device.bulk';
   }
 }
 
@@ -60,6 +85,7 @@ export function createAdminActivity(database: () => Database) {
           void record({
             action, recordedAt: Date.now(), status: res.writableFinished ? res.statusCode : null,
             durationMs: Math.round(performance.now() - started),
+            actor: describeActor(req.user, req.get('user-agent'), res.locals.activityTarget, req.get('x-zenhome-client')),
           });
         };
         res.once('finish', complete);
@@ -71,7 +97,8 @@ export function createAdminActivity(database: () => Database) {
 
   const list: RequestHandler = async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
-    const query = parseActivityQuery(req.query);
+    const input = req.method === 'POST' ? req.body : req.query;
+    const query = input && typeof input === 'object' && !Array.isArray(input) ? parseActivityQuery(input) : null;
     if (!query) {
       res.status(400).json({ success: false, error: 'Bộ lọc nhật ký không hợp lệ.' });
       return;
@@ -83,7 +110,18 @@ export function createAdminActivity(database: () => Database) {
       res.status(503).json({ success: false, error: 'Chưa thể đọc nhật ký quản trị.' });
     }
   };
-  return { observe, list };
+  const totals: RequestHandler = async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const query = parseActivityQuery(req.query);
+    if (!query || Object.keys(req.query).some(key => key !== 'days')) return res.sendStatus(400);
+    try {
+      const now = Date.now();
+      res.json({ success: true, asOf: now, ...await alertTotals(database(), query.days, now) });
+    } catch {
+      res.status(503).json({ success: false, error: 'Chưa đọc được số cảnh báo.' });
+    }
+  };
+  return { observe, list, record, totals };
 }
 
 export const adminActivity = createAdminActivity(getDb);

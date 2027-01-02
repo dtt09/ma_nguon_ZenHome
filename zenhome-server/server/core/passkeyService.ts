@@ -44,6 +44,7 @@ export interface AdminTokenPayload {
   exp?: number;
   credentialId?: string;
   deviceName?: string;
+  operatorName?: string;
 }
 
 // ==========================================
@@ -185,8 +186,8 @@ export function signAdminJwt(payload: { credentialId: string; deviceName: string
   );
 }
 
-export function signAdminSession(): string {
-  return jwt.sign({ sub: 'admin', role: 'admin', authMethod: 'master_session' }, getJwtSecret(), {
+export function signAdminSession(operatorName?: string): string {
+  return jwt.sign({ sub: 'admin', role: 'admin', authMethod: 'master_session', ...(operatorName && { operatorName }) }, getJwtSecret(), {
     expiresIn: JWT_EXPIRES_IN, issuer: JWT_ISSUER, audience: JWT_AUDIENCE, jwtid: crypto.randomUUID(),
   });
 }
@@ -205,7 +206,7 @@ export async function verifyAdminJwt(token: string): Promise<AdminTokenPayload |
     if (decoded?.role === 'admin' && decoded.sub === 'admin' && decoded.authMethod === 'master_session') return decoded;
     if (decoded && decoded.role === 'admin' && decoded.authMethod === 'passkey' && decoded.sub === 'admin' && decoded.credentialId) {
       const credential = await getPasskeyById(decoded.credentialId);
-      if (credential) return decoded;
+      if (credential) return { ...decoded, deviceName: credential.name };
     }
   } catch {
     // Token không hợp lệ hoặc hết hạn

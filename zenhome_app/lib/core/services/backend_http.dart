@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
+import 'activity_client.dart';
+
 const _devCa = String.fromEnvironment('ZENHOME_LAN_CA_BASE64');
 const _serverUrl = String.fromEnvironment('ZENHOME_SERVER_URL');
 
@@ -26,13 +28,15 @@ final http.Client backendHttp = createBackendHttpClient();
 
 http.Client createBackendHttpClient() {
   final origin = developmentBackend;
-  if (origin == null) return http.Client();
+  if (origin == null) return ActivityClient(http.Client());
   final context = SecurityContext(withTrustedRoots: false)
     ..setTrustedCertificatesBytes(base64Decode(_devCa));
-  return _BackendClient(
-    origin,
-    IOClient(HttpClient(context: context)),
-    http.Client(),
+  return ActivityClient(
+    _BackendClient(
+      origin,
+      IOClient(HttpClient(context: context)),
+      http.Client(),
+    ),
   );
 }
 

@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { Router } from 'express';
 import { db } from '../../core/firebase';
 import { canEditAutomation } from '../../core/accessPolicy';
@@ -7,7 +8,7 @@ import { requireAuth } from '../../middlewares/auth';
 export const automationRecordsRouter = Router();
 
 // Shared Flutter metadata has a different shape from the executable server schedules.
-automationRecordsRouter.post('/:homeId/automation-record', requireAuth, async (req, res) => {
+automationRecordsRouter.post('/:homeId/automation-record', observeActivity(req => req.body?.operation === 'delete' ? 'automation.remove' : 'automation.save'), requireAuth, async (req, res) => {
   const { section, id, operation, data } = req.body ?? {};
   const homeId = String(req.params.homeId);
   if (!isAutomationSection(section) || !/^[\w@.-]{1,128}$/.test(homeId) ||

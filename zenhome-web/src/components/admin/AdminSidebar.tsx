@@ -29,6 +29,7 @@ interface AdminSidebarProps {
   totalReports?: number;
   totalDocs: number;
   anomaliesCount?: number;
+  alertCount?: number;
   onLogout?: () => void;
 }
 
@@ -42,6 +43,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   totalReports = 0,
   totalDocs,
   anomaliesCount = 0,
+  alertCount,
   onLogout
 }) => {
   const [isCollapsed, setIsCollapsed] = React.useState(() => window.innerWidth < 1024);
@@ -110,7 +112,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'activity' as AdminTab,
       label: 'Nhật ký quản trị',
       icon: <History className="size-4 shrink-0" />,
-      badge: null,
+      badge: alertCount ? (alertCount > 99 ? '99+' : String(alertCount)) + ' · 24h' : null,
+      badgeColor: 'bg-amber-100 text-amber-900 dark:bg-amber-300 dark:text-amber-950',
     },
     {
       id: 'api_system' as AdminTab,
@@ -211,7 +214,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 }}
                 whileHover={{ x: 2 }}
                 whileTap={{ scale: 0.98 }}
-                title={isCollapsed ? item.label : undefined}
+                title={item.id === 'activity' && alertCount ? alertCount + ' cảnh báo trong 24 giờ qua' : isCollapsed ? item.label : undefined}
                 className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                   isActive
                     ? 'text-white'
@@ -236,6 +239,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   )}
                 </div>
 
+                {item.id === 'activity' && isCollapsed && !!alertCount &&
+                  <span aria-hidden className="absolute right-2 top-1.5 z-10 size-2 rounded-full bg-amber-400 ring-1 ring-amber-800" />}
                 {item.badge && !isCollapsed && (
                   <span className={`relative z-10 text-[10px] px-2 py-0.5 rounded-full font-bold font-mono shrink-0 ml-1.5 transition-colors ${
                     item.badgeColor || (isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')

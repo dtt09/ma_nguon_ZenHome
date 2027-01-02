@@ -6,6 +6,8 @@ import { processAccountDeletion } from './accountDeletion';
 import { db, getAuth, FieldValue } from './firebase';
 import { client } from './mqtt';
 import { state } from './state';
+import { createSessionJournal, sessionHealth } from './sessionJournal';
+import { adminActivity } from '../middlewares/adminActivity';
 import { processAlert } from './notifications';
 import { deleteScheduleFromFirebase } from './schedules';
 
@@ -128,7 +130,9 @@ export function startListeningToAlerts() {
         });
 
     // 2. Lắng nghe thay đổi tài khoản users
+    const journal = createSessionJournal(db, adminActivity.record, process.env.JWT_ADMIN_SECRET?.trim() || '');
     db.collection('users').onSnapshot(snapshot => {
+        try { journal.profiles(snapshot); } catch { sessionHealth.state = 'unavailable'; }
         snapshot.docChanges().forEach(async change => {
             const userEmail = change.doc.id;
             const userId = userEmail;
@@ -223,6 +227,7 @@ export function startListeningToAlerts() {
             }
         });
     }, err => {
+        journal.close();
         console.error('[FIREBASE ERROR] ❌ Lỗi lắng nghe danh sách users:', err);
     });
 }

@@ -1,3 +1,4 @@
+import { observeActivity, membershipAction } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import { db, findUser } from '../../utils/firestoreHelper';
 import { addLog } from '../../zenhomeState';
@@ -40,14 +41,14 @@ usersRouter.get('/:homeId/membership', requireAuth, async (req, res) => {
   } catch (error) { homeFailure(res, error); }
 });
 
-usersRouter.post('/:homeId/membership', requireAuth, async (req, res) => {
+usersRouter.post('/:homeId/membership', observeActivity(membershipAction), requireAuth, async (req, res) => {
   try {
     await changeMembership(db, String(req.params.homeId), req.user!.uid, req.body?.action, req.body?.username, req.user!.accountId);
     res.json({ success: true });
   } catch (error) { homeFailure(res, error); }
 });
 
-usersRouter.post('/:homeId/delete-subhome', requireAuth, async (req, res) => {
+usersRouter.post('/:homeId/delete-subhome', observeActivity('home.delete'), requireAuth, async (req, res) => {
   try {
     await deleteSubHome(db, String(req.params.homeId), req.user!.uid);
     res.json({ success: true });
@@ -170,7 +171,7 @@ usersRouter.get('/:userId', requireAuth, async (req: Request, res: Response) => 
  * @route   PUT /api/v1/users/:userId
  * @desc    Cập nhật thông tin hồ sơ người dùng trong Firestore (Yêu cầu xác thực tài khoản)
  */
-usersRouter.put('/:userId', requireAuth, async (req: Request, res: Response) => {
+usersRouter.put('/:userId', observeActivity('home.update'), requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = String(req.params.userId);
     const { displayName, phoneNumber, birthday, language } = req.body;

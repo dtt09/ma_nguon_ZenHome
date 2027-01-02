@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { canonicalTopicForUserDevice, hasMemberDeviceAccess, canEditAutomation, getRegisteredDevice } from '../../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { sendCommandWithRetry } from '../../zenhomeWorker';
@@ -61,7 +62,7 @@ scenesRouter.get('/', async (req: Request, res: Response) => {
  * @route   POST /api/v1/scenes
  * @desc    Tạo mới một ngữ cảnh thông minh và lưu trực tiếp vào Firestore
  */
-scenesRouter.post('/', async (req: Request, res: Response) => {
+scenesRouter.post('/', observeActivity('automation.sceneCreate'), async (req: Request, res: Response) => {
   try {
     const { userId, id, name, description, icon = 'home', color = '#10B981', actions } = req.body;
 
@@ -106,6 +107,7 @@ scenesRouter.post('/', async (req: Request, res: Response) => {
 
     await user.ref.collection('scenes').doc(sceneId).create(sceneData);
 
+    res.locals.activityTarget = sceneData.name;
     addLog('[BACKEND]', `Tạo ngữ cảnh mới: [${sceneData.name}] (${formattedActions.length} hành động) cho user ${user.id}`, 'info');
 
     res.status(201).json({
@@ -165,7 +167,7 @@ scenesRouter.get('/:sceneId', async (req: Request, res: Response) => {
  * @route   PUT /api/v1/scenes/:sceneId
  * @desc    Cập nhật ngữ cảnh trong Firestore
  */
-scenesRouter.put('/:sceneId', async (req: Request, res: Response) => {
+scenesRouter.put('/:sceneId', observeActivity('automation.sceneEdit'), async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
     const { userId, name, description, icon, color, actions } = req.body;
@@ -218,7 +220,7 @@ scenesRouter.put('/:sceneId', async (req: Request, res: Response) => {
  * @route   DELETE /api/v1/scenes/:sceneId
  * @desc    Xóa một ngữ cảnh khỏi Firestore
  */
-scenesRouter.delete('/:sceneId', async (req: Request, res: Response) => {
+scenesRouter.delete('/:sceneId', observeActivity('automation.sceneDelete'), async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
     const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.accountId : undefined)) as string | undefined;
@@ -258,7 +260,7 @@ scenesRouter.delete('/:sceneId', async (req: Request, res: Response) => {
  * @route   POST /api/v1/scenes/:sceneId/execute
  * @desc    Kích hoạt thực thi ngữ cảnh thông minh thực tế từ Firestore
  */
-scenesRouter.post('/:sceneId/execute', async (req: Request, res: Response) => {
+scenesRouter.post('/:sceneId/execute', observeActivity('automation.sceneRun'), async (req: Request, res: Response) => {
   try {
     const { sceneId } = req.params;
     const { userId, source = 'api_scene' } = req.body;
@@ -279,6 +281,7 @@ scenesRouter.post('/:sceneId/execute', async (req: Request, res: Response) => {
     }
 
     const scene = doc.data();
+    res.locals.activityTarget = scene.name;
     const actions: SceneAction[] = scene.actions || [];
 
     if (actions.length === 0) {

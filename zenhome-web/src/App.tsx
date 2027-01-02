@@ -20,6 +20,8 @@ import { RealCustomerUser } from './types/admin';
 import { AdminLoginView } from './components/admin/AdminLoginView';
 import { getTabFromPath, getPathForTab, navigateToTab } from './utils/routes';
 import { getAdminSecret, DEFAULT_SERVER_URL } from './services/backupServerService';
+import { useJournalRead } from './hooks/useJournalRead';
+import { readAlertTotals } from './services/operations';
 import { useSystemAlerts } from './hooks/useSystemAlerts';
 import { Info, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -274,6 +276,8 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
     void triggerManualSync();
   };
 
+  const dailyAlerts = useJournalRead('alert-total', readAlertTotals, expireSession, 0, true);
+
   // P3: Real-Time Hardware Anomaly Ingestion & WebSocket Alert Stream
   const {
     alerts,
@@ -288,6 +292,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
       
       {/* Sidebar Navigation */}
       <AdminSidebar
+        alertCount={dailyAlerts.error ? undefined : dailyAlerts.data?.total}
         activeTab={activeTab}
         source={source}
         hasDashboardData={syncCount > 0}

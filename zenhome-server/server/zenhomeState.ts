@@ -49,6 +49,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { state as coreState } from './core/state';
 import { db } from './core/firebase';
+import { publicTag, redactLog } from './core/serverLog';
 import { dbRun, encryptPayload } from './core/database';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -117,7 +118,14 @@ if (fs.existsSync(BACKUPS_FILE)) {
 if (fs.existsSync(LOGS_FILE)) {
   try {
     const data = fs.readFileSync(LOGS_FILE, 'utf-8');
-    serverLogs = JSON.parse(data);
+    const loaded = JSON.parse(data);
+    if (Array.isArray(loaded)) serverLogs = loaded.slice(-1500).filter(entry => entry && typeof entry.message === 'string').map(entry => {
+      const tag = '[' + publicTag(entry.tag) + ']';
+      const message = redactLog(entry.message);
+      const timestamp = redactLog(entry.timestamp, 50);
+      const level = ['warn', 'error', 'info', 'success'].includes(entry.level) ? entry.level : 'info';
+      return { id: String(entry.id || '').slice(0, 60), timestamp, tag, message, level, rawFormatted: '[' + timestamp + '] ' + tag + ' ' + message };
+    });
   } catch (e) {
     console.error('[BACKEND] Lỗi đọc file logs.json', e);
   }
@@ -185,22 +193,9 @@ let lastLogTime = 0;
 let repeatCount = 0;
 let repeatFlushTimer: NodeJS.Timeout | null = null;
 
-/**
- * Tự động che giấu các trường thông tin nhạy cảm trong nhật ký hệ thống (Log Sanitization Engine)
- */
-function sanitizeLogText(text: string): string {
-  if (!text) return text;
-  return text
-    // Che mật khẩu trong chuỗi JSON/Key-Value: admin_pass, wifi_pass, password, secretKey
-    .replace(/(["']?(?:admin_pass|wifi_pass|password|secretKey|masterKey|token)["']?\s*[:=]\s*["'])([^"'\s]+)(["'])/gi, '$1********$3')
-    // Che Authorization Bearer token
-    .replace(/(Bearer\s+)[A-Za-z0-9\-_]{15,}/gi, '$1[MASKED_TOKEN]')
-    // Che gói tin mã hóa ZHENC1
-    .replace(/ZHENC1:[A-Za-z0-9+/=]{16,}/g, 'ZHENC1:[ENCRYPTED_PAYLOAD]');
-}
-
 function commitLog(tag: string, message: string, level: LogEntry['level'] = 'info') {
-  const safeMessage = sanitizeLogText(message);
+  const safeMessage = redactLog(message);
+  tag = '[' + publicTag(tag) + ']';
   const now = new Date();
   const timeStr = now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
   
@@ -250,7 +245,7 @@ function commitLog(tag: string, message: string, level: LogEntry['level'] = 'inf
 
   // Also print to stdout using console.log so logger can colorize it
   (global as any).__IS_ADDLOG__ = true;
-  console.log(tag === '[SYSTEM]' ? message : `${tag} ${message}`);
+  console.log(tag === '[SYSTEM]' ? safeMessage : `${tag} ${safeMessage}`);
   (global as any).__IS_ADDLOG__ = false;
 }
 

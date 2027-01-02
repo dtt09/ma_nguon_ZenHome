@@ -1,3 +1,4 @@
+import { observeActivity, commandAction, bulkAction } from '../../middlewares/adminActivity';
 import { hubTelemetryKey } from '../../core/hubIdentity';
 import { getUserDeviceBackup } from '../../core/deviceStateBackup';
 import { normalizeMacAddress } from '../../core/deviceAuthorization';
@@ -94,7 +95,7 @@ devicesRouter.get('/', async (req: Request, res: Response) => {
  * @route   POST /api/v1/devices
  * @desc    Thêm một thiết bị mới vào Firestore cho người dùng
  */
-devicesRouter.post('/', async (req: Request, res: Response) => {
+devicesRouter.post('/', observeActivity('device.add'), async (req: Request, res: Response) => {
   try {
     const { userId, id, name, room, pin, icon = 'switch' } = req.body;
 
@@ -169,6 +170,7 @@ devicesRouter.post('/', async (req: Request, res: Response) => {
       devices: FieldValue.arrayUnion(newDevice),
     }, { lastUpdateTime: user.updateTime });
 
+    res.locals.activityTarget = newDevice.name;
     addLog('[BACKEND]', `Thêm thiết bị mới: [${newDevice.name}] (Pin: ${pinNum}, Room: ${newDevice.room}) cho user ${user.id}`, 'info');
 
     res.status(201).json({
@@ -243,7 +245,7 @@ devicesRouter.get('/:id', async (req: Request, res: Response) => {
  * @route   PUT /api/v1/devices/:id
  * @desc    Cập nhật thông tin thiết bị (tên, phòng, chân pin, icon) trong cơ sở dữ liệu (Chỉ Owner/Admin)
  */
-devicesRouter.put('/:id', async (req: Request, res: Response) => {
+devicesRouter.put('/:id', observeActivity('device.edit'), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { userId, name, room, pin, icon } = req.body;
@@ -290,6 +292,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
     if (icon) rawDevices[index].icon = icon.trim();
     rawDevices[index].updatedAt = new Date().toISOString();
 
+    res.locals.activityTarget = rawDevices[index].name;
     await user.ref.update({ devices: rawDevices }, { lastUpdateTime: user.updateTime });
 
     addLog('[BACKEND]', `Cập nhật thông tin thiết bị [${id}] trong cơ sở dữ liệu.`, 'info');
@@ -310,7 +313,7 @@ devicesRouter.put('/:id', async (req: Request, res: Response) => {
  * @route   DELETE /api/v1/devices/:id
  * @desc    Xóa thiết bị khỏi cơ sở dữ liệu Firestore
  */
-devicesRouter.delete('/:id', async (req: Request, res: Response) => {
+devicesRouter.delete('/:id', observeActivity('device.remove'), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const targetUserId = (req.query.userId || req.body.userId) || (req.user?.role === 'user' ? req.user.accountId : undefined);
@@ -334,6 +337,7 @@ devicesRouter.delete('/:id', async (req: Request, res: Response) => {
       });
     }
 
+    res.locals.activityTarget = target.name;
     const remaining = rawDevices.filter(d => d.id !== id);
     await user.ref.update({ devices: remaining }, { lastUpdateTime: user.updateTime });
 
@@ -355,7 +359,7 @@ devicesRouter.delete('/:id', async (req: Request, res: Response) => {
  * @route   POST /api/v1/devices/:id/control
  * @desc    Gửi lệnh điều khiển Bật (1) hoặc Tắt (0) chỉ cho thiết bị THỰC TẾ có trong database
  */
-devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
+devicesRouter.post('/:id/control', observeActivity(req => commandAction(req.body?.state)), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { state: targetState, userId, source = 'api_client', ts, timestamp, nonce } = req.body;
@@ -419,6 +423,7 @@ devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
       });
     }
 
+    res.locals.activityTarget = device.name;
     const stateStr = (targetState === '1' || targetState === true) ? '1' : '0';
     const macAddress = user.data.macAddress;
     const baseTopic = canonicalTopicForUserDevice(user, device);
@@ -455,7 +460,7 @@ devicesRouter.post('/:id/control', async (req: Request, res: Response) => {
  * @route   POST /api/v1/devices/bulk
  * @desc    Điều khiển hàng loạt chỉ các thiết bị THỰC TẾ có trong database
  */
-devicesRouter.post('/bulk', async (req: Request, res: Response) => {
+devicesRouter.post('/bulk', observeActivity(bulkAction), async (req: Request, res: Response) => {
   try {
     const { action, room, userId, source = 'api_bulk', ts, timestamp, nonce } = req.body;
 

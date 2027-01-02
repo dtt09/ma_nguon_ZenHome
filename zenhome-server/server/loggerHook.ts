@@ -5,6 +5,12 @@ const originalError = console.error;
 const originalWarn = console.warn;
 let isHooked = false;
 
+// Never stringify whole requests, credentials or SDK responses into the operator feed.
+function formatArgs(args: unknown[]) {
+  return args.map(arg => arg instanceof Error ? arg.message :
+    typeof arg === 'object' ? '[dữ liệu cấu trúc]' : String(arg)).join(' ');
+}
+
 /**
  * Tự động đồng bộ toàn bộ console.log, console.error từ server
  * vào hệ thống lưu trữ serverLogs và phát sóng thời gian thực qua WebSockets (Socket.io)
@@ -20,16 +26,12 @@ export function setupLoggerHook() {
       return;
     }
 
-    const msg = args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg))).join(' ');
+    const msg = formatArgs(args);
 
     let level: LogEntry['level'] = 'info';
-    if (msg.includes('[ESP]') || msg.includes('✅') || msg.includes('🚀') || msg.includes('[SUCCESS]')) {
-      level = 'success';
-    } else if (msg.includes('[FIREBASE]') || msg.includes('⚠️') || msg.includes('🛡️') || msg.includes('⚡') || msg.includes('[RETRY]')) {
-      level = 'warn';
-    } else if (msg.includes('[TIMEOUT]') || msg.includes('Lỗi') || msg.includes('❌') || msg.includes('Error')) {
-      level = 'error';
-    }
+    if (/\[TIMEOUT\]|Lỗi|❌|\bError\b/.test(msg)) level = 'error';
+    else if (/⚠|\[RETRY\]|\[SECURITY ALERT\]/.test(msg)) level = 'warn';
+    else if (/✅|🚀|\[SUCCESS\]|đã kết nối thành công/.test(msg)) level = 'success';
 
     let tag: string = '[SYSTEM]';
     let cleanMsg = msg;
@@ -47,7 +49,7 @@ export function setupLoggerHook() {
       originalError.apply(console, args);
       return;
     }
-    const msg = args.map(arg => (typeof arg === 'object' ? (arg instanceof Error ? arg.message : JSON.stringify(arg)) : String(arg))).join(' ');
+    const msg = formatArgs(args);
     addLog('[ERROR]', msg, 'error');
   };
 
@@ -56,7 +58,7 @@ export function setupLoggerHook() {
       originalWarn.apply(console, args);
       return;
     }
-    const msg = args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg))).join(' ');
+    const msg = formatArgs(args);
     addLog('[BACKEND]', msg, 'warn');
   };
 }

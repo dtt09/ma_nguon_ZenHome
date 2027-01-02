@@ -100,7 +100,7 @@ hubRouter.get('/verify-binding', (_req, res) => {
   res.set('Allow', 'POST').status(405).json({ success: false, valid: false });
 });
 
-hubRouter.post('/enrollment', actionLimiter, requireAuth, async (req, res) => {
+hubRouter.post('/enrollment', observeActivity('device.enroll'), actionLimiter, requireAuth, async (req, res) => {
   const homeId = req.body?.userId;
   if (typeof homeId !== 'string' || !isHomeId(homeId)) return res.sendStatus(400);
   const ownerUid = req.user?.uid;
@@ -135,7 +135,7 @@ hubRouter.use(requireAuth);
  * @desc    Tiếp nhận thông báo ESP32 đã boot lại / Factory Reset về trạng thái chưa liên kết để tự động hủy liên kết trên Firestore & App
  *          YÊU CẦU XÁC THỰC: Chỉ Chủ sở hữu tài khoản (Owner) hoặc Quản trị viên (Admin) mới có quyền hủy liên kết!
  */
-hubRouter.post('/notify-reset', async (req: Request, res: Response) => {
+hubRouter.post('/notify-reset', observeActivity('device.notifyReset'), async (req: Request, res: Response) => {
   try {
     const cleanMac = physicalMac(req.body?.macAddress);
     if (!cleanMac) return res.sendStatus(400);
@@ -239,7 +239,7 @@ hubRouter.get('/status', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/link
  * @desc    Liên kết địa chỉ MAC của phần cứng ESP32 vào tài khoản người dùng trong Firestore
  */
-hubRouter.post('/link', (_req, res) => {
+hubRouter.post('/link', observeActivity('device.link'), (_req, res) => {
   res.status(409).json({ success: false, error: 'HUB_ENROLLMENT_REQUIRED' });
 });
 
@@ -247,7 +247,7 @@ hubRouter.post('/link', (_req, res) => {
  * @route   POST /api/v1/hub/unlink
  * @desc    Hủy liên kết Hub ESP32 khỏi tài khoản trong Firestore
  */
-hubRouter.post('/unlink', async (req: Request, res: Response) => {
+hubRouter.post('/unlink', observeActivity('device.unlink'), async (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
     const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
@@ -286,7 +286,7 @@ hubRouter.post('/unlink', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/reset
  * @desc    Gửi lệnh Factory Reset từ xa tới thiết bị ESP32 thực tế qua kênh MQTT bảo mật
  */
-hubRouter.post('/reset', async (req: Request, res: Response) => {
+hubRouter.post('/reset', observeActivity('device.reset'), async (req: Request, res: Response) => {
   try {
     const { userId } = req.body;
     const targetUserId = userId || (req.user?.role === 'user' ? req.user.accountId : undefined);
@@ -322,7 +322,7 @@ hubRouter.post('/reset', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/config
  * @desc    Đẩy cấu hình ánh xạ chân linh hoạt (Dynamic Pin Mapping) xuống LittleFS của ESP32
  */
-hubRouter.post('/config', async (req: Request, res: Response) => {
+hubRouter.post('/config', observeActivity('device.configure'), async (req: Request, res: Response) => {
   try {
     const { userId, devices } = req.body;
 
@@ -368,7 +368,7 @@ hubRouter.post('/config', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/ota/trigger
  * @desc    Phát lệnh qua MQTT yêu cầu Hub ESP32 tải firmware từ Web Server và nâng cấp OTA
  */
-hubRouter.post('/ota/trigger', async (req: Request, res: Response) => {
+hubRouter.post('/ota/trigger', observeActivity('device.ota'), async (req: Request, res: Response) => {
   try {
     const { userId, macAddress, version } = req.body;
     const config = getCurrentServerConfig();
@@ -660,7 +660,7 @@ hubRouter.post('/ota/publish', observeActivity('release.publish'), requireAdminA
  * @route   POST /api/v1/hub/provision/client-cert
  * @desc    Cấp phát cặp chứng chỉ mTLS X.509 (/client_cert.pem và /client_key.pem) cho Hub ESP32
  */
-hubRouter.post('/provision/client-cert', actionLimiter, async (req: Request, res: Response) => {
+hubRouter.post('/provision/client-cert', observeActivity('device.cert'), actionLimiter, async (req: Request, res: Response) => {
   try {
     const { macAddress, homeId, keyType, validityDays } = req.body;
     if (!macAddress) {

@@ -167,7 +167,7 @@ type AdminVerification =
   | { status: 'rejected' }
   | { status: 'error'; message: string };
 
-export async function verifyAdminSecret(secret: string): Promise<AdminVerification> {
+export async function verifyAdminSecret(secret: string, operatorName = ''): Promise<AdminVerification> {
   const trimmed = secret.trim();
   if (!trimmed) return { status: 'error', message: 'Vui lòng nhập mã quản trị.' };
   const controller = new AbortController();
@@ -180,7 +180,7 @@ export async function verifyAdminSecret(secret: string): Promise<AdminVerificati
         'Authorization': `Bearer ${trimmed}`,
         'x-api-key': trimmed,
       },
-      body: JSON.stringify({ action: 'verify_admin' }),
+      body: JSON.stringify({ action: 'verify_admin', ...(operatorName.trim() && { operatorName: operatorName.trim() }) }),
       signal: controller.signal,
     });
     if (res.status === 401 || res.status === 403) return { status: 'rejected' };

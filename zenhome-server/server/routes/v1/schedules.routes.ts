@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import { state, addLog } from '../../zenhomeState';
 import { sendCommandWithRetry } from '../../zenhomeWorker';
@@ -194,7 +195,7 @@ schedulesRouter.get('/next', async (req: Request, res: Response) => {
  * @route   POST /api/v1/schedules
  * @desc    Tạo lịch trình tự động mới (ZH-HIGH-06: Chống IDOR bằng cách xác thực quyền trên home_id và baseTopic)
  */
-schedulesRouter.post('/', async (req: Request, res: Response) => {
+schedulesRouter.post('/', observeActivity('automation.schedule'), async (req: Request, res: Response) => {
   try {
     const { baseTopic, timeOn, timeOff, days = '1111111', scheduleId = `SCH_${Date.now()}`, home_id, homeId, userId } = req.body;
 
@@ -250,7 +251,7 @@ schedulesRouter.post('/', async (req: Request, res: Response) => {
  * @route   DELETE /api/v1/schedules/:id
  * @desc    Xóa hoặc hủy kích hoạt một lịch trình (ZH-HIGH-06: Xác thực quyền chủ nhà)
  */
-schedulesRouter.delete('/:id', async (req: Request, res: Response) => {
+schedulesRouter.delete('/:id', observeActivity('automation.unschedule'), async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     if (!id || id.includes('/') || id === '.' || id === '..' || Buffer.byteLength(id) > 1500) {

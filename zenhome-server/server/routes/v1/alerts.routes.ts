@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import { findUser, FieldValue } from '../../utils/firestoreHelper';
 import { addLog } from '../../zenhomeState';
@@ -58,7 +59,7 @@ alertsRouter.get('/', async (req: Request, res: Response) => {
  * @route   POST /api/v1/alerts
  * @desc    Tạo bản ghi cảnh báo an toàn mới vào Firestore
  */
-alertsRouter.post('/', async (req: Request, res: Response) => {
+alertsRouter.post('/', observeActivity('support.alertCreate'), async (req: Request, res: Response) => {
   try {
     const { userId, type = 'SECURITY_FIRE', title, message, level = 'warning' } = req.body;
 
@@ -107,7 +108,7 @@ alertsRouter.post('/', async (req: Request, res: Response) => {
  * @route   DELETE /api/v1/alerts/:id
  * @desc    Xóa một bản ghi cảnh báo khỏi Firestore
  */
-alertsRouter.delete('/:id', async (req: Request, res: Response) => {
+alertsRouter.delete('/:id', observeActivity('support.alertDelete'), async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const userIdQuery = (req.query.userId || req.body.userId || (req.user?.role === 'user' ? req.user.accountId : undefined)) as string | undefined;

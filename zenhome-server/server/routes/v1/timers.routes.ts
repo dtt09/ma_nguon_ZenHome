@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { allowsHomeTopic, canEditAutomation } from '../../core/deviceAuthorization';
 import { Router, Request, Response } from 'express';
 import { state, addLog } from '../../zenhomeState';
@@ -68,7 +69,7 @@ timersRouter.get('/', async (req: Request, res: Response) => {
  * @route   POST /api/v1/timers
  * @desc    Tạo hẹn giờ đếm ngược tự động Bật/Tắt thiết bị (ZH-HIGH-07: Xác thực quyền chủ nhà)
  */
-timersRouter.post('/', async (req: Request, res: Response) => {
+timersRouter.post('/', observeActivity('automation.timer'), async (req: Request, res: Response) => {
   try {
     const { baseTopic, action = '0', minutes, home_id, homeId, userId } = req.body;
 
@@ -119,7 +120,7 @@ timersRouter.post('/', async (req: Request, res: Response) => {
  * @route   DELETE /api/v1/timers/:timerKey
  * @desc    Hủy một hẹn giờ đếm ngược (ZH-HIGH-07: Xác thực quyền chủ nhà)
  */
-timersRouter.delete('/:timerKey', async (req: Request, res: Response) => {
+timersRouter.delete('/:timerKey', observeActivity('automation.untimer'), async (req: Request, res: Response) => {
   try {
     const timerKey = String(req.params.timerKey);
     const baseTopic = timerKey.replace(/_(on|off)$/, '');

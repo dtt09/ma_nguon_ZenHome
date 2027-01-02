@@ -156,7 +156,7 @@ backupRouter.get('/device-states/:userId', requireAuth, async (req: Request, res
  * @route   POST /api/v1/backup/device-states/sync
  * @desc    Kích hoạt đồng bộ trạng thái từ Server Backup xuống ESP32
  */
-backupRouter.post('/device-states/sync', requireAuth, async (req: Request, res: Response) => {
+backupRouter.post('/device-states/sync', observeActivity('device.sync'), requireAuth, async (req: Request, res: Response) => {
   try {
     const { userId, macAddress } = req.body;
     if (!userId) {
@@ -186,7 +186,7 @@ backupRouter.post('/device-states/sync', requireAuth, async (req: Request, res: 
  * @route   POST /api/v1/backup/device-states/save
  * @desc    Lưu thủ công trạng thái thiết bị vào Server Backup
  */
-backupRouter.post('/device-states/save', requireAuth, async (req: Request, res: Response) => {
+backupRouter.post('/device-states/save', observeActivity('device.save'), requireAuth, async (req: Request, res: Response) => {
   try {
     const { baseTopic, state } = req.body;
     if (!baseTopic || (state !== '0' && state !== '1')) {

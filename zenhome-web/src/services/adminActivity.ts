@@ -1,17 +1,29 @@
 export const activityGroups = {
   access: 'Tài khoản và truy cập',
+  home: 'Nhà và thành viên',
+  device: 'Thiết bị và Hub',
+  automation: 'Ngữ cảnh và lịch',
+  project: 'Quản trị dự án',
   backup: 'Sao lưu và khôi phục',
   release: 'Phát hành',
   support: 'Phản hồi và sự cố',
   system: 'Vận hành máy chủ',
 } as const;
 
+export const roles = { admin: 'Quản trị viên', member: 'Thành viên', unknown: 'Chưa xác định' } as const;
+export const methods = {
+  firebase: 'Tài khoản Firebase', passkey: 'Passkey', shared: 'Mã chung', declared: 'Tên tự khai',
+  session: 'Phiên ứng dụng', project: 'Quản trị dự án', unknown: 'Chưa xác định',
+} as const;
 export type Outcome = 'accepted' | 'denied' | 'error';
 export interface ActivityFilter {
   days: 1 | 7 | 30;
   group?: keyof typeof activityGroups;
   outcome?: Outcome;
   before?: number;
+  role?: keyof typeof roles;
+  search?: string;
+  attention?: boolean;
 }
 
 export interface ActivityItem {
@@ -21,6 +33,12 @@ export interface ActivityItem {
   durationMs: number;
   status: number | null;
   outcome: Outcome;
+  role?: keyof typeof roles;
+  method?: keyof typeof methods;
+  name?: string;
+  machine?: string;
+  target?: string;
+  attention?: boolean;
 }
 
 export interface ActivityPage {
@@ -54,17 +72,27 @@ export function parseActivityPage(data: any, filter: ActivityFilter): ActivityPa
       || !Array.isArray(data.items) || data.items.length > 25 || data.items.length > counts[filter.outcome ?? 'total']) {
     throw invalid();
   }
-  let previous = filter.before ?? Infinity;
+  let previous = Infinity;
+  let previousTime = Infinity;
   const items = data.items.map((item: any) => {
-    if (!count(item?.id) || !item.id || item.id >= previous || !timestamp(item.recordedAt)
+    if (!count(item?.id) || !item.id || item.id === filter.before || !timestamp(item.recordedAt)
+        || item.recordedAt > previousTime || (item.recordedAt === previousTime && item.id >= previous)
         || item.recordedAt > data.asOf || !count(item.durationMs)
         || typeof item.label !== 'string' || !item.label.trim() || item.label.length > 150
         || (item.status !== null && (!count(item.status) || item.status < 100 || item.status > 599))
         || !['accepted', 'denied', 'error'].includes(item.outcome)
         || (filter.outcome && item.outcome !== filter.outcome)) throw invalid();
     previous = item.id;
-    const { id, label, recordedAt, status, durationMs, outcome } = item;
-    return { id, label, recordedAt, status, durationMs, outcome };
+    previousTime = item.recordedAt;
+    const { id, label, recordedAt, status, durationMs, outcome, name, machine, role, method, target, attention } = item;
+    const base = { id, label, recordedAt, status, durationMs, outcome };
+    if (name === undefined && !filter.role && !filter.attention && !filter.search) return base;
+    const short = (v: unknown) => typeof v === 'string' && v.length <= 132;
+    if (!short(name) || !name.trim() || !short(machine) || !machine.trim() || !short(target)
+        || typeof role !== 'string' || !Object.prototype.hasOwnProperty.call(roles, role)
+        || typeof method !== 'string' || !Object.prototype.hasOwnProperty.call(methods, method)
+        || typeof attention !== 'boolean' || (filter.role && role !== filter.role) || (filter.attention && !attention)) throw invalid();
+    return { ...base, name, machine, role, method, target, attention };
   });
   if (data.nextBefore !== null && (!items.length || data.nextBefore !== previous)) throw invalid();
   return { counts, items, nextBefore: data.nextBefore, missed: data.missed, asOf: data.asOf };
@@ -75,7 +103,14 @@ export async function readAdminActivity(token: string, filter: ActivityFilter, s
   if (filter.group) query.set('group', filter.group);
   if (filter.outcome) query.set('outcome', filter.outcome);
   if (filter.before) query.set('before', String(filter.before));
-  const response = await fetch('/api/v1/system/admin-activity?' + query, {
+  if (filter.role) query.set('role', filter.role);
+  if (filter.attention) query.set('attention', '1');
+  // Avoid putting the name of a person or device into a URL.
+  const response = filter.search ? await fetch('/api/v1/system/admin-activity/search', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...Object.fromEntries(query), search: filter.search }),
+    signal, cache: 'no-store', redirect: 'error',
+  }) : await fetch('/api/v1/system/admin-activity?' + query, {
     headers: { Authorization: 'Bearer ' + token }, signal, cache: 'no-store', redirect: 'error',
   });
   if (!response.ok) {

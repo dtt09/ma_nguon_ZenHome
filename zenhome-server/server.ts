@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { adminActivity, commandAction } from './server/middlewares/adminActivity';
+import { describeActor } from './server/core/activityContext';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import path from 'path';
@@ -77,7 +79,7 @@ app.use(cors({
   origin: corsOriginValidator,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-ZenHome-Client'],
 }));
 
 // Tạo HTTP server và Socket.io instance với CORS bảo mật
@@ -292,12 +294,23 @@ io.on('connection', (socket) => {
   // Client gửi lệnh điều khiển thiết bị qua WebSocket siêu tốc (Kiểm tra quyền sở hữu topic)
   socket.on('device_cmd', async (data) => {
     if (!data) return;
+    const started = performance.now();
+    let status: number | null = null;
     try {
       const target = await authorizeDeviceRequest({ user: socket.data.user }, data.topic, data.state);
-      if (!target || expired() || !socket.connected) return;
-      sendCommandWithRetry(target.baseTopic, data.state === true || data.state === '1' ? '1' : '0', 'web_socket');
+      if (!target || expired()) { status = 403; return; }
+      if (!socket.connected) return;
+      const queued = await sendCommandWithRetry(target.baseTopic, data.state === true || data.state === '1' ? '1' : '0', 'web_socket');
+      status = queued ? 202 : 503;
+      if (!queued) socket.emit('command_error', { error: 'DEVICE_UNAVAILABLE' });
     } catch {
+      status = 503;
       socket.emit('command_error', { error: 'DEVICE_UNAVAILABLE' });
+    } finally {
+      void adminActivity.record({
+        action: commandAction(data.state), recordedAt: Date.now(), status, durationMs: Math.round(performance.now() - started),
+        actor: describeActor(socket.data.user, socket.handshake.headers['user-agent'], 'Socket.IO'),
+      });
     }
   });
 
@@ -328,12 +341,12 @@ setInterval(() => {
 }, 3000);
 
 // Khởi chạy server thống nhất (Full-Stack Unified)
-httpServer.listen(PORT, '0.0.0.0', async () => {
+httpServer.listen(PORT, process.env.BIND_HOST?.trim() || '0.0.0.0', async () => {
   // 1. Tự động nhận diện IPv4 máy chủ và đồng bộ lên Database Cloud Firestore
   const netConfig = await syncServerConfigToFirestore(PORT);
   
   // 2. Khởi chạy bộ lắng nghe thay đổi IP mạng (30s/lần)
-  startNetworkSyncWatcher(PORT, 30000);
+  if (process.env.PUBLIC_SERVER_URL?.trim()) startNetworkSyncWatcher(PORT, 30000);
 
   console.log(`========================================================`);
   console.log(`🚀 ZenHome Full-Stack Unified System running at:`);
@@ -346,4 +359,3 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
   console.log(`========================================================`);
   addLog('[BACKEND]', `✅ Server ZenHome (IP: ${netConfig.localIp}:${PORT}) đã khởi chạy & đồng bộ Database thành công!`, 'success');
 });
-

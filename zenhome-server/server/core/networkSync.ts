@@ -121,12 +121,16 @@ export async function detectActiveLocalIp(): Promise<string> {
  * - system_config/app_version (cập nhật directApkUrl & serverBaseUrl)
  */
 export async function syncServerConfigToFirestore(port: number): Promise<ServerNetworkInfo> {
-  const localIp = await detectActiveLocalIp();
   const configured = process.env.PUBLIC_SERVER_URL?.trim();
   if (!configured) {
-    console.warn('[NETWORK] Configure PUBLIC_SERVER_URL with the HTTPS origin for mobile and Hub.');
+    const localIp = process.env.BIND_HOST === '127.0.0.1' ? '127.0.0.1' : await detectActiveLocalIp();
+    const serverBaseUrl = 'http://' + localIp + ':' + port;
+    currentConfig = { ...currentConfig, localIp, port, serverBaseUrl, apiBaseUrl: serverBaseUrl + '/api/v1',
+      directApkUrl: serverBaseUrl + '/public/downloads/zenhome-app-release.apk', docsUrl: serverBaseUrl + '/api/docs' };
+    console.log('[NETWORK] Chạy nội bộ. Không công bố địa chỉ máy chủ lên Firestore.');
     return currentConfig;
   }
+  const localIp = await detectActiveLocalIp();
   const origin = new URL(configured);
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.search || origin.hash || origin.pathname !== '/') {
     throw new Error('PUBLIC_SERVER_URL must be an HTTPS origin');

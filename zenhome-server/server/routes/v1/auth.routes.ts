@@ -140,6 +140,7 @@ authRouter.post('/passkey/verify-authentication', actionLimiter, observeActivity
 
     if (verification.verified) {
       await updatePasskeyCounter(passkey.id, verification.authenticationInfo.newCounter);
+      req.user = { uid: 'admin', role: 'admin', authMethod: 'passkey', passkeyName: passkey.name };
       const token = signAdminJwt({ credentialId: passkey.id, deviceName: passkey.name });
 
       console.log('[PASSKEY AUTH] Quản trị viên đã đăng nhập bằng Passkey.');
@@ -345,7 +346,7 @@ authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, observeActivi
 // ==========================================
 // 9. ĐĂNG XUẤT VÀ THU HỒI TOKEN (REVOCATION)
 // ==========================================
-authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role === 'admin' ? 'access.logout' : undefined), (req: Request, res: Response) => {
+authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role === 'admin' ? 'access.logout' : 'access.memberLogout'), (req: Request, res: Response) => {
   // Revoke only the credential that authenticated this request. Never accept an
   // arbitrary token from the body, otherwise logout becomes a token-DoS primitive.
   const token = req.authToken;

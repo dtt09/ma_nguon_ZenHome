@@ -86,7 +86,10 @@ test('only allowlisted action codes and fixed event fields reach disk or UI', as
   await assert.rejects(appendActivity(db, { ...sample, action: sentinel } as unknown as ActivityEvent));
   await assert.rejects(appendActivity(db, { ...sample, action: 'constructor' } as unknown as ActivityEvent));
   await appendActivity(db, { ...sample, payload: sentinel, user: sentinel } as ActivityEvent);
-  assert.deepEqual(await all(db, 'SELECT * FROM admin_activity'), [{ id: 1, ...sample }]);
+  const rows = await all(db, 'SELECT * FROM admin_activity');
+  assert.deepEqual(rows, [{ id: 1, ...sample, actorName: null, actorRole: null, machine: null, method: null,
+    target: null, sessionKey: null, searchText: 'dang nhap bang ma quan tri' }]);
+  assert.equal(JSON.stringify(rows).includes(sentinel), false);
   await exec(db, `UPDATE admin_activity SET action = '${sentinel}'`);
   const page = await readActivity(db, latest, now);
   assert.equal(page.items[0].label, 'Thao tác quản trị');

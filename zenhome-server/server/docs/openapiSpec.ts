@@ -47,6 +47,8 @@ export const openApiSpec = {
           { name: "days", in: "query", schema: { type: "integer", enum: activityDays, default: 7 } },
           { name: "group", in: "query", schema: { type: "string", enum: activityGroups } },
           { name: "outcome", in: "query", schema: { type: "string", enum: activityOutcomes } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["admin", "member", "unknown"] } },
+          { name: "attention", in: "query", schema: { type: "string", enum: ["1"] } },
           { name: "before", in: "query", description: "Dùng nextBefore của trang trước", schema: { type: "integer", minimum: 1 } },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } },
         ],
@@ -58,6 +60,38 @@ export const openApiSpec = {
           "503": { description: "Chưa thể đọc SQLite" },
         },
       },
+    },
+    "/api/v1/system/admin-activity/search": {
+      post: {
+        tags: ["Hệ Thống (System)"], summary: "Tìm theo tên, máy hoặc thao tác",
+        description: "Các bộ lọc của admin-activity và trường search được gửi dưới dạng chuỗi trong JSON.",
+        requestBody: { required: true, content: { "application/json": { schema: {
+          type: "object", properties: { search: { type: "string", maxLength: 80 } },
+          additionalProperties: { type: "string" },
+        } } } },
+        responses: { "200": { description: "Trang hoạt động đã lọc" }, "400": { description: "Bộ lọc không hợp lệ" } },
+      },
+    },
+    "/api/v1/system/server-logs": {
+      get: {
+        tags: ["Hệ Thống (System)"], summary: "Đọc nhật ký vận hành theo mức độ",
+        parameters: [
+          { name: "days", in: "query", schema: { type: "integer", enum: activityDays } },
+          { name: "level", in: "query", schema: { type: "string", enum: ["info", "success", "warn", "error", "attention"] } },
+          { name: "before", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } },
+        ],
+        responses: { "200": { description: "Các dòng log đã lọc, tổng theo mức độ và con trỏ trang" } },
+      },
+    },
+    "/api/v1/system/activity-alerts": {
+      get: { tags: ["Hệ Thống (System)"], summary: "Đếm cảnh báo thành viên và máy chủ",
+        parameters: [{ name: "days", in: "query", schema: { type: "integer", enum: activityDays } }],
+        responses: { "200": { description: "Số bản ghi cần chú ý theo nguồn" } } },
+    },
+    "/api/v1/system/operations-health": {
+      get: { tags: ["Hệ Thống (System)"], summary: "Kiểm tra MQTT, Firestore, phiên và lịch tự động",
+        responses: { "200": { description: "Trạng thái từng dịch vụ và thời gian đo" } } },
     },
     "/api/v1/users": {
       get: {

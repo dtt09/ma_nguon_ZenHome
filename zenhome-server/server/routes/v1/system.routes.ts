@@ -3,6 +3,10 @@ import { Router, Request, Response } from 'express';
 import { state, serverLogs, addLog } from '../../zenhomeState';
 import { cleanJunkAccounts, sendCommandWithRetry } from '../../zenhomeWorker';
 import { getCurrentServerConfig, syncServerConfigToFirestore } from '../../core/networkSync';
+import { getDb } from '../../core/database';
+import { createStoreProbe, scheduleHealth, serverLogHandler } from '../../core/operations';
+import { sessionHealth } from '../../core/sessionJournal';
+import { client as mqttClient } from '../../core/mqtt';
 import { db, FieldValue } from '../../core/firebase';
 import { sendAppVersionUpdateFCM } from '../../core/notifications';
 import { AppVersionError, appVersionRevision, saveAppVersion } from '../../core/appVersion';
@@ -422,7 +426,7 @@ systemRouter.delete('/crash-logs/:id', observeActivity('support.crashDelete'), r
  * @route   POST /api/v1/system/crash-logs/test
  * @desc    Tạo bản ghi sự cố mô phỏng kiểm tra luồng Crashlytics & Firestore Realtime
  */
-systemRouter.post('/crash-logs/test', authenticateToken, requireRole(['admin']), async (req: Request, res: Response) => {
+systemRouter.post('/crash-logs/test', observeActivity('support.crashTest'), authenticateToken, requireRole(['admin']), async (req: Request, res: Response) => {
   try {
     const testCrash = {
       userId: 'admin_test',
@@ -702,6 +706,20 @@ async function fetchFullDashboardData() {
  */
 systemRouter.get('/dashboard-sync', requireAdminAuth, dashboardReader.sync);
 systemRouter.get('/admin-activity', requireAdminAuth, adminActivity.list);
+// Keep personal search terms out of request URLs and access logs.
+systemRouter.post('/admin-activity/search', requireAdminAuth, adminActivity.list);
+systemRouter.get('/activity-alerts', requireAdminAuth, adminActivity.totals);
+systemRouter.get('/server-logs', requireAdminAuth, serverLogHandler(getDb));
+const checkStore = createStoreProbe(() => db.collection('system_config').doc('app_version').get());
+systemRouter.get('/operations-health', requireAdminAuth, async (_req, res) => {
+  const firestore = await checkStore();
+  const now = Date.now();
+  const lastRun = state.cronStatus?.lastRunAt ?? null;
+  res.set('Cache-Control', 'private, no-store').json({
+    success: true, asOf: now, mqtt: Boolean(mqttClient.connected), firestore,
+    sessions: sessionHealth.state, cron: scheduleHealth(lastRun, process.uptime(), now), lastRun,
+  });
+});
 
 /**
  * @route   PATCH /api/v1/system/bug-reports/:id
@@ -740,7 +758,7 @@ systemRouter.delete('/bug-reports/:id', observeActivity('support.reportDelete'),
  * @route   POST /api/v1/system/ai-diagnose
  * @desc    Phân tích nguyên nhân sự cố bằng Trí tuệ Nhân tạo (AI Diagnostics)
  */
-systemRouter.post('/ai-diagnose', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.post('/ai-diagnose', observeActivity('support.diagnose'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { errorTitle, errorMessage, stackTrace, deviceModel, osVersion, appVersion, userId, userName } = req.body;
     const diagnosis = await diagnoseCrashWithAi({
