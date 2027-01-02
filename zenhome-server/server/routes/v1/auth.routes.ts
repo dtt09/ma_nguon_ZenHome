@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import {
   generateRegistrationOptions,
@@ -87,7 +88,8 @@ authRouter.get('/passkey/generate-authentication-options', apiLimiter, async (re
 // ==========================================
 // 3. XÁC MINH PHẢN HỒI ĐĂNG NHẬP PASSKEY
 // ==========================================
-authRouter.post('/passkey/verify-authentication', actionLimiter, async (req: Request, res: Response) => {
+authRouter.post('/passkey/verify-authentication', actionLimiter, observeActivity('access.passkey'), async (req: Request, res: Response) => {
+  res.set('Cache-Control', 'private, no-store');
   try {
     const { challengeId, response } = req.body as {
       challengeId?: string;
@@ -140,7 +142,7 @@ authRouter.post('/passkey/verify-authentication', actionLimiter, async (req: Req
       await updatePasskeyCounter(passkey.id, verification.authenticationInfo.newCounter);
       const token = signAdminJwt({ credentialId: passkey.id, deviceName: passkey.name });
 
-      console.log(`[PASSKEY AUTH] ✅ Quản trị viên đã đăng nhập thành công bằng Passkey [${passkey.name}] (ID: ${passkey.id.slice(0, 10)}...)`);
+      console.log('[PASSKEY AUTH] Quản trị viên đã đăng nhập bằng Passkey.');
 
       return res.json({
         success: true,
@@ -212,7 +214,7 @@ authRouter.get('/passkey/generate-registration-options', requireAdminAuth, apiLi
 // ==========================================
 // 5. XÁC MINH VÀ LƯU TRỮ PASSKEY MỚI
 // ==========================================
-authRouter.post('/passkey/verify-registration', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+authRouter.post('/passkey/verify-registration', requireAdminAuth, actionLimiter, observeActivity('access.register'), async (req: Request, res: Response) => {
   try {
     const { challengeId, response, name } = req.body as {
       challengeId?: string;
@@ -260,7 +262,7 @@ authRouter.post('/passkey/verify-registration', requireAdminAuth, actionLimiter,
         lastUsedAt: new Date().toISOString(),
       });
 
-      console.log(`[PASSKEY REG] ✅ Đã đăng ký Passkey mới thành công: "${deviceName}" [${credential.id.slice(0, 10)}...]`);
+      console.log('[PASSKEY REG] Đã đăng ký Passkey mới.');
 
       return res.json({
         success: true,
@@ -306,7 +308,7 @@ authRouter.get('/passkey/list', requireAdminAuth, apiLimiter, async (req: Reques
 // ==========================================
 // 7. ĐỔI TÊN PASSKEY
 // ==========================================
-authRouter.put('/passkey/:id/rename', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+authRouter.put('/passkey/:id/rename', requireAdminAuth, actionLimiter, observeActivity('access.rename'), async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const { name } = req.body;
@@ -326,12 +328,12 @@ authRouter.put('/passkey/:id/rename', requireAdminAuth, actionLimiter, async (re
 // ==========================================
 // 8. HỦY LIÊN KẾT / XÓA PASSKEY
 // ==========================================
-authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, observeActivity('access.remove'), async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id);
     const ok = await deletePasskey(id);
     if (ok) {
-      console.log(`[PASSKEY] 🗑️ Đã xóa Passkey [${id.slice(0, 10)}...]`);
+      console.log('[PASSKEY] Đã xóa Passkey.');
       return res.json({ success: true, message: 'Đã xóa Passkey thành công.' });
     }
     res.status(404).json({ success: false, error: 'Không tìm thấy Passkey cần xóa.' });
@@ -343,7 +345,7 @@ authRouter.delete('/passkey/:id', requireAdminAuth, actionLimiter, async (req: R
 // ==========================================
 // 9. ĐĂNG XUẤT VÀ THU HỒI TOKEN (REVOCATION)
 // ==========================================
-authRouter.post('/logout', requireAuth, (req: Request, res: Response) => {
+authRouter.post('/logout', requireAuth, observeActivity(req => req.user?.role === 'admin' ? 'access.logout' : undefined), (req: Request, res: Response) => {
   // Revoke only the credential that authenticated this request. Never accept an
   // arbitrary token from the body, otherwise logout becomes a token-DoS primitive.
   const token = req.authToken;

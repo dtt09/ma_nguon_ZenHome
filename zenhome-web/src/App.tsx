@@ -24,6 +24,8 @@ import { useSystemAlerts } from './hooks/useSystemAlerts';
 import { Info, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+const AdminActivityView = React.lazy(() => import('./components/admin/AdminActivityView'));
+
 export const App: React.FC = () => {
   // Authentication Guard State (SEC-04: Master Key Gate)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -239,7 +241,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
     deleteCrashLog,
     sendTestCrash,
     batchResolve,
-  } = useFirebaseRealtimeData(true, expireSession);
+  } = useFirebaseRealtimeData(activeTab !== 'activity', expireSession);
 
   // Sync theme
   useEffect(() => {
@@ -279,7 +281,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
     isSocketConnected,
     dismissAlert,
     clearAllAlerts,
-  } = useSystemAlerts();
+  } = useSystemAlerts(true, activeTab !== 'activity' && source === 'cloud');
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased font-sans transition-colors">
@@ -287,6 +289,8 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
       {/* Sidebar Navigation */}
       <AdminSidebar
         activeTab={activeTab}
+        source={source}
+        hasDashboardData={syncCount > 0}
         onSelectTab={handleTabSelect}
         totalCustomers={customers.length}
         totalCrashes={crashLogs.length}
@@ -328,7 +332,7 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
 
         {/* Scrollable Main Views with Animate UI Fluid Transitions */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
-          {(activeTab === 'overview' || activeTab === 'database' || error || readWarning) && (
+          {activeTab !== 'activity' && (activeTab === 'overview' || activeTab === 'database' || error || readWarning) && (
             <DataStatus
               source={source} loading={isLoading} error={error} warning={readWarning}
               lastSync={lastSyncTime} homes={customers.length} devices={stats.totalDevices}
@@ -413,7 +417,13 @@ const AdminDashboard = ({ handleLogout, expireSession }: { handleLogout: () => v
             )}
 
             {activeTab === 'backup_server' && (
-              <BackupServerView customers={customers} />
+              <BackupServerView customers={customers} onRestored={() => void triggerManualSync()} onExpired={expireSession} />
+            )}
+
+            {activeTab === 'activity' && (
+              <React.Suspense fallback={<p role="status">Đang mở nhật ký…</p>}>
+                <AdminActivityView onExpired={expireSession} />
+              </React.Suspense>
             )}
 
             {activeTab === 'api_system' && (

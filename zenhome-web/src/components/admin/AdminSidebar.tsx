@@ -6,7 +6,7 @@ import {
   Cpu, 
   BarChart3, 
   Server,
-  Zap,
+  History,
   Code2,
   MessageSquareWarning,
   LogOut,
@@ -15,11 +15,14 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { getPathForTab } from '../../utils/routes';
+import type { DataSource } from '../../services/dashboardRead';
 
-export type AdminTab = 'overview' | 'customers' | 'bug_reports' | 'crash_logs' | 'database' | 'fleet' | 'backup_server' | 'api_system';
+export type AdminTab = 'overview' | 'customers' | 'bug_reports' | 'crash_logs' | 'database' | 'fleet' | 'backup_server' | 'activity' | 'api_system';
 
 interface AdminSidebarProps {
   activeTab: AdminTab;
+  source: DataSource;
+  hasDashboardData: boolean;
   onSelectTab: (tab: AdminTab) => void;
   totalCustomers: number;
   totalCrashes: number;
@@ -31,6 +34,8 @@ interface AdminSidebarProps {
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   activeTab,
+  source,
+  hasDashboardData,
   onSelectTab,
   totalCustomers,
   totalCrashes,
@@ -39,7 +44,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   anomaliesCount = 0,
   onLogout
 }) => {
-  const [isCollapsed, setIsCollapsed] = React.useState(false);
+  const [isCollapsed, setIsCollapsed] = React.useState(() => window.innerWidth < 1024);
 
   React.useEffect(() => {
     const handleResize = () => {
@@ -66,7 +71,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'customers' as AdminTab,
       label: 'Khách hàng trên Firebase',
       icon: <Users className="w-4 h-4 shrink-0" />,
-      badge: totalCustomers.toString(),
+      badge: hasDashboardData ? totalCustomers.toString() : null,
     },
     {
       id: 'bug_reports' as AdminTab,
@@ -79,14 +84,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'crash_logs' as AdminTab,
       label: 'Nhật ký lỗi (Crashlytics)',
       icon: <AlertOctagon className="w-4 h-4 shrink-0" />,
-      badge: totalCrashes > 0 ? `${totalCrashes} lỗi` : '0 lỗi',
+      badge: hasDashboardData ? `${totalCrashes} lỗi` : null,
       badgeColor: totalCrashes > 0 ? 'bg-rose-500 text-white' : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50',
     },
     {
       id: 'database' as AdminTab,
       label: 'Duyệt Cloud Firestore',
       icon: <Database className="w-4 h-4 shrink-0" />,
-      badge: `${totalDocs} docs`,
+      badge: hasDashboardData ? `${totalDocs} docs` : null,
     },
     {
       id: 'fleet' as AdminTab,
@@ -99,8 +104,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       id: 'backup_server' as AdminTab,
       label: 'Server Backup ZenHome',
       icon: <Server className="w-4 h-4 shrink-0" />,
-      badge: 'ONLINE',
-      badgeColor: 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/50',
+      badge: null,
+    },
+    {
+      id: 'activity' as AdminTab,
+      label: 'Nhật ký quản trị',
+      icon: <History className="size-4 shrink-0" />,
+      badge: null,
     },
     {
       id: 'api_system' as AdminTab,
@@ -119,7 +129,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     >
       
       {/* Brand & System Tag - Clickable to toggle collapse */}
-      <div className="overflow-hidden">
+      <div className="min-h-0 overflow-y-auto overflow-x-hidden">
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
           className="w-full p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left focus:outline-none"
@@ -155,7 +165,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
-                    Cổng Quản trị Khách hàng & IoT
+                    Quản trị nhà thông minh
                   </div>
                 </motion.div>
               )}
@@ -167,35 +177,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           </div>
         </button>
 
-        {/* Cloud Project Environment Indicator */}
-        <AnimatePresence>
-          {!isCollapsed && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="px-3.5 py-2.5 mx-3 mt-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 text-xs overflow-hidden"
-            >
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-[11px] mb-1">
-                <span className="flex items-center gap-1">
-                  <Server className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                  <span>Dự án Firebase thực tế:</span>
-                </span>
-                <span className="flex h-2 w-2 relative shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                </span>
-              </div>
-              <div className="font-mono text-indigo-700 dark:text-indigo-400 font-semibold truncate text-[11px]">
-                smarthome-98dd7
-              </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                Vùng: asia-southeast1 (Firestore)
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {!isCollapsed && (
+          <div className="mx-3 mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="block text-slate-500 dark:text-slate-400">Nguồn dữ liệu</span>
+            <span className="mt-1 block font-semibold text-indigo-700 dark:text-indigo-300">
+              {activeTab === 'activity' ? 'SQLite trên máy chủ'
+                : source === 'emulator' ? 'Firestore giả lập'
+                : source === 'cloud' ? 'Cloud Firestore' : 'Chưa xác định'}
+            </span>
+          </div>
+        )}
 
         {/* Navigation list with Animate UI Spring Floating Pill */}
         <div className="px-3 py-3 space-y-1">
@@ -211,8 +202,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               <motion.a
                 key={item.id}
                 href={getPathForTab(item.id)}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault();
+                  if (window.innerWidth < 1024) setIsCollapsed(true);
                   onSelectTab(item.id);
                 }}
                 whileHover={{ x: 2 }}
@@ -255,28 +249,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         </div>
       </div>
 
-      {/* Admin Profile Footer */}
-      <div className={`p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 ${isCollapsed ? 'flex justify-center' : ''}`}>
-        <div className="flex items-center gap-2.5 min-w-0">
-          <motion.div 
-            whileHover={{ scale: 1.08 }}
-            className="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white font-bold text-xs shadow-xs"
-          >
-            TT
-          </motion.div>
-          {!isCollapsed && (
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                Đinh Tử Thuật
-              </div>
-              <div className="text-[11px] text-indigo-600 dark:text-indigo-400 truncate flex items-center gap-1 font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                <span className="truncate">dtthuat009@gmail.com</span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      {onLogout && (
+        <button onClick={onLogout} aria-label="Khóa phiên quản trị" title="Khóa phiên quản trị"
+          className={`flex shrink-0 items-center gap-2 border-t border-slate-200 p-4 text-xs font-semibold hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800 ${isCollapsed ? 'justify-center' : ''}`}>
+          <LogOut aria-hidden className="size-4" />
+          {!isCollapsed && 'Khóa phiên quản trị'}
+        </button>
+      )}
 
     </motion.aside>
   );

@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sqlite3 from 'sqlite3';
+import { pruneActivity } from './adminActivity';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -200,10 +201,17 @@ export async function initSqliteDatabase(): Promise<void> {
     await dbRun(`CREATE INDEX IF NOT EXISTS idx_passkeys_last_used ON admin_passkeys (lastUsedAt);`);
 
     isInitialized = true;
+    const expireActivity = () => {
+      if (dbInstance) void pruneActivity(dbInstance).catch(() => {
+        console.warn('[SQLITE] Chưa thể dọn nhật ký quản trị đã quá hạn.');
+      });
+    };
+    expireActivity();
     console.log('[SQLITE] ✅ Cơ sở dữ liệu SQLite WAL Mode & Bảng Passkey đã sẵn sàng!');
 
     // ZH-MED-21: Thiết lập interval định kỳ thực thi PRAGMA wal_checkpoint(PASSIVE) mỗi 15 phút chống phình to file WAL
     setInterval(() => {
+      expireActivity();
       dbRun('PRAGMA wal_checkpoint(PASSIVE);')
         .then(() => {
           // Checkpoint định kỳ hoàn tất

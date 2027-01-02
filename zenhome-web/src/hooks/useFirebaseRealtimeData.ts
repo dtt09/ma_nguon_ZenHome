@@ -149,7 +149,8 @@ export function useFirebaseRealtimeData(enabled = true, onExpired?: () => void) 
     if (enabled) {
       void performFullSync(false);
     } else {
-      setSource('unknown');
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       setReadWarning('');
       setIsLoading(false);
     }

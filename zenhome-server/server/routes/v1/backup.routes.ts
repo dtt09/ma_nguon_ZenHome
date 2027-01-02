@@ -1,11 +1,14 @@
 ﻿import { Router, Request, Response } from 'express';
-import path from 'path';
+import { observeActivity } from '../../middlewares/adminActivity';
+import { createBackupTransfers } from '../backupTransfers';
+import { actionLimiter } from '../../middlewares/rateLimiter';
+import { invalidateDashboardCache } from './system.routes';
 import { storedBackups, BackupRecord } from '../../zenhomeState';
 import { executeDeleteAccountRequest } from '../../zenhomeWorker';
 import { requireAdminAuth, requireAuth, checkOwnerOrAdminPermission } from '../../middlewares/auth';
 import { authorizeDeviceRequest, normalizeMacAddress } from '../../core/deviceAuthorization';
 import { findUser } from '../../utils/firestoreHelper';
-import { createRealDatabaseBackup, getBackupFilePath, restoreDatabaseFromBackup } from '../../core/backupEngine';
+import { createRealDatabaseBackup, getBackupFilePath, previewBackup, restoreDatabaseFromBackup } from '../../core/backupEngine';
 
 export const backupRouter = Router();
 
@@ -38,7 +41,7 @@ backupRouter.get('/status', (req: Request, res: Response) => {
  * @route   POST /api/v1/backup/trigger
  * @desc    Khởi tạo một bản Snapshot sao lưu dữ liệu toàn hệ thống lưu vào Disk (Yêu cầu Admin Auth)
  */
-backupRouter.post('/trigger', requireAdminAuth, async (req: Request, res: Response) => {
+backupRouter.post('/trigger', observeActivity('backup.create'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const record = await createRealDatabaseBackup();
 
@@ -48,8 +51,8 @@ backupRouter.post('/trigger', requireAdminAuth, async (req: Request, res: Respon
       backup: record,
       timestamp: new Date().toISOString(),
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+  } catch {
+    res.status(503).json({ success: false, error: 'Không tạo được bản sao lưu đầy đủ. Hãy kiểm tra Firestore và ổ đĩa.' });
   }
 });
 
@@ -64,40 +67,20 @@ backupRouter.get('/list', requireAdminAuth, (req: Request, res: Response) => {
     backups: storedBackups,
     timestamp: new Date().toISOString(),
   });
-
-/**
- * @route   GET /api/v1/backup/download/:backupId
- * @desc    Tải file snapshot JSON sao lưu trực tiếp về máy tính (Yêu cầu Admin Auth)
- */
-backupRouter.get('/download/:backupId', requireAdminAuth, (req: Request, res: Response) => {
-  const backupId = String(req.params.backupId);
-  const filePath = getBackupFilePath(backupId);
-  if (!filePath) {
-    return res.status(404).json({ success: false, error: 'Không tìm thấy file sao lưu trên đĩa' });
-  }
-  res.download(filePath, path.basename(filePath));
 });
 
-/**
- * @route   POST /api/v1/backup/restore/:backupId
- * @desc    Khôi phục cơ sở dữ liệu Firestore từ bản sao lưu (Yêu cầu Admin Auth)
- */
-backupRouter.post('/restore/:backupId', requireAdminAuth, async (req: Request, res: Response) => {
-  try {
-    const backupId = String(req.params.backupId);
-    const result = await restoreDatabaseFromBackup(backupId);
-    res.json(result);
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
+export const backupTransfers = createBackupTransfers({
+  authorize: requireAdminAuth, limitRestore: actionLimiter,
+  fileFor: getBackupFilePath, preview: previewBackup,
+  restore: (id, revision) => restoreDatabaseFromBackup(id, revision).finally(invalidateDashboardCache),
 });
-});
+backupRouter.use(backupTransfers);
 
 /**
  * @route   POST /api/v1/backup/delete-request
  * @desc    Tiếp nhận yêu cầu dọn dẹp và xóa triệt để tài khoản (Yêu cầu Admin Auth)
  */
-backupRouter.post('/delete-request', requireAdminAuth, async (req: Request, res: Response) => {
+backupRouter.post('/delete-request', observeActivity('access.deleteRequest'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { targetUser, targetUid, macAddress } = req.body;
 

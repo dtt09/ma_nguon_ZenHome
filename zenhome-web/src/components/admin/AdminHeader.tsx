@@ -65,7 +65,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k' && searchInputRef.current) {
         e.preventDefault();
         searchInputRef.current?.focus();
       }
@@ -90,6 +90,13 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     <header className="h-16 px-4 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 sm:gap-4 transition-colors relative z-40">
       
       {/* Search Bar with Autocomplete Dropdown */}
+      {activeTab === 'activity' ? (
+        <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          <Server aria-hidden className="size-4 shrink-0 text-indigo-500" />
+          <span className="min-[390px]:hidden">SQLite</span>
+          <span className="hidden min-[390px]:inline">Nhật ký máy chủ</span>
+        </div>
+      ) : (
       <div
         className="flex-1 max-w-xs sm:max-w-sm md:max-w-md relative transition-all duration-300 focus-within:max-w-xl group min-w-0"
         onBlur={(event) => {
@@ -199,6 +206,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           )}
         </AnimatePresence>
       </div>
+      )}
 
       {/* Right Controls: Live Continuous Status Monitor & Backup Server Status */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
@@ -215,6 +223,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <span>Trạng thái máy chủ</span>
         </motion.button>
 
+        {activeTab !== 'activity' && <>
         {/* Continuous Stream Live Ticker */}
         <motion.div 
           onClick={onToggleLiveStreaming}
@@ -293,6 +302,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           <span className="hidden sm:inline">Đồng bộ</span>
         </motion.button>
 
+        </>}
         {/* Theme toggle with Animate UI Rotation Morph */}
         <motion.button
           onClick={onToggleTheme}

@@ -4,6 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { db } from './firebase';
 import { addBackup, addLog, BackupRecord } from '../zenhomeState';
+import {
+  BackupFileError, collectBackupData, inspectBackup, restoreProfile,
+} from './backupSnapshot';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,16 +42,12 @@ export function pruneOldBackupFiles(maxKeep: number = 15): void {
   }
 }
 
-const userSubcollections = ['device_states', 'scenes', 'schedules', 'alerts', 'history'];
-const profileFields = ['displayName', 'email', 'phoneNumber', 'birthday', 'language', 'devices', 'rooms', 'createdAt'];
-function backedUpProfile(profile: Record<string, unknown>) {
-  return Object.fromEntries(profileFields.filter(key => Object.prototype.hasOwnProperty.call(profile, key)).map(key => [key, profile[key]]));
-}
-function validDocId(id: unknown): id is string {
-  return typeof id === 'string' && !!id && id !== '.' && id !== '..' && !id.includes('/') && !id.startsWith('__');
+let creating: Promise<BackupRecord> | undefined;
+export function createRealDatabaseBackup(): Promise<BackupRecord> {
+  return creating ??= createSnapshot().finally(() => { creating = undefined; });
 }
 
-export async function createRealDatabaseBackup(): Promise<BackupRecord> {
+async function createSnapshot(): Promise<BackupRecord> {
   const now = new Date();
   const backupId = `ZENHOME_BACKUP_${now.toISOString().replace(/[:.]/g, '-')}`;
 
@@ -56,76 +55,7 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
     fs.mkdirSync(BACKUPS_DIR, { recursive: true });
   }
 
-  const exportedData: Record<string, any[]> = {};
-  let totalDocs = 0;
-  const targetCollections = ['users', 'server_schedules', 'server_timers'];
-
-  for (const colName of targetCollections) {
-    try {
-      const snap = await db.collection(colName).get();
-      exportedData[colName] = [];
-
-      if (colName === 'users') {
-        // Tối ưu hóa: Truy vấn song song tất cả user documents và subcollections (Giảm độ trễ 10x)
-        const userDocsResults = await Promise.all(
-          snap.docs.map(async (doc) => {
-            const userDocData: any = {
-              id: doc.id,
-              ...backedUpProfile(doc.data()),
-              uid: doc.get('uid') ?? null,
-              subcollections: {}
-            };
-            let count = 1;
-
-            const subPromises = userSubcollections.map(async (subCol) => {
-              try {
-                let subQuery: any = doc.ref.collection(subCol);
-                if (subCol === 'history') {
-                  subQuery = subQuery.orderBy('timestamp', 'desc').limit(50);
-                }
-                const subSnap = await subQuery.get();
-                if (!subSnap.empty) {
-                  return {
-                    subCol,
-                    docs: subSnap.docs.map((sDoc: any) => ({
-                      ...sDoc.data(),
-                      id: sDoc.id
-                    }))
-                  };
-                }
-              } catch (_) {}
-              return null;
-            });
-
-            const subResults = await Promise.all(subPromises);
-            for (const r of subResults) {
-              if (r) {
-                userDocData.subcollections[r.subCol] = r.docs;
-                count += r.docs.length;
-              }
-            }
-
-            return { userDocData, count };
-          })
-        );
-
-        for (const item of userDocsResults) {
-          exportedData[colName].push(item.userDocData);
-          totalDocs += item.count;
-        }
-      } else {
-        for (const doc of snap.docs) {
-          exportedData[colName].push({
-            ...doc.data(),
-            id: doc.id
-          });
-          totalDocs++;
-        }
-      }
-    } catch (e: any) {
-      console.warn(`[BACKUP] Không thể xuất collection ${colName}:`, e.message);
-    }
-  }
+  const { data: exportedData, totalDocuments: totalDocs } = await collectBackupData(db);
 
   const filePath = path.join(BACKUPS_DIR, `${backupId}.json`);
   const tmpFilePath = path.join(BACKUPS_DIR, `.${backupId}.${Date.now()}.tmp`);
@@ -139,8 +69,19 @@ export async function createRealDatabaseBackup(): Promise<BackupRecord> {
   }, null, 2);
 
   // Ghi nguyên tử (Atomic Write)
-  fs.writeFileSync(tmpFilePath, jsonContent, 'utf-8');
-  fs.renameSync(tmpFilePath, filePath);
+  const temporary = await fs.promises.open(tmpFilePath, 'wx', 0o600);
+  try {
+    try {
+      await temporary.writeFile(jsonContent, 'utf8');
+      await temporary.sync();
+    } finally {
+      await temporary.close();
+    }
+    await fs.promises.rename(tmpFilePath, filePath);
+  } catch (error) {
+    await fs.promises.unlink(tmpFilePath).catch(() => {});
+    throw error;
+  }
 
   const sizeBytes = Buffer.byteLength(jsonContent, 'utf-8');
   const isoTime = now.toISOString();
@@ -173,117 +114,46 @@ export function getBackupFilePath(backupId: string): string | null {
   return null;
 }
 
-/**
- * Loại bỏ triệt để các trường undefined trước khi ghi vào Firestore
- */
-function sanitizeFirestoreData(data: any): any {
-  if (data === null || data === undefined) return null;
-  if (Array.isArray(data)) {
-    return data.map(sanitizeFirestoreData).filter(v => v !== undefined);
-  }
-  if (typeof data === 'object') {
-    const clean: Record<string, any> = {};
-    for (const [k, v] of Object.entries(data)) {
-      if (v !== undefined) {
-        clean[k] = sanitizeFirestoreData(v);
-      }
-    }
-    return clean;
-  }
-  return data;
+async function readSnapshot(backupId: string, revision?: string) {
+  const file = getBackupFilePath(backupId);
+  if (!file) throw new BackupFileError(404);
+  const raw = await fs.promises.readFile(file);
+  return inspectBackup(raw, backupId, revision);
 }
 
-/**
- * Khôi phục cơ sở dữ liệu Firestore từ bản sao lưu JSON (Restore Engine)
- */
-export async function restoreDatabaseFromBackup(backupId: string): Promise<{
-  success: boolean;
-  restoredDocuments: number;
-  message: string;
-}> {
-  const filePath = getBackupFilePath(backupId);
-  if (!filePath || !fs.existsSync(filePath)) {
-    throw new Error(`Không tìm thấy file sao lưu trên máy chủ: ${backupId}`);
-  }
+export async function previewBackup(backupId: string) {
+  return (await readSnapshot(backupId)).preview;
+}
 
-  const raw = fs.readFileSync(filePath, 'utf-8');
-  let backupJson: any;
-  try {
-    backupJson = JSON.parse(raw);
-  } catch (parseErr: any) {
-    throw new Error(`Tệp sao lưu bị hỏng hoặc định dạng JSON không hợp lệ: ${parseErr.message}`);
-  }
-  const data = backupJson.data || {};
+export async function restoreDatabaseFromBackup(backupId: string, revision?: string) {
+  const { data, preview } = await readSnapshot(backupId, revision);
   let restoredCount = 0;
 
-  // 1. Phục hồi users và toàn bộ subcollections
-  if (Array.isArray(data.users)) {
-    for (const user of data.users) {
-      const { id: userId, subcollections, ...userData } = user;
-      if (!validDocId(userId) || typeof userData.uid !== 'string') continue;
-      const current = await db.collection('users').doc(userId).get();
-      if (!current.exists || current.get('uid') !== userData.uid) continue;
-
-      // Phục hồi root user document (đã lọc sạch undefined)
-      await current.ref.update(sanitizeFirestoreData(backedUpProfile(userData)), { lastUpdateTime: current.updateTime! });
-      restoredCount++;
-
-      // Phục hồi các subcollections (device_states, scenes, schedules, alerts, history)
-      if (subcollections && typeof subcollections === 'object') {
-        for (const [subColName, subDocs] of Object.entries(subcollections)) {
-          if (userSubcollections.includes(subColName) && Array.isArray(subDocs)) {
-            let batch = db.batch();
-            let batchOps = 0;
-            for (const sDoc of subDocs) {
-              const { id: docId, ...sData } = sDoc;
-              if (validDocId(docId)) {
-                const docRef = db.collection('users').doc(userId).collection(subColName).doc(docId);
-                batch.set(docRef, sanitizeFirestoreData(sData), { merge: true });
-                batchOps++;
-                restoredCount++;
-                if (batchOps >= 350) {
-                  await batch.commit();
-                  batch = db.batch();
-                  batchOps = 0;
-                }
-              }
-            }
-            if (batchOps > 0) {
-              await batch.commit();
-            }
-          }
-        }
-      }
-    }
+  for (const user of data.users) {
+    restoredCount += await restoreProfile(db, user);
   }
 
-  // 2. Phục hồi server_schedules & server_timers
-  for (const rootCol of ['server_schedules', 'server_timers']) {
-    if (Array.isArray(data[rootCol])) {
-      let batch = db.batch();
-      let batchOps = 0;
-      for (const item of data[rootCol]) {
-        const { id: docId, ...itemData } = item;
-        const parsed = parseDeviceBaseTopic(itemData.baseTopic);
-        if (!validDocId(docId) || !parsed || !await resolveRegisteredDevice(itemData.baseTopic)) continue;
-        const topicKey = itemData.baseTopic.replace(/\//g, '___');
-        if (rootCol === 'server_schedules' ? !docId.startsWith(topicKey + '___') :
-          ![topicKey + '_on', topicKey + '_off'].includes(docId)) continue;
-        {
-          const docRef = db.collection(rootCol).doc(docId);
-          batch.set(docRef, itemData, { merge: true });
-          batchOps++;
-          restoredCount++;
-          if (batchOps >= 350) {
-            await batch.commit();
-            batch = db.batch();
-            batchOps = 0;
-          }
-        }
-      }
-      if (batchOps > 0) {
+  for (const rootCol of ['server_schedules', 'server_timers'] as const) {
+    let batch = db.batch();
+    let pending = 0;
+    for (const { id, ...values } of data[rootCol]) {
+      const topic = values.baseTopic;
+      if (typeof topic !== 'string' || !parseDeviceBaseTopic(topic)) continue;
+      const topicKey = topic.replace(/\//g, '___');
+      if (rootCol === 'server_schedules' ? !id.startsWith(topicKey + '___') :
+        ![topicKey + '_on', topicKey + '_off'].includes(id)) continue;
+      if (!await resolveRegisteredDevice(topic)) continue;
+      batch.set(db.collection(rootCol).doc(id), values, { merge: true });
+      if (++pending >= 350) {
         await batch.commit();
+        restoredCount += pending;
+        batch = db.batch();
+        pending = 0;
       }
+    }
+    if (pending > 0) {
+      await batch.commit();
+      restoredCount += pending;
     }
   }
 
@@ -291,6 +161,7 @@ export async function restoreDatabaseFromBackup(backupId: string): Promise<{
   return {
     success: true,
     restoredDocuments: restoredCount,
+    skippedDocuments: preview.totalDocuments - restoredCount,
     message: `Đã khôi phục thành công ${restoredCount} tài liệu từ bản sao lưu ${backupId} vào Firestore!`
   };
 }

@@ -66,7 +66,9 @@ if (getApps().length === 0) {
 }
 
 const db = getFirestore();
-db.settings({ preferRest: true });
+// The REST transport asks for Google credentials even for a local emulator.
+// Use the SDK's emulator transport for test projects and keep REST in production.
+db.settings({ preferRest: !process.env.FIRESTORE_EMULATOR_HOST });
 
 export { db, FieldValue, getMessaging, getAuth };
 export default { db, FieldValue, getMessaging, getAuth };

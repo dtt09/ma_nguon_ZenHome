@@ -63,6 +63,7 @@ export async function authenticateCredential(token: string): Promise<Authenticat
 
 function authenticate(adminOnly: boolean) {
   return async (req: Request, res: Response, next: NextFunction) => {
+    if (adminOnly) res.set('Cache-Control', 'private, no-store');
     const auth = req.get('Authorization') || '';
     const token = (/^Bearer (\S+)$/i.exec(auth)?.[1] || req.get('x-api-key') || '').trim();
     const user = await authenticateCredential(token);

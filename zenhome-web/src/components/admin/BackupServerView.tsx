@@ -39,16 +39,18 @@ import {
   triggerDatabaseBackupSnapshot, 
   fetchBackupRecords, 
   downloadBackupFile,
-  restoreBackupSnapshot,
   getAdminSecret,
   getServerBaseUrl,
 } from '../../services/backupServerService';
 import { AppVersionModal } from './AppVersionModal';
+import { BackupRestoreDialog } from './BackupRestoreDialog';
 import { Esp32OtaModal } from './Esp32OtaModal';
 import { RealCustomerUser } from '../../types/admin';
 
 interface BackupServerViewProps {
   customers?: RealCustomerUser[];
+  onRestored: () => void;
+  onExpired: () => void;
 }
 
 interface LiveLogEntry {
@@ -140,12 +142,14 @@ interface ServerRamState {
   connectedClients?: number;
 }
 
-export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = [] }) => {
+export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = [], onRestored, onExpired }) => {
   const [status, setStatus] = useState<BackupServerStatus | null>(null);
   const [telemetry, setTelemetry] = useState<ServerTelemetryPayload | null>(null);
   const [ramState, setRamState] = useState<ServerRamState | null>(null);
   const [logs, setLogs] = useState<LiveLogEntry[]>([]);
   const [backups, setBackups] = useState<BackupRecord[]>([]);
+  const [backupState, setBackupState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const latestCheck = useRef(0);
   const [restoringId, setRestoringId] = useState<string | null>(null);
 
   // Telemetry & Real-time Live Clock / Ping State
@@ -412,28 +416,37 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
 
   // 4. Load Status, RAM State & Backups via REST (Fallback & sync)
   const loadStatusAndState = async () => {
+    const requestId = ++latestCheck.current;
+    const token = getAdminSecret();
+    const current = () => requestId === latestCheck.current && token === getAdminSecret();
     setIsChecking(true);
+    // The backup catalog remains usable when telemetry is temporarily unavailable.
+    const catalog = fetchBackupRecords().then(records => {
+      if (!current()) return;
+      setBackups(records);
+      setBackupState('ready');
+    }).catch(() => {
+      if (current()) setBackupState('error');
+    });
     try {
-      const [serverStatus, ramRes, loadedBackups] = await Promise.all([
+      const [serverStatus, ramRes] = await Promise.all([
         checkBackupServerHealth(),
         fetch(`${SERVER_BASE}/api/node-server/state`, {
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${getAdminSecret()}`,
-            'x-api-key': getAdminSecret(),
-          },
-        }).then(r => r.json()),
-        fetchBackupRecords(),
+          headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', redirect: 'error',
+        }).then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        }),
       ]);
-
+      if (!current()) return;
       setStatus(serverStatus);
       applyTelemetryData(ramRes);
-      setBackups(loadedBackups);
       setError(null);
     } catch (err: any) {
-      setError(`Không thể kết nối máy chủ Node.js: ${err.message}`);
+      if (current()) setError(`Không thể kết nối máy chủ Node.js: ${err.message}`);
     } finally {
-      setIsChecking(false);
+      await catalog;
+      if (current()) setIsChecking(false);
     }
   };
 
@@ -441,7 +454,7 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
     loadStatusAndState();
     // Giãn chu kỳ kiểm tra REST lên 30s vì WebSockets đã nhận telemetry thời gian thực
     const interval = setInterval(loadStatusAndState, 30000);
-    return () => clearInterval(interval);
+    return () => { latestCheck.current++; clearInterval(interval); };
   }, []);
 
   // Auto scroll terminal
@@ -1163,19 +1176,19 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
 
       {/* Database Backup Snapshots Archive - Full Width UX */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60 p-6 shadow-sm">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg">
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-base text-slate-900 dark:text-slate-50">Lịch Sử Sao Lưu (Snapshots)</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kho lưu trữ các bản backup cơ sở dữ liệu hệ thống</p>
+              <h3 className="font-bold text-base text-slate-900 dark:text-slate-50">Lịch sử sao lưu</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kiểm tra tệp trên máy chủ trước khi khôi phục vào Firestore.</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold px-3 py-1 bg-slate-100 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400 rounded-full">
-              Tổng cộng: <span className="text-emerald-600">{backups.length}</span> bản
+              {backupState === 'ready' || backups.length ? `${backups.length} bản` : '—'}
             </span>
             <button 
               onClick={loadStatusAndState}
@@ -1187,9 +1200,15 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
           </div>
         </div>
 
+        {backupState === 'loading' && <p role="status" className="text-sm">Đang tải danh sách sao lưu…</p>}
+        {backupState === 'error' && (
+          <p role="alert" className="mb-3 text-sm text-amber-800 dark:text-amber-300">
+            Chưa cập nhật được danh sách sao lưu. {backups.length > 0 && 'Đang hiển thị kết quả lần trước.'}
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
           {backups.length === 0 ? (
-            <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-xl border border-dashed border-slate-200 dark:border-slate-800/60">
+            backupState === 'ready' && <div className="col-span-full py-12 flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 rounded-xl border border-dashed border-slate-200 dark:border-slate-800/60">
               <Database className="w-10 h-10 text-slate-300 mb-3" />
               <p className="font-medium text-sm">Chưa có bản sao lưu nào</p>
               <p className="text-xs mt-1">Bấm nút "Tạo Snapshot Backup" ở trên để khởi tạo.</p>
@@ -1202,9 +1221,6 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
                     <div className="font-mono font-bold text-slate-900 dark:text-slate-50 text-sm truncate" title={b.id}>
                       {b.id}
                     </div>
-                    <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-600 rounded">
-                      SUCCESS
-                    </span>
                   </div>
                   <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
                     <div className="flex items-center gap-2">
@@ -1221,30 +1237,14 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
                     </div>
                   </div>
                 </div>
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end items-center gap-2">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap justify-end items-center gap-2">
                   <button
-                    disabled={restoringId === b.id}
-                    onClick={async () => {
-                      if (!window.confirm(`⚠️ CẢNH BÁO KHÔI PHỤC DỮ LIỆU:\nBạn có chắc chắn muốn nạp lại toàn bộ dữ liệu từ bản sao lưu [${b.id}] vào Firestore?\nDữ liệu kịch bản, hẹn giờ và trạng thái thiết bị sẽ được cập nhật đồng bộ.`)) return;
-                      setRestoringId(b.id);
-                      try {
-                        const res = await restoreBackupSnapshot(b.id);
-                        showNotify(res.message);
-                      } catch (err: any) {
-                        alert(err.message || 'Lỗi khôi phục cơ sở dữ liệu');
-                      } finally {
-                        setRestoringId(null);
-                      }
-                    }}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                      restoringId === b.id
-                        ? 'bg-amber-100 text-amber-800 cursor-wait'
-                        : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:shadow-xs cursor-pointer'
-                    }`}
-                    title="Khôi phục snapshot này vào Cloud Firestore"
+                    onClick={() => setRestoringId(b.id)}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-emerald-800 bg-emerald-50 hover:bg-emerald-100"
+                    aria-haspopup="dialog"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${restoringId === b.id ? 'animate-spin' : ''}`} />
-                    {restoringId === b.id ? 'Đang khôi phục...' : 'Khôi phục'}
+                    <Database className="size-3.5" aria-hidden />
+                    Xem trước khôi phục
                   </button>
                   <button
                     onClick={async () => {
@@ -1267,6 +1267,11 @@ export const BackupServerView: React.FC<BackupServerViewProps> = ({ customers = 
           )}
         </div>
       </div>
+
+      {restoringId && (
+        <BackupRestoreDialog key={restoringId} backupId={restoringId} onClose={() => setRestoringId(null)}
+          onRestored={onRestored} onExpired={onExpired} />
+      )}
 
       <AppVersionModal
         isOpen={showVersionModal}

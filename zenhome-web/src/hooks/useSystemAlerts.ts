@@ -5,7 +5,7 @@ import { db } from '../services/firebaseService';
 import { DEFAULT_SERVER_URL, getAdminSecret } from '../services/backupServerService';
 import { SystemAlert } from '../types/admin';
 
-export function useSystemAlerts(enabled: boolean = true) {
+export function useSystemAlerts(enabled: boolean = true, firestoreFallback = true) {
   const [alerts, setAlerts] = useState<SystemAlert[]>([]);
   const [isSocketConnected, setIsSocketConnected] = useState<boolean>(false);
   const socketRef = useRef<Socket | null>(null);
@@ -68,7 +68,7 @@ export function useSystemAlerts(enabled: boolean = true) {
 
   // 2. Dự phòng: Đồng bộ collection `system_alerts` từ Firestore
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !firestoreFallback) return;
 
     let unsub: (() => void) | null = null;
     try {
@@ -113,7 +113,7 @@ export function useSystemAlerts(enabled: boolean = true) {
     return () => {
       if (unsub) unsub();
     };
-  }, [enabled]);
+  }, [enabled, firestoreFallback]);
 
   const dismissAlert = useCallback((id: string) => {
     setAlerts(prev => prev.filter(a => a.id !== id));

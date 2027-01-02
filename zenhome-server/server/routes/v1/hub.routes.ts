@@ -1,3 +1,4 @@
+import { observeActivity } from '../../middlewares/adminActivity';
 import { isHomeId, macVariants, issueEnrollmentTicket, verifyHubEnrollment } from '../../core/hubEnrollment';
 import { hubTelemetryKey, matchesHubBinding } from '../../core/hubIdentity';
 import { sendHubCommand } from '../../core/hubCommand';
@@ -423,7 +424,7 @@ hubRouter.post('/ota/trigger', async (req: Request, res: Response) => {
  * @route   POST /api/v1/hub/ota/upload
  * @desc    Tải lên file firmware binary (.bin) mới lên Server (Yêu cầu Admin Auth)
  */
-hubRouter.post('/ota/upload', requireAdminAuth, async (req: Request, res: Response) => {
+hubRouter.post('/ota/upload', observeActivity('release.upload'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { base64Data, version, buildNumber } = req.body;
     if (typeof base64Data !== 'string' || base64Data.length === 0) {
@@ -496,7 +497,7 @@ hubRouter.post('/ota/upload', requireAdminAuth, async (req: Request, res: Respon
  * @route   POST /api/v1/hub/ota/deploy-build
  * @desc    Tự động triển khai file build gần nhất từ PlatformIO lên Server OTA pool (Yêu cầu Admin Auth)
  */
-hubRouter.post('/ota/deploy-build', requireAdminAuth, async (req: Request, res: Response) => {
+hubRouter.post('/ota/deploy-build', observeActivity('release.deploy'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const buildPath = path.resolve(__dirname, '../../../../esp32_1/.pio/build/esp32dev/firmware.bin');
     if (!fs.existsSync(buildPath)) {
@@ -549,7 +550,7 @@ hubRouter.post('/ota/deploy-build', requireAdminAuth, async (req: Request, res: 
  * @route   POST /api/v1/hub/ota/publish
  * @desc    Xuất bản và phát hành phiên bản Firmware ESP32 mới từ Web Admin (Yêu cầu Admin Auth)
  */
-hubRouter.post('/ota/publish', requireAdminAuth, async (req: Request, res: Response) => {
+hubRouter.post('/ota/publish', observeActivity('release.publish'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { 
       version, 

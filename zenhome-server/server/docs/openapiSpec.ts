@@ -1,3 +1,5 @@
+import { activityDays, activityGroups, activityOutcomes } from '../core/adminActivity';
+
 export const openApiSpec = {
   openapi: "3.0.0",
   info: {
@@ -36,6 +38,27 @@ export const openApiSpec = {
     { name: "Hệ Thống (System)", description: "Kiểm tra nhịp tim (Health check), trạng thái bộ đệm RAM và nhật ký sự kiện thời gian thực" }
   ],
   paths: {
+    "/api/v1/system/admin-activity": {
+      get: {
+        tags: ["Hệ Thống (System)"],
+        summary: "Đọc nhật ký quản trị trên máy chủ hiện tại",
+        description: "Chỉ dành cho quản trị viên. Các bộ đếm áp dụng cho khoảng thời gian và nhóm đã chọn, trước khi lọc kết quả hoặc phân trang.",
+        parameters: [
+          { name: "days", in: "query", schema: { type: "integer", enum: activityDays, default: 7 } },
+          { name: "group", in: "query", schema: { type: "string", enum: activityGroups } },
+          { name: "outcome", in: "query", schema: { type: "string", enum: activityOutcomes } },
+          { name: "before", in: "query", description: "Dùng nextBefore của trang trước", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 25 } },
+        ],
+        responses: {
+          "200": { description: "Nhật ký từ mới đến cũ, số đếm, số sự kiện không ghi được và con trỏ trang tiếp theo" },
+          "400": { description: "Bộ lọc không hợp lệ" },
+          "401": { description: "Cần đăng nhập" },
+          "403": { description: "Cần quyền quản trị" },
+          "503": { description: "Chưa thể đọc SQLite" },
+        },
+      },
+    },
     "/api/v1/users": {
       get: {
         tags: ["Người Dùng (Users)"],
@@ -656,6 +679,42 @@ export const openApiSpec = {
           "200": { description: "Thành công" }
         }
       }
+    },
+    "/api/v1/backup/preview/{backupId}": {
+      get: {
+        tags: ["Máy Chủ Backup (Backup Server)"],
+        summary: "Kiểm tra tệp trên máy chủ, không ghi Firestore",
+        description: "Trả về thời gian tạo, số byte, số tài liệu theo nhóm và revision để xác nhận khôi phục. Số lượng chỉ phản ánh nội dung tệp.",
+        parameters: [{ name: "backupId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Đã kiểm tra cấu trúc và số lượng tài liệu" },
+          "401": { description: "Cần đăng nhập" },
+          "403": { description: "Cần quyền quản trị" },
+          "404": { description: "Tệp không còn trên máy chủ" },
+          "422": { description: "Tệp không đầy đủ hoặc không hợp lệ" },
+        },
+      },
+    },
+    "/api/v1/backup/restore/{backupId}": {
+      post: {
+        tags: ["Máy Chủ Backup (Backup Server)"],
+        summary: "Khôi phục tài liệu tương thích trong bản sao lưu",
+        parameters: [{ name: "backupId", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: { content: { "application/json": { schema: {
+          type: "object", properties: { revision: { type: "string", pattern: "^[0-9a-f]{64}$", description: "Mã từ bước xem trước. Máy khách cũ có thể bỏ qua." } },
+        } } } },
+        responses: {
+          "200": { description: "Số tài liệu đã khôi phục và đã bỏ qua" },
+          "400": { description: "Mã phiên bản không hợp lệ" },
+          "401": { description: "Cần đăng nhập" },
+          "403": { description: "Cần quyền quản trị" },
+          "404": { description: "Không tìm thấy tệp" },
+          "409": { description: "Tệp đã thay đổi từ lúc xem trước" },
+          "422": { description: "Tệp không đầy đủ hoặc không hợp lệ" },
+          "423": { description: "Đang có yêu cầu khôi phục khác trong tiến trình" },
+          "500": { description: "Không xác nhận được kết quả, cần kiểm tra dữ liệu trước khi thử lại" },
+        },
+      },
     },
     "/api/v1/backup/list": {
       get: {

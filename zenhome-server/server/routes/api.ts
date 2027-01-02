@@ -1,3 +1,4 @@
+import { observeActivity, legacyAction } from '../middlewares/adminActivity';
 import { signAdminSession } from '../core/passkeyService';
 import { ADMIN_SECRET, safeCompare } from '../middlewares/auth';
 import { authorizeDeviceRequest } from '../core/deviceAuthorization';
@@ -12,7 +13,7 @@ import { schedulesRouter } from './v1/schedules.routes';
 import { timersRouter } from './v1/timers.routes';
 import { alertsRouter } from './v1/alerts.routes';
 import { hubRouter } from './v1/hub.routes';
-import { backupRouter } from './v1/backup.routes';
+import { backupRouter, backupTransfers } from './v1/backup.routes';
 import { systemRouter, invalidateDashboardCache } from './v1/system.routes';
 import { usersRouter } from './v1/users.routes';
 import { automationRecordsRouter } from './v1/automationRecords.routes';
@@ -29,8 +30,7 @@ import { requireAdminAuth, requireAuth } from '../middlewares/auth';
 import { apiLimiter, actionLimiter } from '../middlewares/rateLimiter';
 import { client as mqttClient } from '../core/mqtt';
 import { getCpuMetrics, getRamMetrics, getDiskMetrics, formatUptimeString } from '../core/systemTelemetry';
-import { createRealDatabaseBackup, getBackupFilePath, restoreDatabaseFromBackup } from '../core/backupEngine';
-import path from 'path';
+import { createRealDatabaseBackup } from '../core/backupEngine';
 export const apiRouter = Router();
 
 // ==========================================
@@ -141,7 +141,7 @@ apiRouter.get('/node-server/logs', requireAdminAuth, apiLimiter, (req: Request, 
   res.json({ logs: serverLogs });
 });
 
-apiRouter.post('/node-server/action', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/node-server/action', actionLimiter, observeActivity(legacyAction), requireAdminAuth, async (req: Request, res: Response) => {
   const { action, payload } = req.body;
 
   if (action === 'verify_admin' && req.authToken && safeCompare(req.authToken, ADMIN_SECRET)) {
@@ -268,7 +268,7 @@ apiRouter.get('/backup-server/status', apiLimiter, (req: Request, res: Response)
   });
 });
 
-apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter, observeActivity('access.deleteRequest'), async (req: Request, res: Response) => {
   const { targetUser, targetUid, macAddress } = req.body;
   if (!targetUser) {
     return res.status(400).json({ success: false, error: 'Thiếu thông tin targetUser' });
@@ -287,7 +287,7 @@ apiRouter.post('/backup-server/delete-request', requireAdminAuth, actionLimiter,
   });
 });
 
-apiRouter.post('/backup-server/trigger-backup', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
+apiRouter.post('/backup-server/trigger-backup', requireAdminAuth, actionLimiter, observeActivity('backup.create'), async (req: Request, res: Response) => {
   try {
     const record = await createRealDatabaseBackup();
     res.json({
@@ -295,8 +295,8 @@ apiRouter.post('/backup-server/trigger-backup', requireAdminAuth, actionLimiter,
       backup: record,
       message: 'Tạo bản sao lưu dữ liệu Firestore thực tế thành công trên Server (Đã lưu vào Disk)!',
     });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+  } catch {
+    res.status(503).json({ success: false, error: 'Không tạo được bản sao lưu đầy đủ. Hãy kiểm tra Firestore và ổ đĩa.' });
   }
 });
 
@@ -304,20 +304,4 @@ apiRouter.get('/backup-server/backups', requireAdminAuth, apiLimiter, (req: Requ
   res.json({ backups: storedBackups });
 });
 
-apiRouter.get('/backup-server/download/:backupId', requireAdminAuth, (req: Request, res: Response) => {
-  const backupId = String(req.params.backupId);
-  const filePath = getBackupFilePath(backupId);
-  if (!filePath) {
-    return res.status(404).json({ success: false, error: 'Không tìm thấy file sao lưu trên đĩa' });
-  }
-  res.download(filePath, path.basename(filePath));
-});
-apiRouter.post('/backup-server/restore/:backupId', requireAdminAuth, actionLimiter, async (req: Request, res: Response) => {
-  try {
-    const backupId = String(req.params.backupId);
-    const result = await restoreDatabaseFromBackup(backupId);
-    res.json(result);
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
+apiRouter.use('/backup-server', backupTransfers);

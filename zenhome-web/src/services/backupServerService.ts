@@ -341,6 +341,7 @@ export async function triggerDatabaseBackupSnapshot(): Promise<{
   });
 
   if (!res.ok) {
+    if (res.status === 503) throw new Error('Không thể tạo bản đầy đủ. Hãy kiểm tra Firestore và ổ đĩa máy chủ.');
     throw new Error(`Lỗi khi tạo sao lưu (HTTP ${res.status})`);
   }
 
@@ -348,18 +349,16 @@ export async function triggerDatabaseBackupSnapshot(): Promise<{
 }
 
 export async function fetchBackupRecords(): Promise<BackupRecord[]> {
-  try {
-    const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/backups`, {
-      headers: {
-        'Authorization': `Bearer ${getAdminSecret()}`
-      }
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.backups || [];
-  } catch (e) {
-    return [];
+  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/backups`, {
+    headers: { Authorization: `Bearer ${getAdminSecret()}` }, cache: 'no-store', redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = res.ok ? await res.json() : null;
+  if (!Array.isArray(data?.backups) || data.backups.some((b: any) => !b || typeof b.id !== 'string'
+      || !Number.isSafeInteger(b.docCount) || b.docCount < 0 || !Number.isFinite(b.sizeBytes) || b.sizeBytes < 0)) {
+    throw new Error('Không tải được danh sách sao lưu.');
   }
+  return data.backups;
 }
 
 export interface AppVersionForm {
@@ -432,25 +431,6 @@ export async function downloadBackupFile(backupId: string): Promise<void> {
   a.click();
   document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
-}
-
-export async function restoreBackupSnapshot(backupId: string): Promise<{
-  success: boolean;
-  restoredDocuments: number;
-  message: string;
-}> {
-  const res = await fetch(`${DEFAULT_SERVER_URL}/api/backup-server/restore/${encodeURIComponent(backupId)}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${getAdminSecret()}`
-    }
-  });
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Lỗi khôi phục bản sao lưu (HTTP ${res.status}): ${errorText}`);
-  }
-  return await res.json();
 }
 
 // ==========================================

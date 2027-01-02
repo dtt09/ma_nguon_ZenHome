@@ -1,3 +1,4 @@
+import { observeActivity, adminActivity, systemAction } from '../../middlewares/adminActivity';
 import { Router, Request, Response } from 'express';
 import { state, serverLogs, addLog } from '../../zenhomeState';
 import { cleanJunkAccounts, sendCommandWithRetry } from '../../zenhomeWorker';
@@ -22,7 +23,8 @@ const ALLOWED_CLEANUP_COLLECTIONS = ['system_telemetry', 'temporary_logs'];
  * @desc    Dọn dẹp các collection hệ thống an toàn (ZH-CRIT-01)
  *          Bắt buộc xác thực authenticateToken và vai trò Quản trị viên/Chủ nhà
  */
-systemRouter.post('/maintenance/cleanup', authenticateToken, requireRole(['owner', 'admin']), async (req: Request, res: Response) => {
+systemRouter.post('/maintenance/cleanup', authenticateToken, requireRole(['owner', 'admin']),
+  observeActivity(req => req.user?.role === 'admin' ? 'system.maintenance' : undefined), async (req: Request, res: Response) => {
   try {
     const { collectionName, olderThanDays = 30 } = req.body;
     if (!collectionName || !ALLOWED_CLEANUP_COLLECTIONS.includes(collectionName)) {
@@ -75,7 +77,7 @@ systemRouter.get('/server-config', (req: Request, res: Response) => {
  * @route   POST /api/v1/system/sync-ip
  * @desc    Chủ động kích hoạt đồng bộ IP máy chủ lên Database ngay lập tức (Yêu cầu Admin Auth)
  */
-systemRouter.post('/sync-ip', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.post('/sync-ip', observeActivity('system.sync'), requireAdminAuth, async (req: Request, res: Response) => {
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 5000;
   const config = await syncServerConfigToFirestore(PORT);
   res.json({
@@ -154,7 +156,7 @@ systemRouter.get('/logs', requireAdminAuth, (req: Request, res: Response) => {
  * @route   POST /api/v1/system/clear-logs
  * @desc    Xóa trắng bộ đệm nhật ký hệ thống (Yêu cầu Admin Auth)
  */
-systemRouter.post('/clear-logs', requireAdminAuth, (req: Request, res: Response) => {
+systemRouter.post('/clear-logs', observeActivity('system.clear'), requireAdminAuth, (req: Request, res: Response) => {
   serverLogs.length = 0;
   addLog('[BACKEND]', 'Đã xóa trắng nhật ký màn hình thông qua API.', 'info');
   res.json({
@@ -168,7 +170,7 @@ systemRouter.post('/clear-logs', requireAdminAuth, (req: Request, res: Response)
  * @route   POST /api/v1/system/action
  * @desc    Kích hoạt hành động bảo trì hệ thống (clean_junk, restart_server) (Yêu cầu Admin Auth)
  */
-systemRouter.post('/action', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.post('/action', observeActivity(systemAction), requireAdminAuth, async (req: Request, res: Response) => {
   const { action, payload } = req.body;
 
   if (action === 'clean_junk') {
@@ -230,7 +232,7 @@ systemRouter.get('/app-version', async (_req: Request, res: Response) => {
  * @route   POST /api/v1/system/app-version
  * @desc    Cập nhật và phát hành phiên bản mới từ Web Admin (Yêu cầu Admin Auth)
  */
-systemRouter.post('/app-version', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.post('/app-version', observeActivity('release.app'), requireAdminAuth, async (req: Request, res: Response) => {
   let saved;
   try {
     saved = await saveAppVersion(db, appVersionData, req.body);
@@ -364,7 +366,7 @@ function crashRef(id: string, requested?: unknown) {
   return db.collection('users').doc(parts[1]).collection('crash_logs').doc(id);
 }
 
-systemRouter.patch('/crash-logs/:id/resolve', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.patch('/crash-logs/:id/resolve', observeActivity('support.crashUpdate'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id).replace(/[^a-zA-Z0-9_-]/g, '');
     const { isResolved = true } = req.body;
@@ -395,7 +397,7 @@ systemRouter.patch('/crash-logs/:id/resolve', requireAdminAuth, async (req: Requ
  * @route   DELETE /api/v1/system/crash-logs/:id
  * @desc    Xóa bản ghi crash log khỏi Firestore (Bắt buộc Admin Auth - ZH-CRIT-01)
  */
-systemRouter.delete('/crash-logs/:id', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.delete('/crash-logs/:id', observeActivity('support.crashDelete'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = String(req.params.id).replace(/[^a-zA-Z0-9_-]/g, '');
     if (!id) {
@@ -699,12 +701,13 @@ async function fetchFullDashboardData() {
  *          Được bảo vệ bởi bộ đệm in-memory (4s TTL) và cơ chế khử trùng lặp Request (Deduplication)
  */
 systemRouter.get('/dashboard-sync', requireAdminAuth, dashboardReader.sync);
+systemRouter.get('/admin-activity', requireAdminAuth, adminActivity.list);
 
 /**
  * @route   PATCH /api/v1/system/bug-reports/:id
  * @desc    Cập nhật trạng thái của bản ghi bug report
  */
-systemRouter.patch('/bug-reports/:id', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.patch('/bug-reports/:id', observeActivity('support.reportUpdate'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = req.params.id as string;
     const { status = 'resolved' } = req.body;
@@ -721,7 +724,7 @@ systemRouter.patch('/bug-reports/:id', requireAdminAuth, async (req: Request, re
  * @route   DELETE /api/v1/system/bug-reports/:id
  * @desc    Xóa bản ghi bug report khỏi Firestore
  */
-systemRouter.delete('/bug-reports/:id', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.delete('/bug-reports/:id', observeActivity('support.reportDelete'), requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const id = req.params.id as string;
     if (!db) return res.status(503).json({ success: false, error: 'Firestore chưa kết nối.' });
@@ -760,7 +763,7 @@ systemRouter.post('/ai-diagnose', requireAdminAuth, async (req: Request, res: Re
  * @route   POST /api/v1/system/batch-resolve-crashes
  * @desc    Đánh dấu đã giải quyết hoặc xóa hàng loạt các lỗi đã được vá trong bản build mới
  */
-systemRouter.post('/batch-resolve-crashes', requireAdminAuth, async (req: Request, res: Response) => {
+systemRouter.post('/batch-resolve-crashes', observeActivity(req => req.body?.action === 'delete' ? 'support.batchDelete' : 'support.batchResolve'), requireAdminAuth, async (req: Request, res: Response) => {
   const { action = 'resolve', filterType } = req.body ?? {};
   if (!['resolve', 'delete'].includes(action) || !['all', 'socket', 'mqtt'].includes(filterType)) {
     return res.status(400).json({ success: false, error: 'Thao tác hoặc bộ lọc không hợp lệ.' });
